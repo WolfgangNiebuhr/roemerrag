@@ -17,6 +17,13 @@
 - Befehle aus dem Projektstamm ausführen.
 - Setup und Startbefehle stehen in README.md.
 
+## Verbindliche Architektur- und Vertragsprüfung
+
+- Vor Änderungen an APIs, Konfiguration, Persistenz, Artefakten oder Verarbeitungsschritten die betroffenen Verträge in [Kapitel 5](docs/5-bausteinsicht.md), die einschlägigen Querschnittskonzepte und die tatsächlichen Aufrufer lesen. Für jede geänderte Regel den zuständigen Baustein bestimmen. Bei einem Vertragswechsel den Umgang mit bestehenden Aufrufern und Daten klären und den Vertrag im selben Änderungssatz aktualisieren.
+- An jeder betroffenen Grenze prüfen, welche Felder verarbeitet, ausdrücklich weitergereicht oder zurückgewiesen werden, wo Defaults aufgelöst werden und welche Ausgaben zugesichert sind. HTTP-Handler übersetzen zwischen HTTP und Fachoperationen. Persistenz- und Providerformate am zuständigen Adapter in den jeweiligen Vertrag übersetzen.
+- Für neue Abstraktionen die tatsächlichen Aufrufer und den regulären Einstieg prüfen. Registrierte Strategien müssen über unterstützte Konfigurationen erreichbar sein. Optionale Modi und Rückgabewerte brauchen einen konkreten Verbraucher im aktiven Projekt.
+- Vor Abschluss jede neu eingeführte oder geänderte Annahme an einer Bausteingrenze mit einem Grenzfall über den regulären Einstieg absichern. Einen vorhandenen Test verwenden oder gezielt ergänzen. Wenn Datenbankformat oder Constraints die Annahme bestimmen, auch mit einer isolierten Datenbank prüfen. Die [Grenzfallprüfungen in Kapitel 8.1](docs/8-1-testkonzept.md#automatisierte-prüffälle) heranziehen. Verbleibende dokumentierte Abweichungen im betroffenen Pfad im Abschluss mit TS-ID nennen.
+
 ## Bearbeitung von Markdown-Dateien
 
 - Lies Markdown-Dateien vor ihrer Bearbeitung im Quelltext.

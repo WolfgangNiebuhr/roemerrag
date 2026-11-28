@@ -5,13 +5,15 @@ agent_instructions:
   - Dies ist Teil einer  Architekturdokumentation nach Arc42
   - "Das Gesamtsystem auf der obersten Ebene als Whitebox zeigen und seine Bausteine als Blackboxes mit Zweck, Verantwortung und relevanten Schnittstellen erklären. Nur wichtige Bausteine auf weiteren Ebenen verfeinern und auf die Implementierung verweisen."
   - "Interne statische Beziehungen hier pflegen und für externe Systemgrenzen (3), zeitliche Interaktionen (6) und Infrastrukturzuordnung (7) auf die jeweiligen Sichten verweisen."
-  - "In diesem Kapitel nur den aktuellen Stand und ausdrücklich als offen gekennzeichnete Ziele beschreiben."
+  - "Dieses Kapitel als Soll-Definition für Bausteine, Verantwortlichkeiten und Schnittstellen pflegen."
   - "Weiterhin gültige Änderungen direkt in den fachlich passenden Abschnitt einarbeiten und überholte Aussagen ersetzen."
   - "Keine datierten Nachträge, Änderungshistorie, Prüfergebnisse oder Ausrollstände in dieses Kapitel aufnehmen. Diese ausschließlich in ../changelog.md dokumentieren."
 
 -->
 
 # 5 Bausteinsicht – Römer-RAG
+
+Dieses Kapitel legt fest, welche Verantwortlichkeiten und Schnittstellenverträge die Bausteine erfüllen müssen.
 
 Die [Lösungsstrategie](4-loesungsstrategie.md#verantwortlichkeiten-und-abhängigkeiten) erläutert die Prinzipien, nach denen Zuständigkeiten und Abhängigkeiten der Bausteine festgelegt sind.
 
@@ -83,9 +85,28 @@ Die Antwort enthält `response`, `chunks`, `metrics` sowie getrennte `retrieved_
 
 `POST /process` ruft die Business-Funktionen für Frageembedding, Retrieval, Trefferauswahl und Generierung in dieser Reihenfolge auf. Die Evaluationsendpunkte `POST /evaluate/retrieve`, `POST /evaluate/rerank` und `POST /evaluate/generate` rufen dieselben Funktionen für ihre jeweiligen Schritte auf. Trefferauswahl und Generierung verwenden denselben Filter für leere Texte. Der Generierungsschritt bildet den Kontext und liefert bei fehlendem Kontext die Ersatzantwort. Die HTTP-Handler validieren Eingaben und formatieren die jeweilige Antwort.
 
-`next_request` verbindet die Evaluationsschritte über serialisierbare Eingaben. Trefferidentität und Trefferfelder bleiben erhalten. `/evaluate/retrieve` fordert Treffervektoren nur für `include_distances: true` an und liefert daraus berechnete Diagnosen. Der Fragevektor ist mit `include_query_vector: true` abrufbar. Trefferausgabe und Folgeaufrufe aus Retrieve enthalten keine Vektoren. Die Endpunkte speichern weder Vektoren noch Sitzungszustand.
+`next_request` verbindet die Evaluationsschritte über serialisierbare Eingaben. Trefferidentität und die vereinbarten Trefferfelder bleiben erhalten. `/evaluate/retrieve` fordert Treffervektoren nur für `include_distances: true` an und liefert daraus berechnete Diagnosen. Der Fragevektor ist mit `include_query_vector: true` abrufbar. Trefferausgabe und Folgeaufrufe aus Retrieve enthalten keine Vektoren. Die Endpunkte speichern weder Vektoren noch Sitzungszustand.
 
 `interact.py` validiert CLI-Argumente, ruft `/process` auf und übernimmt Ausgabe und lokalen Export. `analyze.py` ruft `/evaluate/retrieve` mit Distanzdiagnostik auf und übergibt `next_request` an `/evaluate/generate`. RAG berechnet Cosinus-Ähnlichkeit und euklidischen Abstand für die Treffer und optional für den vom Analysewerkzeug übergebenen Gold-Chunk. Die [Laufzeitsicht](6-laufzeitsicht.md) beschreibt Aufrufreihenfolge und Netzwerk. [Zeitlimits und Wiederholungsregeln](8-3-error-handling.md#834-timeouts-und-wiederholungen)
+
+#### Verträge der RAG-Endpunkte
+
+Jeder RAG-Endpunkt verarbeitet die Frage und die Optionen seines Schritts. Übergabeoptionen werden validiert, wenn der Endpunkt sie in einen Folgeaufruf übernimmt.
+
+| Endpunkt | Eigene Eingaben zusätzlich zu `query` | Optionen für Folgeschritte |
+|---|---|---|
+| `/evaluate/retrieve` | Set, Suchmetrik, Treffergrenze, optional Fragevektor und Diagnostikoptionen | Reranker-Modell und `top_k` für Rerank, Antwortmodell und Promptvorlagen für Generate |
+| `/evaluate/rerank` | Treffer, Reranker-Modell und `top_k` | Antwortmodell und Promptvorlagen für Generate |
+| `/evaluate/generate` | Treffer, Antwortmodell und Promptvorlagen | Der wiederholbare Request enthält Generierungsfelder |
+| `/process` | Set, Suchmetrik, Treffergrenze, Reranker-Modell, `top_k` und Antwortmodell | Der Endpunkt steuert den vollständigen Ablauf |
+
+Für zusätzliche Felder gilt je Endpunkt eine dokumentierte Regel. Vor einer Verschärfung sind bestehende direkte und verkettete Aufrufe zu prüfen, insbesondere die direkte Übergabe von `next_request` aus Retrieve an Generate. Jeder zugesicherte Folgeaufruf muss mit der dafür ausgegebenen Eingabe funktionieren.
+
+Der Retrieval-Adapter übersetzt Vector-Suchtreffer in RAG-Treffer. Die Identität besteht aus Set-ID und Chunk-ID. Zum Treffer gehören der Text und die für den Ausgabeweg vereinbarten Diagnosefelder. Der Adapter prüft erforderliche Felder, etwa eine endliche numerische Rankingdistanz für die Distanzdiagnostik. Zeilen-IDs und zusätzliche Providerfelder werden nur übernommen, wenn der öffentliche Vertrag sie ausdrücklich vorsieht. Bestehende Ausgabefelder sind bei der Umstellung auf Kompatibilität zu prüfen. Der Reranking-Adapter liefert die Trefferfelder und Scores, die sein Aufrufer zur Auswahl und Diagnose verwendet.
+
+#### Konfiguration der CLI-Werkzeuge
+
+Beide CLI-Werkzeuge müssen über dieselbe Basisadresse konfigurierbar sein. Die bisherigen Adressvariablen sind bei der Umstellung als Kompatibilitätseingaben zu berücksichtigen und ihr Vorrang ist zu dokumentieren. Ohne explizite Set- oder Modellwahl bestimmt der RAG-Dienst die Werte. Bewusst von der CLI gesetzte Versuchsparameter wie Suchmetrik und Reranking-Tiefe werden als solche dokumentiert.
 
 ### 5.3.3 Vector-API und Datenhaltung
 
@@ -106,9 +127,15 @@ Bei `POST /search` validiert `search_vectors()` die Anfrage und erstellt die JSO
 
 Der JSON-Body für `DELETE /chunks` enthält `document_id` (Dateistamm), `embedding_set_id` und die positive Ganzzahl `from`. `to` ist optional und muss als Ganzzahl mindestens so groß wie `from` sein. Gleiche Grenzen löschen einen einzelnen Chunk. Ohne `to` reicht der Bereich bis zum Ende. IDs im Format `<Dateistamm>-<Nummer ab 1>` werden exakt dem Dokument zugeordnet. HTTP 200 gibt mit `{"deleted": 2}` die Anzahl gelöschter Zeilen an. Ungültige Angaben ergeben HTTP 400.
 
-Die Tabelle `vectors` enthält `id SERIAL PRIMARY KEY`, `chunk_id TEXT NOT NULL`, `embedding_set_id TEXT NOT NULL`, `vector VECTOR(1024)` und `chunktext TEXT NOT NULL`. Ein Check-Constraint verlangt mindestens ein Zeichen außerhalb von Leerzeichen, LF und CR. Die Vector-API prüft dieselbe Regel vor dem Datenbankzugriff. `embedding_set_id` ist die Variantenkennung, kein numerischer Vektor. `UNIQUE(chunk_id, embedding_set_id)` trennt Importvarianten. Einzelwrites verwenden Upserts und sind nach der jeweiligen Transaktion abrufbar. Die abschließende Bereinigung verwendet eine eigene Transaktion. HNSW-Indizes mit `vector_l2_ops` und `vector_cosine_ops` unterstützen die euklidische Suche und die Cosinus-Suche. Die Vector-API akzeptiert Vektoren als JSON-Zahlenlisten mit 1024 endlichen Zahlen. Die Vector-API verwendet `embedding_set_id` als Set-Kennung in Anfragen und Antworten. Angeforderte Vektoren werden wie der RAG-Fragevektor als JSON-Zahlenlisten ausgegeben.
+Die Tabelle `vectors` enthält `id SERIAL PRIMARY KEY`, `chunk_id TEXT NOT NULL`, `embedding_set_id TEXT NOT NULL`, `vector VECTOR(1024)` und `chunktext TEXT NOT NULL`. `embedding_set_id` ist die Variantenkennung, kein numerischer Vektor. `UNIQUE(chunk_id, embedding_set_id)` trennt Importvarianten. Einzelwrites verwenden Upserts und sind nach der jeweiligen Transaktion abrufbar. Die abschließende Bereinigung verwendet eine eigene Transaktion. HNSW-Indizes mit `vector_l2_ops` und `vector_cosine_ops` unterstützen die euklidische Suche und die Cosinus-Suche. Die Vector-API verwendet `embedding_set_id` als Set-Kennung in Anfragen und Antworten. Angeforderte Vektoren werden wie der RAG-Fragevektor als JSON-Zahlenlisten ausgegeben.
 
 Das [Initialisierungsschema](../Vector/init.sql) definiert die Tabelle, ihre Constraints und Indizes für neue Datenbanken.
+
+#### Speicher-, Such- und Persistenzvertrag
+
+- **Vektoren.** Die Vector-API prüft Schreib- und Suchvektoren vor Datenbankzugriff auf die JSON-Zahlenliste mit genau 1024 endlichen, im Speicherformat endlich darstellbaren Komponenten. Cosinus-Suche erfordert eine positive Norm nach der Konvertierung. Ob Nullvektoren generell aus gespeicherten Sets ausgeschlossen werden, bleibt bis zur Klärung der Anforderungen an Suchmetriken und Bestandsdaten offen. Die Schreibprüfung richtet sich nach dem Speichervertrag.
+- **Chunktext.** Import, Vector-API, Schema und RAG-Kontextaufbereitung verwenden dieselbe Leertextregel. Ein Chunktext muss nach `str.strip()` mindestens ein Zeichen enthalten. Die Vector-API prüft dies vor dem Datenbankzugriff. Ein Datenbank-Constraint erzwingt dieselbe Regel. Vor der Umstellung sind bestehende Daten zu prüfen.
+- **HTTP und Persistenz.** Bei fachlichen Änderungen an den übrigen CRUD- und Textsuchpfaden übersetzt der Handler HTTP-Eingaben und Ausgaben. Die Persistenzoperation kapselt SQL und Transaktion und liefert ein fachliches Ergebnis, etwa einen fehlenden Datensatz. Der Handler bildet daraus die zugesicherte öffentliche Antwort.
 
 ### 5.3.4 Ollama und Reranker
 

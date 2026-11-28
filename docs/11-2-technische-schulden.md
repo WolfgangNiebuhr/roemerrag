@@ -79,6 +79,8 @@ Eine frei vergebene `embedding_set_id` belegt weder die Chunking- und Anreicheru
 
 [Import3](../Ingest/import3.py), `process_file`, erzeugt IDs aus `basename.split('.')[0]` und laufender Nummer. `rom.band1.txt` und `rom.band2.txt` kollidieren innerhalb derselben Variante. Kürzere Wiederholungsimporte entfernen keine alten überzähligen Chunks. Chunkfehler werden protokolliert; ein zusammenfassender Fehlerstatus fehlt. Quellen werden vermischt; veraltete und neue Inhalte bleiben gemeinsam abrufbar. Ein Teilimport kann als erfolgreicher Lauf erscheinen.
 
+[Importidentität und Abschluss](8-4-importkonzept.md#847-identitaet-wiederholung-und-abschluss) · [Wiederaufnahme](8-4-importkonzept.md#848-fehler-wiederaufnahme-und-metriken)
+
 ### TS-06 – Nebenläufigkeit und Schreibsemantik der Vector-API
 
 **Status** · behoben
@@ -157,6 +159,8 @@ Einzelabruf, Text- und Vektorsuche verlangen eine Set-ID. Fehlt sie, melden dies
 
 Eine erfolglose automatische Ollama-Suche wird bei Embedding und Generierung als `dependency-unavailable` (HTTP 503) mit neutralem Fehlertext ausgegeben. Die Zuordnung steht im [Fehlerkonzept](8-3-error-handling.md#833-problemtypregister-und-statuszuordnung).
 
+[Verträge der Importverarbeitungsschritte](8-4-importkonzept.md#842-verarbeitungsschritte) · [Strategievertrag für Promptfunktionen](8-4-importkonzept.md#offener-zielvertrag-für-strategien)
+
 ### TS-13 – Uneinheitlicher Health-Vertrag und Modelllade-Lebenszyklus
 
 **Status** · behoben
@@ -184,6 +188,8 @@ In [analyze.py](../analyze.py) umfasst `GOLDCHUNK` nur die Keyword-Zeile; die fo
 **Unterstützte Einstiegspunkte**
 
 [`analyze.py`](../analyze.py) ist die unterstützte Analyse-CLI und übergibt den vollständigen Gold-Chunk an die RAG-API. 
+
+[Import-CLI](8-4-importkonzept.md#846-cli) · [Ablösung alter Importeinstiege](8-4-importkonzept.md#849-einfuehrung-und-abnahme)
 
 ### TS-15 – Nicht reproduzierbare Builds und Testumgebungen
 
@@ -230,6 +236,10 @@ Der [E2E-Test](../tests/podman/test_rag_e2e.py) importiert selbst und umgeht Imp
 **Lösungsvorschlag**
 
 Deterministische Vertragstests und Qualitätsläufe mit echten Modellen getrennt halten. Für jeden Qualitätslauf Korpusversion, Importkonfiguration und Set-ID, Suchmetrik und Treffergrenze sowie Modell- und Promptkonfiguration erfassen. Den Anteil gefundener Referenzpassagen unter den ersten k Treffern vor und nach optionalem Reranking ausweisen. Antworten anhand der belegten Kernaussagen, unbelegter Behauptungen und des Verhaltens bei unbeantwortbaren Fragen bewerten. Ergebnisse pro Frage und zusammengefasst über den Korpus ausgeben.
+
+[Qualitätsprüfungen mit Referenzkorpus](8-1-testkonzept.md#offene-testziele)
+
+[Abnahmekriterien für den Import](8-4-importkonzept.md#849-einfuehrung-und-abnahme)
 
 ### TS-18 – Experimenteller Betriebsrahmen
 
@@ -356,3 +366,131 @@ Speicherzugriff, Artefaktausgabe und CLI-Darstellung über eigene Schnittstellen
 **Lösungsvorschlag**
 
 `search_vector_hits()` bündelt die Wahl des pgvector-Operators, die SQL-Abfrage und die Aufbereitung der Datenbanktreffer. `search_vectors()` validiert die HTTP-Anfrage und gibt die Treffer nach Abschluss der Transaktion als JSON aus.
+
+### TS-27 – Schreibvertrag lässt für die Suche ungeeignete Vektoren zu
+
+**Status** · offen
+
+**Schweregrad** · P1
+
+**Problembeschreibung**
+
+`POST /vectors` akzeptiert Nullvektoren, solange das für Schreibanfragen undokumentierte Feld `metric` fehlt. Ein solcher gespeicherter Vektor hat keine definierte Cosinus-Ähnlichkeit und beeinträchtigt Vergleiche mit euklidischen Versuchen. Außerdem prüft `parse_vector()` Endlichkeit in Python, aber keinen Wertebereich des Speicherformats. Eine Komponente wie `1e100` passiert die Prüfung, obwohl sie im binären 32-Bit-Gleitkommaformat nicht endlich darstellbar ist. Der Fehler verschiebt sich in den Datenbankzugriff. Betroffen sind [Vector-API](../Vector/app.py), [gemeinsame Vektorvalidierung](../rag_common/vector_contract.py) und [Schema](../Vector/init.sql).
+
+**Lösungsvorschlag**
+
+Die Repräsentierbarkeit im Speicherformat für Schreib- und Suchvektoren vor dem Datenbankzugriff prüfen. Festlegen, ob alle gespeicherten Vektoren eine positive Norm haben müssen, und vorhandene Daten vor einer Verschärfung des Schreibvertrags prüfen.
+
+[Speicher-, Such- und Persistenzvertrag](5-bausteinsicht.md#speicher--such--und-persistenzvertrag) · [Grenzfallprüfungen für Speicherung und Suche](8-1-testkonzept.md#grenzfälle-für-speicherung-und-suche)
+
+### TS-28 – Schreib- und Kontextvertrag verwenden unterschiedliche Leertextregeln
+
+**Status** · offen
+
+**Schweregrad** · P1
+
+**Problembeschreibung**
+
+Import, Vector-Schreibendpunkt und Datenbank akzeptieren reine Tabulatoren als Chunktext. `usable_hits()` filtert denselben Text mit `str.strip()` als leer. Solche gespeicherten Chunks können Trefferplätze belegen und vor dem Reranking oder der Generierung entfallen. Bei ausschließlich solchen Treffern liefert RAG `no_context`. TS-20 erfasst den behobenen Nullwertvertrag. [Import](../Ingest/pipeline.py), [Vector-API](../Vector/app.py), [Schema](../Vector/init.sql), [Trefferregeln](../rag_common/rag_results.py)
+
+**Lösungsvorschlag**
+
+Die Zeichenmenge für Leertext verbindlich definieren, die Prüfung an Import-, Speicher- und Kontextgrenze darauf abstimmen und betroffene Bestandsdaten vor einer Schemaänderung ermitteln.
+
+[Speicher-, Such- und Persistenzvertrag](5-bausteinsicht.md#speicher--such--und-persistenzvertrag) · [Grenzfallprüfungen für Speicherung und Suche](8-1-testkonzept.md#grenzfälle-für-speicherung-und-suche)
+
+### TS-29 – Evaluationsschritte validieren fachfremde Optionen
+
+**Status** · offen
+
+**Schweregrad** · P2
+
+**Problembeschreibung**
+
+`parse_rag_options()` validiert an allen RAG-Endpunkten dieselbe Mischung aus Such-, Reranking- und Generierungsoptionen. Dadurch liefert `/evaluate/generate` etwa für eine ungültige `metric`, `top_k` oder `reranker` HTTP 400, obwohl der Schritt diese Felder für die Generierung nicht liest. `/evaluate/retrieve` reicht Generierungs- und Rerankingoptionen für `next_request` durch. `/process` ignoriert benutzerdefinierte Promptfelder, die die Evaluation verarbeitet. Eine Änderung am Suchvertrag kann so unabhängige Generierungsaufrufe beeinflussen. [HTTP-Handler](../rag/app.py), [dokumentierter Evaluationsvertrag](../README.md#einzelne-rag-schritte-evaluieren)
+
+**Lösungsvorschlag**
+
+Je Verarbeitungsschritt die eigenen Eingaben festlegen. Mitgeführte Optionen für Folgeaufrufe explizit modellieren und eine einheitliche Regel für zusätzliche Eingabefelder definieren.
+
+[Verträge der RAG-Endpunkte](5-bausteinsicht.md#verträge-der-rag-endpunkte) · [Grenzfallprüfungen für RAG und CLI](8-1-testkonzept.md#grenzfälle-für-rag-und-cli)
+
+### TS-30 – Trefferformat überschreitet die Grenze zwischen Vektorsuche und RAG
+
+**Status** · offen
+
+**Schweregrad** · P2
+
+**Problembeschreibung**
+
+Die Vector-Suche liefert aus der Cursorbeschreibung abgeleitete Objekte mit interner Zeilen-ID `id`. `retrieve_hits()` prüft nur `chunk_id` und `chunktext`. Die Evaluation übernimmt die übrigen Felder in `results` und `next_request`, während `/process` Treffer auf zwei Felder reduziert. Zusätzliche SQL-Spalten können damit den externen Evaluationsvertrag verändern, und ein fehlendes oder typfalsches `distance`-Feld bleibt unbemerkt. [Vector-API](../Vector/app.py), [Retrieval-Adapter](../rag/retrieval.py), [RAG-HTTP-Vertrag](../rag/app.py)
+
+**Lösungsvorschlag**
+
+Ein explizites Suchtrefferformat an der Vector-Grenze serialisieren. Im RAG-Adapter die benötigten Felder einschließlich Diagnostik prüfen und in das RAG-Treffermodell übersetzen. Bestehende Ausgabefelder bei der Umstellung berücksichtigen.
+
+[Verträge der RAG-Endpunkte](5-bausteinsicht.md#verträge-der-rag-endpunkte) · [Grenzfallprüfungen für RAG und CLI](8-1-testkonzept.md#grenzfälle-für-rag-und-cli)
+
+### TS-31 – Vector-CRUD-Handler koppeln HTTP und PostgreSQL
+
+**Status** · offen
+
+**Schweregrad** · P2
+
+**Problembeschreibung**
+
+`count_chunks()`, `get_chunk()`, `upsert_chunk()`, `delete_chunks()` und `find_chunks()` verbinden Requestvalidierung, SQL und JSON-Ausgabe in den Route-Funktionen. Beim Einzelabruf wird auch der HTTP-404-Fall im Transaktionsblock entschieden. Eine Änderung an Datenbankabfragen oder Ergebnistypen berührt damit die HTTP-Schicht. Die in TS-26 erledigte Trennung betrifft den Vektorsuchhandler. [Vector-API](../Vector/app.py)
+
+**Lösungsvorschlag**
+
+Bei fachlichen Änderungen am jeweiligen Endpunkt die Datenbankoperation analog zu `search_vector_hits()` auslagern. Der HTTP-Handler übersetzt das Ergebnis in die öffentliche Antwort.
+
+[Speicher-, Such- und Persistenzvertrag](5-bausteinsicht.md#speicher--such--und-persistenzvertrag) · [Grenzfallprüfungen für Speicherung und Suche](8-1-testkonzept.md#grenzfälle-für-speicherung-und-suche)
+
+### TS-32 – CLI-Konfiguration hat mehrere Stellen für Dienstadressen und Defaults
+
+**Status** · offen
+
+**Schweregrad** · P2
+
+**Problembeschreibung**
+
+`interact.py` nutzt `RAG_API_URL` einschließlich Endpunkt und sendet Set-ID, Antwortmodell und Rerankermodell auch ohne explizite CLI-Option. `analyze.py` nutzt `RAG_API_BASE_URL` und überlässt nicht angegebene Set- und Antwortmodellwerte dem Server. Eine gemeinsame Zielumgebung muss zweimal konfiguriert werden. Bei getrennten Client- und Serverumgebungen können Abfrage und Analyse trotz gleicher Frage unterschiedliche Sets oder Modelle nutzen. Die dokumentierten CLI-Vorgaben für Metrik und Reranking-Tiefe sind davon unabhängig. [Abfrage-CLI](../interact.py), [Analyse-CLI](../analyze.py), [Dienstkonfiguration](../rag/embedding_config.py)
+
+**Lösungsvorschlag**
+
+Eine gemeinsame Basisadresse mit Kompatibilität für die bestehenden Umgebungsvariablen verwenden. Festlegen, welche Standardwerte der Dienst liefert und welche die CLI als Teil ihres Versuchsprofils bewusst setzt.
+
+[Konfiguration der CLI-Werkzeuge](5-bausteinsicht.md#konfiguration-der-cli-werkzeuge) · [Grenzfallprüfungen für RAG und CLI](8-1-testkonzept.md#grenzfälle-für-rag-und-cli)
+
+### TS-33 – Import-Strategieregister bildet den Erweiterungsvertrag nur teilweise ab
+
+**Status** · offen
+
+**Schweregrad** · P3
+
+**Problembeschreibung**
+
+`CHUNKERS` dient beim Import als Dispatch, während `resolve_config()` Namen, Parameter und Defaults direkt auf `recursive` festlegt. Ein zusätzlicher Registry-Eintrag bleibt über die normalen Einstiegspunkte unerreichbar. `ENRICHERS` wird zur Auswahl und Namensprüfung genutzt, doch die Konfiguration und Artefaktvalidierung unterscheiden fest zwischen `keywords` und dem Pfad für leere Anreicherung. Neue Strategien mit eigenen Parametern oder nichtleeren Ergebnissen benötigen Änderungen an mehreren Stellen. [Importpipeline](../Ingest/pipeline.py)
+
+**Lösungsvorschlag**
+
+Beim nächsten konkreten Strategiebedarf Ausführung, Parameterprüfung und Ergebnisregeln pro Strategie zusammenführen. Den Einstieg mit denselben Regeln für Einzelstufen und Komplettimport prüfen.
+
+[Strategievertrag](8-4-importkonzept.md#offener-zielvertrag-für-strategien) · [Grenzfallprüfungen für Importstrategien](8-1-testkonzept.md#grenzfälle-für-importstrategien)
+
+### TS-34 – Ungenutzte Rückgabewerte und Varianten an internen Schnittstellen
+
+**Status** · offen
+
+**Schweregrad** · P3
+
+**Problembeschreibung**
+
+Die Keyword-Promptfunktionen liefern einen dritten Tupelwert, den `keywords()` verwirft. Die Eingabefrage von `keywords-v1` ist bereits im zweiten Wert enthalten. `rerank_results()` bietet über `with_scores` einen optionalen Rückgabemodus, obwohl der einzige Aufrufer im Produktivcode immer Scores anfordert. Beide Schnittstellen versprechen Varianten ohne belegten Verbraucher im aktiven Verarbeitungspfad. [Keyword-Prompt](../Ingest/utils/keywords.py), [Importpipeline](../Ingest/pipeline.py), [Reranking-Adapter](../rag/reranking.py)
+
+**Lösungsvorschlag**
+
+Die internen Rückgabeverträge auf die tatsächlich benötigten Werte reduzieren und die verbleibenden Aufrufer und Tests daran anpassen.
+
+[Strategievertrag](8-4-importkonzept.md#offener-zielvertrag-für-strategien) · [Grenzfallprüfungen für Importstrategien](8-1-testkonzept.md#grenzfälle-für-importstrategien) · [Verträge der RAG-Endpunkte](5-bausteinsicht.md#verträge-der-rag-endpunkte)

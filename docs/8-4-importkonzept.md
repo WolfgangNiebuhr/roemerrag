@@ -13,7 +13,7 @@ agent_instructions:
 
 Stand: 24.11.2026. Der gemeinsame Import ist als `python -m Ingest.pipeline` verfuegbar. Er unterstuetzt rekursives Chunking, keine Anreicherung oder Keywords und denselben Chunktext fuer Embedding und Speicherung. Die Abschnitte kennzeichnen offene Teile des Zielbilds.
 
-Das Konzept konkretisiert [TS-05, TS-12, TS-14 und TS-17](11-2-technische-schulden.md) und baut auf [Error-Handling, Kapitel 8.3](8-3-error-handling.md), dem [Testkonzept](8-1-testkonzept.md) und der [manuellen Set-Zuordnung](8-2-embedding-sets.md) auf.
+Das Konzept baut auf [Error-Handling, Kapitel 8.3](8-3-error-handling.md), dem [Testkonzept](8-1-testkonzept.md) und der [manuellen Set-Zuordnung](8-2-embedding-sets.md) auf.
 
 ## 8.4.1 Ziel und Leitentscheidung
 
@@ -56,7 +56,11 @@ Chunking und Anreicherung sind mit `Ingest.chunk` und `Ingest.enrich` einzeln au
 
 Versuche koennen `chunking.parameters.separators` als geordnete Liste literaler Trennzeichen ueberschreiben. Ein optionales leeres Trennzeichen steht ausschliesslich am Ende und aktiviert bei Bedarf den Zeichen-Fallback. Ohne dieses Element koennen Chunks die konfigurierte Groesse ueberschreiten. `Ingest/experiments/snowflake-arctic-embed-v1.json` verwendet die LangChain-Standardtrennzeichen `["\n\n", "\n", " ", ""]`, 1000 Zeichen und 100 Zeichen Overlap. `Ingest/experiments/snowflake-arctic-embed-v2.json` verwendet die Absatz- und Satztrennzeichen ohne Zeichen-Fallback, 1000 Zeichen, 150 Zeichen Overlap, den gemeinsamen Keyword-Prompt mit `gemma3:4b` und normalisierte Embeddings mit `snowflake-arctic-embed2`. Die Konfiguration bildet den Verarbeitungspfad bei erfolgreichen Providerantworten ab. Die Pipeline verwendet ihr eigenes Embedding-Set und bricht beim ersten Fehler ab. Artefakte des bisherigen Formats 1 ohne Trennzeichenliste werden mit der bisherigen Pipeline-Reihenfolge gelesen.
 
-Unbekannte Strategien und Parameter werden vor externen Aufrufen zurueckgewiesen. Die Strategie prueft ihre eigenen Parameter. Falls eine spaetere Idee Seiten, Ueberschriften oder Quellpositionen benoetigt, wird die Schnittstelle gezielt auf strukturierte Dokumente/Chunks erweitert. Es werden keine unzuverlaessigen Positionen durch blosse Textsuche erfunden. Deterministische Chunker erhalten fuer dieselbe Eingabe dieselbe Reihenfolge; modellbasierte Chunker dokumentieren ihre Modell-/Zufallsparameter und speichern ihr Ergebnis.
+Die Pipeline weist unbekannte Strategien und Parameter vor externen Aufrufen zurück. Falls eine spätere Idee Seiten, Überschriften oder Quellpositionen benötigt, wird die Schnittstelle gezielt auf strukturierte Dokumente und Chunks erweitert. Es werden keine unzuverlässigen Positionen durch bloße Textsuche erfunden. Deterministische Chunker erhalten für dieselbe Eingabe dieselbe Reihenfolge. Modellbasierte Chunker dokumentieren ihre Modell- und Zufallsparameter und speichern ihr Ergebnis.
+
+### Offener Zielvertrag für Strategien
+
+Ein Strategieeintrag verbindet den über die Versuchskonfiguration erreichbaren Namen mit Ausführung, Parameterprüfung und Ergebnisregeln. Einzelstufen und vollständiger Import verwenden denselben Eintrag bei Auswahl, Ausführung und Prüfung kompatibler Artefakte. Ein neuer Strategiename mit eigenen Parametern soll ohne eine zusätzliche Fallunterscheidung in der Orchestrierung nutzbar sein. Interne Promptfunktionen liefern die Werte, die der aktive Anreicherungsaufrufer benötigt.
 
 ## 8.4.4 Versuchskonfiguration
 
@@ -183,7 +187,7 @@ Die Einfuehrung erfolgt schrittweise:
 
 1. Gemeinsamen Ablauf mit Strategien recursive sowie enrichment none/keywords einfuehren. Parameterunterschiede explizit machen; Altimporter nach gepruefter Ablosung archivieren oder eindeutig kennzeichnen.
 2. Versionierte Artefakte und einzeln aufrufbare Stufen ergaenzen; getrennte Versuche ohne erneute vorgelagerte Modellaufrufe pruefen.
-3. Importidentität, Einzelwrites, Altlastenbereinigung und Wiederaufnahme gemäß TS-05 umsetzen. 
+3. Importidentität, Einzelwrites, Altlastenbereinigung und Wiederaufnahme nach den Vorgaben in [Abschnitt 8.4.7](#847-identitaet-wiederholung-und-abschluss) und [Abschnitt 8.4.8](#848-fehler-wiederaufnahme-und-metriken) umsetzen.
 4. Neue Chunkingideen erst bei einem konkreten Versuch als weitere Funktionen/Module ergaenzen. Keine spekulative Implementierung aller denkbaren Strategien.
 
 Abnahme gemaess Kapitel 8.1: deterministische Tests fuer Parameter, Grenzen, Overlap, Reihenfolge, Identitaet und Artefaktruecklesen; Vertragstests fuer Textbildung und das Ueberspringen bereits ausgefuehrter Stufen; isolierte Integration fuer Keyword-/Embeddingprovider und Speicherung. Namenskollisionen, verkuerzte Neuimporte, Teilimporte und Resume benoetigen eigene Tests. Bei Qualitaetsvergleichen werden moeglichst einzelne Faktoren geaendert; ein anderer Chunker mit gleichzeitig anderer Anreicherung ist kein isolierter Chunkingvergleich.

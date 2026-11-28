@@ -17,6 +17,28 @@ Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge fo
 
 ## 2026-11-28
 
+### Importvorgaben aus dem Schuldenregister verlinkt
+
+Die TS-Einträge verweisen auf die einschlägigen Abschnitte des Importkonzepts. Kapitel 8.4 führt seine Vorgaben ohne Rückverweise auf TS-Einträge. Linkziele und Diff wurden geprüft. Unit- und Podman-Integrationstests wurden für diese Dokumentationsänderung nicht ausgeführt.
+
+### Soll-Vorgaben aus dem Schuldenregister verlinkt
+
+Die TS-Einträge verweisen auf die passenden Architektur- und Prüfvorgaben. Bausteinsicht und Testkonzept führen ihre Anforderungen ohne Rückverweise auf TS-Einträge. Querverweise und Diff wurden geprüft. Unit- und Podman-Integrationstests wurden für diese Textänderung nicht ausgeführt.
+
+### Bausteinsicht und Testkonzept als Soll-Vorgaben gefasst
+
+Kapitel 5 führt die Schnittstellenverträge bei den zuständigen Bausteinen. Kapitel 8.1 ordnet die Grenzfälle den jeweiligen Prüfabschnitten zu. Bekannte Abweichungen bleiben im Schuldenregister nachvollziehbar. Querverweise und Diff wurden geprüft. Unit- und Podman-Integrationstests wurden für die Textänderung nicht ausgeführt.
+
+### Architektur- und Vertragsprüfung für Änderungen festgelegt
+
+`AGENTS.md` verlangt die Prüfung von Zuständigkeiten, Schnittstellen, tatsächlichen Aufrufern und betroffenen Grenzfällen. Kapitel 5, 8.1 und 8.4 konkretisieren die offenen Zielverträge und Abnahmekriterien für TS-27 bis TS-34. Die Einträge bleiben offen. Die Prüfung dieser Dokumentationsänderung umfasst Markdown-Querverweise und Diff. Unit- und Podman-Integrationstests waren dafür nicht erforderlich.
+
+### Technische Schulden an API- und Verantwortungsgrenzen erfasst
+
+Kapitel 11.2 ergänzt die offenen Befunde TS-27 bis TS-34 zu Vektor- und Chunkvalidierung, Evaluations- und Trefferverträgen, Persistenz, CLI-Konfiguration und Importabstraktionen.
+
+328 containerfreie Unit-Tests bestanden. Lokale Prüfaufrufe bestätigten die HTTP-400-Antworten für fachfremde Generierungsoptionen, die unterschiedliche Leertextbehandlung und die Annahme von Nullvektoren sowie einer außerhalb von Float32 liegenden Komponente durch die Python-Validierung. Podman-Integrationstests wurden für die Dokumentationsänderung nicht ausgeführt.
+
 ### API-Images mit UTC-Zeitstempel ausgerollt
 
 Vector-API, RAG-API und Reranker laufen in `vectorpod` mit dem Tag `update-2026-11-28T16-52-10.222Z`. Alle 17 Podman-Integrationstests bestanden. Der erste Live-Wechsel wurde zurückgerollt, weil PowerShell die Standardfehlerausgabe einer frühen Health-Abfrage als Abbruch behandelte. Nach Korrektur der Wiederholungsprüfung wurden dieselben getesteten Images mit `-DeployTested` erfolgreich ausgerollt.
