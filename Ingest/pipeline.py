@@ -250,7 +250,7 @@ def run(args, config, artifact, start, vector_url):
     total = len(artifact["chunks"])
     next_chunk = start
     phase = "setup"
-    enriched, embeddings = [], []
+    enriched = []
     try:
         ollama, keyword_timeout = enrichment_connection()
         connect = keyword_timeout[0]
@@ -278,19 +278,14 @@ def run(args, config, artifact, start, vector_url):
             require(isinstance(data, dict) and data.get("message") == "Vector stored",
                     "Invalid Vector API acknowledgement")
             next_chunk = number + 1
-            if start == 1:
+            if start == 1 and artifact["stage"] == "chunks":
                 enriched.append(row)
-                embeddings.append({**row, "vector": vector})
 
         phase = "artifacts"
-        if start == 1:
-            enriched_artifact = {**artifact, "stage": "enriched", "enrichment": config["enrichment"],
-                                 "chunks": enriched}
-            if artifact["stage"] == "chunks":
-                write_json(output / "enriched.json", enriched_artifact)
-            write_json(output / "embeddings.json",
-                       {**enriched_artifact, "stage": "embeddings", "embedding": config["embedding"],
-                        "chunks": embeddings})
+        if start == 1 and artifact["stage"] == "chunks":
+            write_json(output / "enriched.json",
+                       {**artifact, "stage": "enriched", "enrichment": config["enrichment"],
+                        "chunks": enriched})
         phase = "cleanup"
         delete_url = vector_url.rsplit("/", 1)[0] + "/chunks"
         data = request_json(requests.delete, delete_url, {

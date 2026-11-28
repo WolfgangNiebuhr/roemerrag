@@ -33,7 +33,7 @@ def test_early_rome_question_end_to_end(
     try:
         assert pipeline.main(["--file", str(corpus), "--config", str(config),
                               "--output-dir", str(output)]) == 0
-        chunks = pipeline.read_json(output / "embeddings.json")["chunks"]
+        chunks = pipeline.read_json(output / "enriched.json")["chunks"]
         chunk_ids = [f"{corpus.stem}-{index}" for index in range(1, 4)]
         assert [row["chunk_id"] for row in chunks] == chunk_ids
         assert request(vector_url, f"/chunks?embedding_set_id={variant}")["chunks"] == len(chunks)

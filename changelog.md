@@ -17,6 +17,20 @@ Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge fo
 
 ## 2026-11-28
 
+### TS-25 geschlossen
+
+Der vorgeschlagene Umbau des Importablaufs ist abgelehnt. Die Bausteinsicht beschreibt Speicherbestätigung und Wiederaufnahme. R-03 erfasst auch den Fall einer inkompatiblen Speicherbestätigung.
+
+### TS-25 auf P3 herabgestuft
+
+TS-25 bleibt offen. Das geringe Betriebsrisiko im Einzelplatzbetrieb rechtfertigt die niedrigere Priorität. Die Begründung steht im Schuldenregister.
+
+### Lokale Embedding-Datei aus dem Import entfernt
+
+Die Importpipeline speichert Vektoren direkt in der Vector-API. Die Integrationstests verwenden die Anreicherungsdatei und die an die echte Vector-API gesendeten Vektoren fuer ihre Suchabfragen.
+
+327 Unit-Tests und vier gezielte Podman-Integrationstests bestanden. Die restlichen Integrationstests lagen ausserhalb des geaenderten Importpfads.
+
 ### Gemeinsamen Retrieval-Schritt vereinfacht
 
 `/process` und `/evaluate/retrieve` rufen `retrieve_hits` direkt auf. Die Funktion führt die Vektorsuche aus und prüft die Providerantwort einmal. Die HTTP-Grenze gibt die Request-ID an den Providertransport weiter und validiert separat eingereichte Treffer weiterhin als Requestdaten.

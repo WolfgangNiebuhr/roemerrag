@@ -63,6 +63,10 @@ Die Endpunkte validieren und dekodieren ihre Eingaben vor Datenbank- oder Modell
 
 `Ingest.pipeline` liest die Versuchskonfiguration und verwendet rekursives Chunking, optionale Keyword-Anreicherung und normalisierbare Embeddings. Versionierte Zwischenartefakte erlauben die Wiederverwendung bereits erzeugter Chunks oder Anreicherungen. Chunks haben IDs aus Dateistamm und Nummer ab 1. Die Pipeline schreibt jeden Chunk über `POST /vectors` und bereinigt nach erfolgreichem Abschluss überzählige Chunks mit `DELETE /chunks`. Bei Abbruch bleiben bestätigte Chunks abrufbar und die Pipeline gibt den Wert für `--start` aus. Dienstadressen werden über `OLLAMA_HOST_URL` und `IMPORT_VECTOR_URL` konfiguriert. Aufrufe und Artefakte beschreibt das [Importkonzept](8-4-importkonzept.md).
 
+Ein Chunk gilt nach `POST /vectors` als bestätigt, sobald die Vector-API mit HTTP 201 und dem JSON-Feld `"message": "Vector stored"` antwortet. Bei einer fehlenden oder unerwarteten Bestätigung bricht der Import ab und gibt den ersten unbestätigten Chunk für `--start` aus. Wer den Import startet, setzt ihn im Einzelplatzbetrieb mit derselben Eingabe und Konfiguration fort. War der Chunk bereits gespeichert, aktualisiert der Upsert denselben Eintrag im Embedding-Set.
+
+Bei einer späteren inkompatiblen Änderung der Speicherbestätigung kann der Import trotz erfolgreichem Schreiben abbrechen. Dann muss die Antwortprüfung im Importablauf an den neuen Vertrag angepasst werden, damit die Wiederaufnahme am betroffenen Chunk Fortschritt macht. Bis zum erfolgreichen Abschluss kann der Chunkbestand unvollständig oder gemischt sein. Dieses Restrisiko ist unter [R-03](11-1-risiken.md#r-03--vorübergehend-inkonsistenter-chunkbestand-bei-importabbrüchen) erfasst.
+
 ### 5.3.2 RAG-API
 
 | Teil | Verantwortung / Konfiguration |

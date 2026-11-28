@@ -63,6 +63,7 @@ def test_chunk_only_and_reuse_with_no_keywords(experiment, tmp_path, monkeypatch
         assert payload["embedding_set_id"] == "test-v1"
         assert payload["vector"][:2] == [0.6, 0.8]
     assert len(writes) == 3
+    assert {path.name for path in output.iterdir()} == {"chunks.json", "enriched.json"}
     assert not (output / "run.json").exists()
 
 
@@ -87,7 +88,6 @@ def test_keywords_are_recomputed_for_unstored_chunk(experiment, tmp_path, monkey
     assert len(calls) == 2
     assert calls[-1][1]["prompt"] == "Rom\nabcdefghij"
     assert "embedding at chunk 1 (ValueError). Continue with --start 1." in capsys.readouterr().err
-    assert not (failed / "embeddings.json").exists()
 
     def retry(send, url, payload, timeout, status):
         if url.endswith("/api/chat"):

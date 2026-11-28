@@ -41,6 +41,8 @@ Konzept: [Kapitel 8.4.7](8-4-importkonzept.md#847-identitaet-wiederholung-und-ab
 - **Auswirkung.** Retrieval und Evaluation können bis zum erfolgreichen Abschluss einen unvollständigen oder gemischten Datenstand verwenden. Ein Fehler in der abschließenden Bereinigung kann alte Chunks mit höheren Nummern zurücklassen.
 - **Behandlung.** Den Import mit derselben Eingabe, Konfiguration und Set-ID ab der ausgegebenen Chunknummer mit `--start` fortsetzen. Nach einem reinen Bereinigungsfehler startet der Aufruf mit der ausgegebenen Nummer direkt nach dem letzten Chunk und holt die Bereinigung nach. Vergleichsmessungen für den betroffenen Bestand erst nach erfolgreichem Abschluss durchführen. Der Zwischenstand bleibt bis zu einem erfolgreichen Folgeaufruf bestehen. [Architekturentscheidung 9.4](9-architekturentscheidungen.md#94-eventual-consistency-beim-dokumentimport-25112026)
 
+- **Inkompatible Speicherbestätigung.** Bei einer späteren Änderung des Antwortvertrags kann ein Schreibvorgang erfolgreich sein und der Import dennoch abbrechen. In diesem Fall die Antwortprüfung der Pipeline an die Vector-API anpassen und den Import am ausgegebenen Chunk fortsetzen. Die Kopplung wird im Einzelplatzbetrieb akzeptiert. [Baustein Dokumentimport](5-bausteinsicht.md#531-dokumentimport)
+
 ## R-04 – Fehlende oder überzählige Scores beim Reranking
 
 **Akzeptiertes Risiko, Entscheidung vom 27.11.2026.**

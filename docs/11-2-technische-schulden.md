@@ -327,13 +327,17 @@ Gemeinsame Trefferaufbereitung und Kontextbildung unabhängig von Flask ausführ
 
 ### TS-25 – Importablauf mit Transport, Artefakten und CLI-Ausgabe verflochten
 
-**Status** · offen
+**Status** · abgelehnt
 
-**Schweregrad** · P2
+**Schweregrad** · P3
 
 **Problembeschreibung**
 
 `run()` in der [Importpipeline](../Ingest/pipeline.py) steuert Anreicherung, Embedding, Speicherung und Wiederaufnahme. Dieselbe Funktion liest Zeitlimits aus der Umgebung, schreibt lokale Artefakte, sendet Vector-HTTP-Anfragen, prüft deren konkrete Antwortfelder und formatiert die Wiederaufnahmeanweisung für `stderr`. Änderungen am Speichervertrag, Artefaktziel oder an der Bedienung greifen damit direkt in die Orchestrierung ein. [TS-12](#ts-12--unvollständige-adapter-und-ungenutzte-konfiguration) erfasst Provideradapter und deren Ergebnistypen.
+
+**Bewertung**
+
+Im [lokalen Einzelplatzbetrieb](2-randbedingungen.md#21-technische-randbedingungen) ist das Betriebsrisiko gering. Wer den Import startet, setzt ihn mit derselben Eingabe und unveränderter Importkonfiguration beim ersten unbestätigten Chunk fort. Bei verlorener Speicherbestätigung kann der Chunk per Upsert erneut gespeichert werden. Die Kopplung erhöht vor allem den Wartungsaufwand bei späteren Änderungen am Speicherzugriff, an der Artefaktausgabe oder an der CLI. Dieser Aufwand wird akzeptiert, daher ist der vorgeschlagene Umbau verworfen. Den Speichervertrag und das Restrisiko beschreibt der [Baustein Dokumentimport](5-bausteinsicht.md#531-dokumentimport).
 
 **Lösungsvorschlag**
 

@@ -67,9 +67,26 @@ def test_pipeline_keeps_committed_chunks_and_trims_after_suffix_import(
     assert stored(f"{document}-4", set_id + "-other")["chunktext"] == "separate"
 
 
+@pytest.fixture
+def vector_writes(monkeypatch):
+    real_request = pipeline.request_json
+    writes = []
+
+    def record_request(send, url, payload, timeout, status):
+        response = real_request(send, url, payload, timeout, status)
+        if send is pipeline.requests.post and url.endswith("/vectors"):
+            writes.append(payload)
+        return response
+
+    monkeypatch.setattr(pipeline, "request_json", record_request)
+    return writes
+
+
 @pytest.mark.podman
 @pytest.mark.ollama
-def test_pipeline_with_real_keywords_and_embeddings(tmp_path, monkeypatch, vector_url, test_id):
+def test_pipeline_with_real_keywords_and_embeddings(
+    tmp_path, monkeypatch, vector_url, test_id, vector_writes,
+):
     host = os.getenv("OLLAMA_HOST_URL", "http://localhost:11434")
     monkeypatch.setenv("OLLAMA_HOST_URL", host)
     monkeypatch.setenv("IMPORT_VECTOR_URL", vector_url + "/vectors")
@@ -89,18 +106,21 @@ def test_pipeline_with_real_keywords_and_embeddings(tmp_path, monkeypatch, vecto
     chunk.main(["--file", str(source), "--config", str(config), "--output", str(chunk_artifact)])
     assert enrich.main(["--input", str(chunk_artifact), "--config", str(config),
                         "--output", str(enriched)]) == 0
-    for row in pipeline.read_json(enriched)["chunks"]:
+    enriched_rows = pipeline.read_json(enriched)["chunks"]
+    for row in enriched_rows:
         assert row["enrichment_metrics"]["total_duration"] > 0
     assert request(vector_url, f"/chunks?embedding_set_id={embedding_set}")["chunks"] == 0
     try:
         assert pipeline.main(["--from", "enriched", "--input", str(enriched), "--config", str(config),
                               "--output-dir", str(output)]) == 0
         assert request(vector_url, f"/chunks?embedding_set_id={embedding_set}")["chunks"] == len(chunks)
-        for row in pipeline.read_json(output / "embeddings.json")["chunks"]:
+        vectors = {write["chunk_id"]: write["vector"] for write in vector_writes}
+        assert set(vectors) == {row["chunk_id"] for row in enriched_rows}
+        for row in enriched_rows:
             stored = request(vector_url, f"/chunks/{row['chunk_id']}?embedding_set_id={embedding_set}")
             assert stored["chunktext"] == row["enrichment"] + "\n" + row["source_text"]
             hits = request(vector_url, "/search", "POST", {
-                "vector": row["vector"], "embedding_set_id": embedding_set,
+                "vector": vectors[row["chunk_id"]], "embedding_set_id": embedding_set,
                 "metric": "euclidean", "num_results": 1,
             })
             assert hits[0]["chunk_id"] == row["chunk_id"]
@@ -114,7 +134,7 @@ def test_pipeline_with_real_keywords_and_embeddings(tmp_path, monkeypatch, vecto
 @pytest.mark.podman
 @pytest.mark.ollama
 def test_experiments_store_and_retrieve_under_configured_set_ids(
-    tmp_path, monkeypatch, vector_url,
+    tmp_path, monkeypatch, vector_url, vector_writes,
 ):
     monkeypatch.setenv("IMPORT_VECTOR_URL", vector_url + "/vectors")
     experiments = Path(pipeline.__file__).parent / "experiments"
@@ -127,7 +147,11 @@ def test_experiments_store_and_retrieve_under_configured_set_ids(
         output = tmp_path / set_id
         assert pipeline.main(["--file", str(source), "--config", str(config),
                               "--output-dir", str(output)]) == 0
-        imported[set_id] = pipeline.read_json(output / "embeddings.json")["chunks"]
+        rows = pipeline.read_json(output / "enriched.json")["chunks"]
+        vectors = {write["chunk_id"]: write["vector"] for write in vector_writes
+                   if write["embedding_set_id"] == set_id}
+        assert set(vectors) == {row["chunk_id"] for row in rows}
+        imported[set_id] = [{**row, "vector": vectors[row["chunk_id"]]} for row in rows]
 
     for set_id, chunks in imported.items():
         assert request(vector_url, f"/chunks?embedding_set_id={set_id}")["chunks"] == len(chunks)
