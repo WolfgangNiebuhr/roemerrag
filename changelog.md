@@ -17,6 +17,28 @@ Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge fo
 
 ## 2026-11-28
 
+### API-Images mit UTC-Zeitstempel ausgerollt
+
+Vector-API, RAG-API und Reranker laufen in `vectorpod` mit dem Tag `update-2026-11-28T16-52-10.222Z`. Alle 17 Podman-Integrationstests bestanden. Der erste Live-Wechsel wurde zurückgerollt, weil PowerShell die Standardfehlerausgabe einer frühen Health-Abfrage als Abbruch behandelte. Nach Korrektur der Wiederholungsprüfung wurden dieselben getesteten Images mit `-DeployTested` erfolgreich ausgerollt.
+
+Im Live-Pod bestanden die Health-Prüfungen, der Chunk-Einzelabruf, `/process` mit Reranking, die Evaluationskette mit Cosinus-Suche und der CUDA-Verfügbarkeitstest. PostgreSQL-Container und Mounts blieben beim erfolgreichen Rollout erhalten. Die Vektortabelle enthielt vor und nach dem Update 11.243 Chunks in vier Embedding-Sets mit identischem SHA-256-Inhaltsfingerabdruck.
+
+### UTC-Zeitstempel für API-Update-Läufe
+
+Neue API-Image-Tags und Freigabe-IDs enthalten den UTC-Zeitstempel des Laufbeginns mit Millisekunden. `-DeployTested` akzeptiert auch die bisherigen zwölfstelligen hexadezimalen IDs. Die PowerShell-Prüfung bestätigte die Zeitstempelerzeugung, beide ID-Formate und die Ablehnung ungültiger IDs. Alle 328 Unit-Tests bestanden. Für die Änderung der Kennung wurden keine Podman-Integrationstests und kein Live-Rollout ausgeführt.
+
+### Lokalen Stack in `vectorpod` zusammengeführt
+
+Der lokale Stack läuft im einzigen Pod `vectorpod`. Die bestehenden Images und Dienstoptionen wurden übernommen. Alle vier veröffentlichten Ports (`5432`, `5500`, `5600`, `5000`) sind an `127.0.0.1` gebunden. Die Vorgänger-Pods einschließlich ihrer gestoppten API-Container wurden entfernt. Das Update-Skript prüft die Pod-Zugehörigkeit und entfernt Vorgängercontainer nach erfolgreicher Live-Prüfung, damit `podman pod start vectorpod` nur die aktuellen Dienste startet.
+
+Vor dem Wechsel wurde `backups/vectorpod-20261128-173713.dump` erzeugt und mit `pg_restore --list` geprüft. Das Volume `pgvector-data` wurde wieder eingebunden. Die 11.243 Chunks in vier Embedding-Sets hatten denselben SHA-256-Inhaltsfingerabdruck. Nach dem Start bestanden die Health-Prüfungen, `/process` mit Reranking, die Evaluationskette mit Cosinus-Suche und die CUDA-Prüfung. Die PowerShell-Syntaxprüfung und alle 328 Unit-Tests bestanden. Der isolierte Podman-Testlauf und ein API-Image-Rollout wurden für diese Betriebsänderung nicht wiederholt.
+
+### Vector-API und RAG-API im laufenden Pod aktualisiert
+
+Die Images `localhost/vectorapi:update-d0318e7a59db` und `localhost/rag-api:update-d0318e7a59db` laufen im Pod `vectorpod-loopback`. Alle 17 Podman-Integrationstests bestanden im isolierten Teststack. Der erste Live-Wechsel wurde nach HTTP 400 im PowerShell-Prüfaufruf zurückgerollt. Mit expliziter UTF-8-JSON-Kodierung bestanden beim erneuten Ausrollen die Health-Prüfungen, der Chunk-Einzelabruf, `/process` mit Reranking und die Evaluationskette aus Cosinus-Suche mit Distanzdiagnostik, Reranking und Antwortgenerierung.
+
+Die Live-Prüfungen lasen den Bestand. Die Vektortabelle enthielt vor und nach dem Wechsel 11.243 Chunks in vier Embedding-Sets mit identischem SHA-256-Inhaltsfingerabdruck. PostgreSQL lief mit demselben Container und denselben Mounts weiter. Der Reranker-Container blieb in Betrieb. Die vorherigen API-Container sind gestoppt unter `vector-api-before-update-3e38ef0e2d2d` und `rag-api-before-update-3e38ef0e2d2d` verfügbar.
+
 ### TS-26 · SQL-Suche aus dem Vector-HTTP-Handler ausgelagert
 
 `search_vector_hits()` wählt den pgvector-Operator und liest die Treffer innerhalb der bestehenden Transaktion. `search_vectors()` validiert die Anfrage und erstellt die JSON-Antwort. Der Vertrag von `POST /search` bleibt erhalten.

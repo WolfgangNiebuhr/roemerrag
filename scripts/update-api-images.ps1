@@ -3,7 +3,7 @@ param(
     [Parameter(ParameterSetName = 'Build')]
     [switch]$TestOnly,
     [Parameter(Mandatory, ParameterSetName = 'Deploy')]
-    [ValidatePattern('^[0-9a-f]{12}$')]
+    [ValidatePattern('\A(?:[0-9a-f]{12}|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}-[0-9]{2}-[0-9]{2}\.[0-9]{3}Z)\z')]
     [string]$DeployTested
 )
 
@@ -21,6 +21,8 @@ function Get-ApiContainer($Name) {
 }
 
 function Wait-ApiHealth($Service) {
+    # A probe can write to stderr while the service is still starting.
+    $ErrorActionPreference = 'Continue'
     $probe = "import json, sys, urllib.request; r = urllib.request.urlopen(sys.argv[1], timeout=5); sys.exit(json.load(r)['status'] != 'UP')"
     $url = "http://127.0.0.1:$($Service.Port)/actuator/health"
     $deadline = (Get-Date).AddMinutes(3)
@@ -100,8 +102,7 @@ function Test-DeployedApis($Names, $Before) {
 
 $mutex = New-Object System.Threading.Mutex($false, 'Local\RoemerRagApiImageUpdate')
 $locked = $false
-$runId = [guid]::NewGuid().ToString('N').Substring(0, 12)
-$report = Join-Path ([System.IO.Path]::GetTempPath()) "rag-update-$runId.xml"
+$report = $null
 $previousTestImages = $env:RAG_TEST_API_IMAGES
 $previousPytestOptions = $env:PYTEST_ADDOPTS
 Push-Location (Join-Path $PSScriptRoot '..')
@@ -109,6 +110,8 @@ try {
     try { $locked = $mutex.WaitOne(0) }
     catch [System.Threading.AbandonedMutexException] { $locked = $true }
     if (-not $locked) { throw 'An API update is already running.' }
+    $runId = [DateTimeOffset]::UtcNow.ToString("yyyy-MM-dd'T'HH-mm-ss.fff'Z'", [Globalization.CultureInfo]::InvariantCulture)
+    $report = Join-Path ([System.IO.Path]::GetTempPath()) "rag-update-$runId.xml"
 
     $definitions = @(
         @{Name = 'reranker'; Image = 'reranker'; Port = 5000}
@@ -120,11 +123,19 @@ try {
     if ('vector-api' -notin $services.Name) {
         throw 'The running stack must include a container named vector-api.'
     }
+    $podId = Invoke-Podman pod inspect --format '{{.Id}}' vectorpod
+    $databaseContainer = Get-ApiContainer 'vectordb'
+    if ($databaseContainer.Pod -ne $podId) {
+        throw 'vectordb must belong to vectorpod.'
+    }
 
     $images = @{}
     foreach ($service in $services) {
         $name = $service.Name
         $service.Previous = Get-ApiContainer $name
+        if ($service.Previous.Pod -ne $podId) {
+            throw "$name must belong to vectorpod."
+        }
         $command = $service.Previous.Config.CreateCommand
         $nameIndex = [array]::IndexOf($command, '--name')
         $imageIndex = -1
@@ -263,12 +274,17 @@ try {
         throw
     }
     foreach ($service in $services) {
-        Write-Output "$($service.Name) updated. Previous container: $($service.Backup)"
+        try {
+            Invoke-Podman rm $service.Backup | Out-Null
+            Write-Output "$($service.Name) updated. Previous image: $($service.Previous.Image)"
+        } catch {
+            Write-Warning "$($service.Name) updated. Remove the stopped container $($service.Backup) before starting the whole pod."
+        }
     }
 } finally {
     $env:RAG_TEST_API_IMAGES = $previousTestImages
     $env:PYTEST_ADDOPTS = $previousPytestOptions
-    if (Test-Path -LiteralPath $report) { Remove-Item -LiteralPath $report }
+    if ($report -and (Test-Path -LiteralPath $report)) { Remove-Item -LiteralPath $report }
     Pop-Location
     if ($locked) { $mutex.ReleaseMutex() }
     $mutex.Dispose()

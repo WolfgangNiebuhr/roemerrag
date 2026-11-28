@@ -24,9 +24,9 @@ Die arc42-Dokumentation beginnt mit [Einführung und Zielen](docs/1-einfuehrung-
 
 ## Lokalen Stack starten
 
-Der Stack ist für Experimente durch eine Person auf demselben Windows-Rechner vorgesehen. Die veröffentlichten Podman-Ports sind an IPv4-Loopback gebunden. Für einen bestehenden Pod die Portzuordnungen mit `podman port -a` prüfen. Hat er abweichende Bindungen oder fehlt ein benötigter Port, den Pod nach Sicherung neu anlegen und `pgvector-data` wieder einbinden. Ein Neustart allein übernimmt keine neuen Portzuordnungen.
+Der lokale Stack läuft im Pod `vectorpod`. Seine veröffentlichten Ports sind an IPv4-Loopback gebunden. Einen bereits eingerichteten Stack mit `podman pod start vectorpod` starten. Für einen bestehenden Pod die Portzuordnungen mit `podman pod inspect vectorpod` prüfen. Hat er abweichende Bindungen oder fehlt ein benötigter Port, den Pod nach Sicherung unter demselben Namen neu anlegen und `pgvector-data` wieder einbinden. Ein Neustart allein übernimmt keine neuen Portzuordnungen.
 
-Die Befehle gelten für PowerShell im Projektstamm und einen Neuaufbau. Bereits vorhandene Container nicht erneut unter denselben Namen anlegen. PostgreSQL/pgvector, Vector-API und RAG-API laufen mit Podman; Ollama läuft als Windows-Hintergrund-App. Der Reranker wird optional durch die RAG-API aufgerufen. PostgreSQL-Daten bleiben im Named Volume erhalten; Ollama verwaltet seine Modelle separat im Windows-Benutzerprofil. Eine GPU ist für den Grundbetrieb nicht erforderlich.
+Die folgenden Einrichtungsbefehle gelten für PowerShell im Projektstamm. Bereits vorhandene Container nicht erneut unter denselben Namen anlegen. PostgreSQL/pgvector, Vector-API und RAG-API laufen mit Podman; Ollama läuft als Windows-Hintergrund-App. Der Reranker wird optional durch die RAG-API aufgerufen. PostgreSQL-Daten bleiben im Named Volume erhalten; Ollama verwaltet seine Modelle separat im Windows-Benutzerprofil. Eine GPU ist für den Grundbetrieb nicht erforderlich.
 
 ### Externen Modelldienst Ollama auf Windows vorbereiten
 
@@ -64,9 +64,9 @@ python scripts/build_image.py reranker --tag reranker:local
 .\scripts\update-api-images.ps1
 ```
 
-Das Skript erwartet eine laufende `vector-api` und aktualisiert auch `rag-api` und `reranker`, wenn Container unter diesen Namen laufen. Es ruft aktuelle Basisimages ab, baut die Zielimages neu und testet sie in einem separaten Pod mit eigener Datenbank. Läuft die RAG-API, benötigt der Testlauf die unten beschriebenen Ollama-Modelle. Bei erfolgreichen Tests setzt das Skript dieselben Images mit den bisherigen Startoptionen ein. Während des Wechsels sind die betroffenen APIs kurzzeitig nicht erreichbar. Die bisherigen Container bleiben für einen Rückwechsel erhalten. Mit `-TestOnly` endet der Lauf nach den Integrationstests. PostgreSQL und sein Bestandsvolume sind vom Rollout ausgenommen.
+Das Skript erwartet `vectordb` und eine laufende `vector-api` im Pod `vectorpod`. Es aktualisiert auch `rag-api` und `reranker`, wenn sie dort laufen. Es ruft aktuelle Basisimages ab, baut die Zielimages neu und testet sie in einem separaten Pod mit eigener Datenbank. Läuft die RAG-API, benötigt der Testlauf die unten beschriebenen Ollama-Modelle. Bei erfolgreichen Tests setzt das Skript dieselben Images mit den bisherigen Startoptionen ein. Während des Wechsels sind die betroffenen APIs kurzzeitig nicht erreichbar. Nach erfolgreicher Live-Prüfung entfernt das Skript die gestoppten Vorgängercontainer und gibt ihre Image-IDs aus. Mit `-TestOnly` endet der Lauf nach den Integrationstests. PostgreSQL und sein Bestandsvolume sind vom Rollout ausgenommen.
 
-Jeder erfolgreiche Testlauf speichert die vollständigen Image-IDs unter `artifacts/tested-api-images/` und gibt eine Freigabe-ID aus. Für einen späteren Rollout den ausgegebenen Aufruf verwenden.
+Jeder erfolgreiche Testlauf speichert die vollständigen Image-IDs unter `artifacts/tested-api-images/` und gibt eine Freigabe-ID aus. Neue Freigabe-IDs und Image-Tags verwenden denselben UTC-Zeitstempel vom Beginn des Laufs. `update-2026-11-28T16-45-12.345Z` steht beispielsweise für den 28. November 2026 um 16:45:12,345 UTC. Die bisherigen zwölfstelligen hexadezimalen Freigabe-IDs werden weiterhin akzeptiert. Für einen späteren Rollout den ausgegebenen Aufruf verwenden.
 
 ```powershell
 .\scripts\update-api-images.ps1 -TestOnly

@@ -83,7 +83,7 @@ Die Tabelle beschreibt den gemeinsamen Aufbau; „Hostport“ ist der vom Window
 | Reranker | 5000/TCP | 5000, am Pod veröffentlicht | Optionaler Dienst mit `/actuator/health`, `/actuator/info` und `/rerank`. |
 | Windows-Ollama | 11434/TCP | Kein Podman-Mapping | Windows-Aufrufe über `localhost`; Container über erreichbare Windows-Adresse. |
 
-Alle Podman-Hostports des Projektstacks sind an `127.0.0.1` gebunden. Ollama ist ein externer Modelldienst. Im Windows-Beispiel lauscht er mit `OLLAMA_HOST=0.0.0.0:11434` auf allen IPv4-Schnittstellen. Seine Netzwerkfreigaben liegen beim Betreiber des Modelldienstes.
+Alle Podman-Hostports des Projektstacks sind am Pod `vectorpod` an `127.0.0.1` gebunden. Das API-Update entfernt nach erfolgreicher Live-Prüfung die gestoppten Vorgängercontainer aus dem Pod, damit ein Pod-Start nur die aktuellen Dienste startet. Ollama ist ein externer Modelldienst. Im Windows-Beispiel lauscht er mit `OLLAMA_HOST=0.0.0.0:11434` auf allen IPv4-Schnittstellen. Seine Netzwerkfreigaben liegen beim Betreiber des Modelldienstes.
 
 Für Ollama prüft die RAG-API zunächst `host.containers.internal:11434` und unter WSL zusätzlich die sichtbaren Default-Gateways. Im WSL-NAT-Betrieb kann Windows-Ollama über den Windows-Gateway erreichbar sein. Der Resolver ermittelt dessen Adresse aus den sichtbaren Routen. Bei anderen Netzwerken kann eine explizite `OLLAMA_BASE_URL` nötig sein. Für die Vector-API existiert keine entsprechende automatische Ermittlung. Die [Laufzeitsicht](6-laufzeitsicht.md) erläutert diese Unterschiede und die Fehlerdiagnose.
 
