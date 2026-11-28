@@ -94,6 +94,18 @@ def test_search_omits_vector_projection_by_default(database, include):
     assert ", vector" not in sql
 
 
+def test_search_returns_empty_list_when_set_has_no_hits(database):
+    module, _, _, cursor = database
+    cursor.fetchall.return_value = []
+
+    response = module.app.test_client().post("/search", json={
+        "embedding_set_id": "empty-set", "vector": [1.0] * 1024,
+    })
+
+    assert response.status_code == 200
+    assert response.get_json() == []
+
+
 def test_api_reports_unavailable_database_pool(vector_module, monkeypatch):
     monkeypatch.setitem(vars(vector_module), "db_pool", None)
 

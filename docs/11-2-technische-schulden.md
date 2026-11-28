@@ -345,7 +345,7 @@ Speicherzugriff, Artefaktausgabe und CLI-Darstellung über eigene Schnittstellen
 
 ### TS-26 – Vector-Suchhandler vermischt HTTP-Vertrag und Persistenz
 
-**Status** · offen
+**Status** · behoben
 
 **Schweregrad** · P2
 
@@ -355,4 +355,4 @@ Speicherzugriff, Artefaktausgabe und CLI-Darstellung über eigene Schnittstellen
 
 **Lösungsvorschlag**
 
-Suchoperation und SQL hinter einer internen Schnittstelle bündeln. Der HTTP-Handler übersetzt Anfrage und Treffer in das öffentliche Format.
+`search_vector_hits()` bündelt die Wahl des pgvector-Operators, die SQL-Abfrage und die Aufbereitung der Datenbanktreffer. `search_vectors()` validiert die HTTP-Anfrage und gibt die Treffer nach Abschluss der Transaktion als JSON aus.

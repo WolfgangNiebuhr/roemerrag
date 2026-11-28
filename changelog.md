@@ -17,6 +17,12 @@ Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge fo
 
 ## 2026-11-28
 
+### TS-26 · SQL-Suche aus dem Vector-HTTP-Handler ausgelagert
+
+`search_vector_hits()` wählt den pgvector-Operator und liest die Treffer innerhalb der bestehenden Transaktion. `search_vectors()` validiert die Anfrage und erstellt die JSON-Antwort. Der Vertrag von `POST /search` bleibt erhalten.
+
+328 Unit-Tests und fünf Podman-Integrationstests der Vector-API bestanden. Ein neuer Unit-Test prüft HTTP 200 mit leerer Trefferliste. Der dienstübergreifende HTTP-Fehlertest wurde übersprungen, weil RAG und Reranker für den gezielten Vector-Testlauf deaktiviert waren. Die übrigen Podman-Tests lagen außerhalb des Änderungsumfangs.
+
 ### TS-25 geschlossen
 
 Der vorgeschlagene Umbau des Importablaufs ist abgelehnt. Die Bausteinsicht beschreibt Speicherbestätigung und Wiederaufnahme. R-03 erfasst auch den Fall einer inkompatiblen Speicherbestätigung.

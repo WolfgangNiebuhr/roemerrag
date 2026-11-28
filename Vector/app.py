@@ -249,6 +249,14 @@ def search_vectors():
             invalid_request(str(error), error.field)
         query_vector = validated_vector(data.get("vector"), metric)
 
+    hits = search_vector_hits(
+        query_vector, embedding_set_id=embedding_filter, metric=metric,
+        num_results=num_results, include_vector=include_vector,
+    )
+    return jsonify(hits)
+
+
+def search_vector_hits(query_vector, *, embedding_set_id, metric, num_results, include_vector):
     operators = {"euclidean": "<->", "cosine": "<=>"}
     distance_op = operators[metric]
     vector_column = ", vector::text::json AS vector" if include_vector else ""
@@ -263,10 +271,10 @@ def search_vectors():
                 ORDER BY vector {distance_op} %s::VECTOR
                 LIMIT %s
             """
-            cur.execute(sql, (query_vector, embedding_filter, query_vector, num_results))
+            cur.execute(sql, (query_vector, embedding_set_id, query_vector, num_results))
             cols = [d[0] for d in cur.description]
             rows = [dict(zip(cols, row)) for row in cur.fetchall()]
-        return jsonify(rows)
+    return rows
 
 @app.route("/find", methods=["GET"])
 def find_chunks():
