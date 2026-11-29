@@ -45,7 +45,7 @@ ollama pull gemma4:e4b
 ollama pull gemma3:4b
 ```
 
-Die Beispielbindung nimmt Verbindungen auf allen IPv4-Schnittstellen an. Der Betreiber des externen Modelldienstes legt die Firewall-Freigaben fest. Für den Beispielaufbau benötigen der Windows-Host und die Podman-Machine Zugriff auf Ollama. Die LAN-Prüfung für TS-18 betrifft die veröffentlichten Podman-Ports des Projektstacks. Netzwerkgrenzen, Automatik und Fehlersuche erklärt die [Laufzeitsicht](docs/6-laufzeitsicht.md).
+Die Beispielbindung nimmt Verbindungen auf allen IPv4-Schnittstellen an. Der Betreiber des externen Modelldienstes legt die Firewall-Freigaben fest. Für den Beispielaufbau benötigen der Windows-Host und die Podman-Machine Zugriff auf Ollama. Die LAN-Prüfung für TS-18 betrifft die veröffentlichten Podman-Ports des Projektstacks. Die [Laufzeitsicht](docs/6-laufzeitsicht.md) erklärt die Netzwerkgrenze und die automatische Endpunktauswahl.
 
 ### Images bauen
 
@@ -94,7 +94,7 @@ psql -h 127.0.0.1 -p 5432 -U admin -d vector_db
 
 ### RAG-API starten
 
-Warum Windows-`localhost` im Container nicht genügt, wozu der WSL-Gateway dient und wie die automatische Ermittlung funktioniert, erklärt die [Laufzeitsicht](docs/6-laufzeitsicht.md). Dort stehen auch die Bedeutung der Umgebungsvariablen und Schritte zur Fehlersuche.
+Warum Windows-`localhost` im Container nicht genügt, wozu der WSL-Gateway dient und wie die automatische Ermittlung funktioniert, erklärt die [Laufzeitsicht](docs/6-laufzeitsicht.md). Die [Ollama-Diagnose](#ollama-verbindung-prüfen) zeigt die Prüfaufrufe für beide Netzwerkwege.
 
 Das aktuelle RAG-Image ermittelt Ollama beim ersten Modellaufruf automatisch. Im vorhandenen Vector-Pod nutzt es die lokale Vector-API:
 
@@ -110,6 +110,26 @@ Die Vector-API verwendet `embedding_set_id` in Anfragen und Antworten. Der früh
 Gespeicherte Vektoren liefert die Vector-API ebenso wie den RAG-Fragevektor auf Anfrage als JSON-Zahlenlisten. Beim Einzelabruf `include_vector=true` in der URL setzen, etwa `GET /chunks/pg3060-1?embedding_set_id=snowflake-arctic-embed2-v2&include_vector=true`. Bei `POST /search` den booleschen Wert `include_vector: true` im JSON-Body setzen. Ohne Opt-in fehlt `vector` in diesen Antworten.
 
 Die Ollama-Ermittlung prüft zuerst `host.containers.internal:11434`. Unter WSL werden anschließend die IPv4-Default-Gateways aus `/proc/net/route` geprüft. Nur ein erreichbarer Endpunkt mit einer Ollama-Modellliste wird übernommen und für die Prozesslaufzeit gespeichert. Bei Nichterreichbarkeit versucht der nächste Request die Ermittlung erneut. Nach einem WSL-Neustart startet der Containerprozess mit einer neuen Ermittlung. Bei einer eigenen Bridge kann deren Gateway statt des Windows-Gateways sichtbar sein; dafür oder für entfernte Modellserver lässt sich `OLLAMA_BASE_URL` beim Containerstart ausdrücklich setzen. Diese Einstellung hat Vorrang vor der Automatik. Ollama muss weiterhin aus der WSL-Umgebung erreichbar sein.
+
+### Ollama-Verbindung prüfen
+
+Die beiden Netzwerkwege getrennt prüfen, aus dem Projektstamm:
+
+```powershell
+# 1. Windows erreicht Ollama lokal.
+Invoke-RestMethod http://localhost:11434/api/tags
+# 2. Der RAG-Container ermittelt und erreicht einen Ollama-Endpunkt.
+podman exec rag-api python -c "from rag.ollama_endpoint import resolve_ollama_base_url; import urllib.request; u=resolve_ollama_base_url(); print(u); print(urllib.request.urlopen(u+'/api/tags',timeout=10).status)"
+```
+
+Der zweite Befehl soll eine Basisadresse und Status `200` ausgeben. Er startet einen eigenen Prüfprozess; die laufende RAG-API speichert ihre Auswahl unabhängig davon.
+
+| Beobachtung | Nächster Schritt |
+|---|---|
+| Bereits der Windows-Aufruf scheitert | Prüfen, ob die Ollama-App läuft und Port 11434 verwendet. |
+| Windows funktioniert, Container scheitert | Ollama-Bindung, Zieladresse aus dem Resolver und Netzwerk-/Firewallregeln prüfen. |
+| Modellliste erreichbar, E2E-Test meldet fehlende Modelle | `ollama pull snowflake-arctic-embed2` und `ollama pull phi3:mini` auf dem verwendeten Server ausführen. |
+| Prüfprozess funktioniert, laufende RAG-API verwendet noch ein altes Ziel | RAG-Container neu starten; explizite Containerkonfiguration ebenfalls prüfen. |
 
 ### Datenbankschema und Wiederherstellung
 
@@ -182,7 +202,7 @@ python -m pytest -c tests/pytest.ini tests --all --keep-podman
 `--all` aktiviert die optionalen RAG-, Reranker- und Ollama-Gruppen. Der Reranker lädt sein Modell beim Image-Build. Alle Podman-Ressourcen und Testdaten sind von regulären Stack-Ressourcen getrennt.
 Für den Ende-zu-Ende-Test auf dem Host vorab `ollama pull snowflake-arctic-embed2`, `ollama pull phi3:mini` und `ollama pull gemma3:4b` ausführen. Der Import verwendet `gemma3:4b` für Keywords. Embedding- und Antwortmodell müssen auch aus dem RAG-Container über den automatisch ermittelten oder explizit konfigurierten Endpunkt erreichbar sein. Podman weist dem Teststack dynamische Loopback-Ports zu. Ein regulärer Stack kann parallel weiterlaufen. PostgreSQL wird nur innerhalb des Test-Pods angesprochen. Die RAG-API verwendet dort `VECTOR_API_URL=http://127.0.0.1:5500/search` für die eigene Vector-API. Außerhalb der Tests bleibt der Standard `http://host.containers.internal:5500/search` erhalten; `VECTOR_API_URL` kann ihn beim Containerstart überschreiben.
 
-Bei Verbindungsfehlern Windows-Aufruf und Container-Aufruf getrennt prüfen; ein erfolgreicher Host-Test beweist keinen Zugriff aus dem Container. Die [Laufzeitsicht](docs/6-laufzeitsicht.md) enthält konkrete Diagnosebefehle und die dauerhafte Einrichtung der Hintergrund-App. `OLLAMA_HOST_URL` setzt die Adresse für den E2E-Import (Standard `http://localhost:11434`); `OLLAMA_CONTAINER_URL` setzt optional die Adresse aus dem Testcontainer (ohne Vorgabe: automatische Ermittlung). Beide müssen denselben Modellserver erreichen. Die Testfixture reicht die Containeradresse als `OLLAMA_BASE_URL` weiter.
+Bei Verbindungsfehlern Windows-Aufruf und Container-Aufruf getrennt prüfen; ein erfolgreicher Host-Test beweist keinen Zugriff aus dem Container. Siehe [Ollama-Diagnose](#ollama-verbindung-prüfen) und [Einrichtung der Hintergrund-App](#externen-modelldienst-ollama-auf-windows-vorbereiten). `OLLAMA_HOST_URL` setzt die Adresse für den E2E-Import (Standard `http://localhost:11434`); `OLLAMA_CONTAINER_URL` setzt optional die Adresse aus dem Testcontainer (ohne Vorgabe: automatische Ermittlung). Beide müssen denselben Modellserver erreichen. Die Testfixture reicht die Containeradresse als `OLLAMA_BASE_URL` weiter.
 
 Tests nutzen dieselbe automatische Ermittlung wie die reguläre RAG-API. Eine zuvor manuell gesetzte Testadresse bei Bedarf entfernen:
 

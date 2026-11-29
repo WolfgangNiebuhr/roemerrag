@@ -3,9 +3,9 @@
 purpose: "Systemübergreifende Teststrategie mit Teststufen, Isolation und Abdeckung wichtiger Schnittstellenvorgaben."
 agent_instructions:
   - Dies ist Teil einer  Architekturdokumentation nach Arc42
-  - "Je Teststufe erläutern, was sie prüft, welche Abhängigkeiten sie braucht und wie Testdaten und Betriebsdaten getrennt werden. Stabile Aufrufoptionen und relevante Abdeckung dürfen hier als Referenz stehen."
+  - "Je Teststufe erläutern, was sie prüft, welche Abhängigkeiten sie braucht und wie Testdaten und Betriebsdaten getrennt werden. Stabile Aufrufoptionen und Testdateien dürfen als Referenz zu den Prüfvorgaben stehen."
   - "Qualitätsanforderungen und ihre Erfolgskriterien in Kapitel 10 pflegen. Testtopologie steht in Kapitel 7, konkrete Prüfergebnisse im Changelog."
-  - "Dieses Kapitel als Soll-Definition für Teststufen, Prüffälle und Abnahmekriterien pflegen. Bekannte Abdeckungslücken ausdrücklich kennzeichnen."
+  - "Dieses Kapitel als Soll-Definition für Teststufen, Prüffälle und Abnahmekriterien pflegen. Prüfumfang und erwartete Ergebnisse als Vorgaben formulieren."
   - "Weiterhin gültige Änderungen direkt in den fachlich passenden Abschnitt einarbeiten und überholte Aussagen ersetzen."
   - "Keine datierten Nachträge, Änderungshistorie, Prüfergebnisse oder Ausrollstände in dieses Kapitel aufnehmen. Diese ausschließlich in ../changelog.md dokumentieren."
 
@@ -55,25 +55,25 @@ Ollama ist ein externer, mit dem regulären Betrieb geteilter Host-Dienst. Der e
 
 ## Automatisierte Prüffälle
 
-Die Grenzfälle in den folgenden Abschnitten sind Abnahmekriterien für Änderungen an der jeweiligen Schnittstellenvorgabe. Sie werden über die regulären HTTP- oder CLI-Einstiege geprüft.
+Die folgenden Prüffälle legen die erforderliche Abdeckung fest. Grenzfälle für Änderungen an Schnittstellen sind über die regulären HTTP- oder CLI-Einstiege abzusichern. Genannte Testdateien helfen bei der Zuordnung.
 
 ### PostgreSQL und Vector-API
 
-`tests/unit/test_vector_api_unit.py` verwendet Testdoubles für PostgreSQL-Pool und Cursor und prüft SQL-Parameter, Commit, Rollback und Poolfehler. `tests/podman/test_vector_api.py` prüft HTTP-Schreiben und -Lesen, stabile IDs bei parallelen Upserts, Variantenisolation, setgebundene Suche mit L2 und Cosinus sowie `ILIKE` auf `chunktext`. Dieselbe Chunk-ID in zwei Sets sichert die Trennung bei Einzelabruf und Suche ab. Unit-Tests sichern HTTP 400 bei Listenstrings im Feld `vector` sowie bei fehlender verpflichtender Set-ID oder bei Verwendung von `embedding` als Set-Parameter vor dem Datenbankzugriff ab. Die Tests verwenden Vektoren mit 1024 Komponenten und prüfen beim Einzelabruf und bei der Suche, dass `include_vector` den Vektor als JSON-Zahlenliste liefert. `DELETE /chunks` wird mit gleichen Grenzen und einem inklusiven Bereich geprüft, der die Dezimalgrenze zwischen 9 und 10 überschreitet.
+Unit-Tests sichern SQL-Parameter, Commit, Rollback und Poolfehler mit Testdoubles für PostgreSQL-Pool und Cursor ab (`tests/unit/test_vector_api_unit.py`). In der Podman-Integration sind HTTP-Schreiben und -Lesen, stabile IDs bei parallelen Upserts, Variantenisolation, setgebundene Suche mit L2 und Cosinus sowie `ILIKE` auf `chunktext` zu prüfen (`tests/podman/test_vector_api.py`). Dieselbe Chunk-ID in zwei Sets sichert die Trennung bei Einzelabruf und Suche ab. Unit-Tests sichern HTTP 400 bei Listenstrings im Feld `vector` sowie bei fehlender verpflichtender Set-ID oder bei Verwendung von `embedding` als Set-Parameter vor dem Datenbankzugriff ab. Die Tests verwenden Vektoren mit 1024 Komponenten und prüfen beim Einzelabruf und bei der Suche, dass `include_vector` den Vektor als JSON-Zahlenliste liefert. `DELETE /chunks` wird mit gleichen Grenzen und einem inklusiven Bereich geprüft, der die Dezimalgrenze zwischen 9 und 10 überschreitet.
 
 Der Wiederanlauftest startet die API in einem zusätzlichen isolierten Pod vor PostgreSQL. Er prüft Laufzeitinformationen ohne Datenbank und den Health-Status HTTP 503. Nach dem Datenbankstart speichert er einen Chunk, erstellt den PostgreSQL-Container mit demselben eigenen Testvolume neu und prüft, dass der Chunk ohne Neustart der API abrufbar und per Vektorsuche auffindbar bleibt. Der Test räumt Pod und Volume auch bei Fehlern auf.
 
-`tests/podman/test_vector_backup.py` erstellt einen Dump des aktuellen Schemas und spielt ihn in eine separate Testdatenbank zurück. Der Test vergleicht die wiederhergestellte Zeile einschließlich Vektor und prüft die Constraints für Chunktext und eindeutige Chunk-IDs je Set.
+Für die Backup-Prüfung ist ein Schema-Dump in einer separaten Testdatenbank wiederherzustellen. Die Prüfung muss die wiederhergestellte Zeile einschließlich Vektor sowie die Constraints für Chunktext und eindeutige Chunk-IDs je Set abdecken (`tests/podman/test_vector_backup.py`).
 
 #### Grenzfälle für Speicherung und Suche
 
-- **Vektorwerte und Cosinus-Norm (Schnittstellentest und Podman-Standardintegration).** Eine Komponente von `1e100` ergibt beim Schreiben und Suchen HTTP 400 vor Datenbankzugriff. Eine gültige Liste funktioniert in pgvector. Ein Nullvektor und ein Vektor, der bei Konvertierung zum Nullvektor wird, ergeben bei Cosinus-Suche HTTP 400. Der Test für gespeicherte Nullvektoren folgt der offenen Speicherentscheidung.
+- **Vektorwerte und Cosinus-Norm (Schnittstellentest und Podman-Standardintegration).** Eine Komponente von `1e100` ergibt beim Schreiben und Suchen HTTP 400 vor Datenbankzugriff. Eine gültige Liste funktioniert in pgvector. Ein Nullvektor und ein Vektor, der bei Konvertierung zum Nullvektor wird, ergeben bei Cosinus-Suche HTTP 400.
 - **Leertext und Kontext (Schnittstellentest und Podman-Standardintegration mit Prüfung der RAG-Kontextaufbereitung).** Reine Tabulatoren und gemischter Whitespace werden an den Schreibgrenzen zurückgewiesen. Text mit sichtbaren Zeichen und umgebendem Whitespace bleibt nach Schreiben und Retrieval als Kontext nutzbar. Ein direkter Schreibversuch in einer isolierten Datenbank prüft das Schema.
 - **Einzelabruf und Transaktion (Vector-Schnittstellentest und bei SQL-Änderungen Podman-Standardintegration).** Einzelabruf mit und ohne vorhandenen Datensatz liefert über HTTP das vereinbarte Trefferformat beziehungsweise HTTP 404. Die Persistenzoperation liefert das fachliche Ergebnis und schließt die Transaktion wie vereinbart ab.
 
 ### Dokumentimport
 
-`tests/unit/test_chunking.py` prüft UTF-8, Reihenfolge, Splitter-Konfiguration, Chunkgrenzen und Overlap. `tests/unit/test_import_pipeline.py` prüft den CLI-Einstieg, lange ungetrennte Passagen, Wiederverwendung von Artefakten, Modell- und Promptvarianten und denselben angereicherten Text beim Embedding und Speichern. Bei Fehlern im Embedding, Einzelwrite oder Bereinigung prüft der Test die ausgegebene Chunknummer und den erneuten Aufruf mit `--start`. Ungültige Providervektoren werden vor Speicherung abgefangen.
+Unit-Tests müssen UTF-8, Reihenfolge, Splitter-Konfiguration, Chunkgrenzen und Overlap absichern (`tests/unit/test_chunking.py`). Für die Importpipeline sind der CLI-Einstieg, lange ungetrennte Passagen, die Wiederverwendung von Artefakten, Modell- und Promptvarianten und derselbe angereicherte Text beim Embedding und Speichern zu prüfen (`tests/unit/test_import_pipeline.py`). Bei Fehlern im Embedding, Einzelwrite oder Bereinigung prüft der Test die ausgegebene Chunknummer und den erneuten Aufruf mit `--start`. Ungültige Providervektoren werden vor Speicherung abgefangen.
 
 Die Standardintegration in `tests/podman/test_import_pipeline_integration.py` prüft den sichtbaren Teilstand nach Abbruch, die Fortsetzung mit `--start` und die nachfolgende Löschung oberhalb der letzten Chunknummer. Andere Sets und Dokumente dienen als Kontrollfälle. Mit `--include-ollama` prüft dieselbe Datei Keyword-Anreicherung aus einem Chunk-Artefakt, Provider-Metriken, Import aus dem Anreicherungsartefakt, Speicherung und Rücksuche in den konfigurierten Sets. 
 
@@ -83,11 +83,11 @@ Die Standardintegration in `tests/podman/test_import_pipeline_integration.py` pr
 
 ### RAG-API, CLI und Evaluation
 
-`tests/unit/test_rag_components.py` prüft Embedding, Retrieval, Kontextbildung und Generierung mit gemockten Diensten. Die Fälle umfassen die Set-Auswahl, ungültige Providerantworten, Fehler beim Retrieval, leeren Kontext, Metrikgrenzen, Reranking-Zuordnung und Grenzen für Wiederholungen. Tests mit kontrollierter monotoner Uhr prüfen Teil- und Gesamtzeiten einschließlich `no_context` und den Alias `generation_duration`/`total_duration`.
+Embedding, Retrieval, Kontextbildung und Generierung sind mit Testdoubles abzusichern (`tests/unit/test_rag_components.py`). Die Fälle umfassen die Set-Auswahl, ungültige Providerantworten, Fehler beim Retrieval, leeren Kontext, Metrikgrenzen, Reranking-Zuordnung und Grenzen für Wiederholungen. Tests mit kontrollierter monotoner Uhr prüfen Teil- und Gesamtzeiten einschließlich `no_context` und den Alias `generation_duration`/`total_duration`.
 
-`tests/unit/test_interact.py` prüft die Delegation in einem API-Aufruf, Modell- und Reranking-Parameter, getrennte ursprüngliche und ausgewählte Treffer, Export und Anzeige, CLI-Fehler und Zeitlimits. `tests/podman/test_rag_api.py` prüft die Eingabevalidierung am HTTP-Endpunkt.
+CLI-Tests müssen die Delegation in einem API-Aufruf, Modell- und Reranking-Parameter, getrennte ursprüngliche und ausgewählte Treffer, Export und Anzeige, CLI-Fehler und Zeitlimits abdecken (`tests/unit/test_interact.py`). Die Eingabevalidierung ist am HTTP-Endpunkt zu prüfen (`tests/podman/test_rag_api.py`).
 
-`tests/podman/test_rag_e2e.py` importiert im Grundfall `tests/podman/fixtures/early_rome.txt` über `Ingest.pipeline` mit Keyword-Anreicherung und echten Ollama-Embeddings. Der Test prüft den gespeicherten angereicherten Chunktext, den erwarteten Quellabschnitt, Karthago als Antwortinhalt und die Laufzeit- und Generierungsmetriken. Der Import schreibt über die Vector-API des Test-Pods in ein eigenes Embedding-Set. Ausgewählte E2E-Pfade nutzen den Reranker, während der Grundfall ohne ihn läuft.
+Im RAG-Ende-zu-Ende-Grundfall ist `tests/podman/fixtures/early_rome.txt` über `Ingest.pipeline` mit Keyword-Anreicherung und echten Ollama-Embeddings zu importieren (`tests/podman/test_rag_e2e.py`). Zu prüfen sind der gespeicherte angereicherte Chunktext, der erwartete Quellabschnitt, Karthago als Antwortinhalt und die Laufzeit- und Generierungsmetriken. Der Import schreibt über die Vector-API des Test-Pods in ein eigenes Embedding-Set. Ausgewählte E2E-Pfade nutzen den Reranker, während der Grundfall ohne ihn läuft.
 
 Evaluations-Schnittstellentests prüfen direkt verkettbare `next_request`-Antworten, erhaltene Trefferidentität, Distanzen und Scores, unabhängige Dienstaufrufe, übergebene Vektoren, getrennte Opt-ins für Diagnostik und Fragevektor sowie frühe Eingabe- und Promptvalidierung. Tests sichern HTTP 502 bei falscher Providerdimension vor Retrieval und bei ungültigen gespeicherten Diagnosevektoren ab. Tests für `analyze.py` prüfen seine beiden HTTP-Aufrufe, die Ausgabe, Fehler und die Übergabe des vollständigen Gold-Chunks. Ein Integrationstest vergleicht Distanzwerte für bekannte, in pgvector gespeicherte Vektoren. Der E2E-Test verkettet Retrieve, Rerank und Generate mit echten Modellen und prüft den optionalen Referenzvergleich.
 
@@ -99,7 +99,7 @@ Evaluations-Schnittstellentests prüfen direkt verkettbare `next_request`-Antwor
 
 ### Reranker
 
-`tests/unit/test_reranker_unit.py` prüft mit einem Fake-Modell Eingabevalidierung, leere Dokumentlisten, Rangfolge, Modellwahl und Default, Wiederverwendung, Wechsel, parallele Anfragen sowie Lade- und Inferenzfehler. `tests/podman/test_reranker.py` prüft Health und HTTP-Modellwechsel mit MiniLM-L6 und TinyBERT-L2 im selben Container. Die Gewichte des Standardmodells werden beim Image-Build bereitgestellt. Der Dienst lädt das Modell beim Prozessstart im Hintergrund. Der Download des Zusatzmodells benötigt Netzwerkzugriff.
+Unit-Tests müssen mit einem Fake-Modell Eingabevalidierung, leere Dokumentlisten, Rangfolge, Modellwahl und Default, Wiederverwendung, Wechsel, parallele Anfragen sowie Lade- und Inferenzfehler abdecken (`tests/unit/test_reranker_unit.py`). Health und HTTP-Modellwechsel sind mit MiniLM-L6 und TinyBERT-L2 im selben Container zu prüfen (`tests/podman/test_reranker.py`). Die Gewichte des Standardmodells werden beim Image-Build bereitgestellt. Der Dienst lädt das Modell beim Prozessstart im Hintergrund. Der Download des Zusatzmodells benötigt Netzwerkzugriff.
 
 ### Gemeinsame Health-Schnittstelle
 
@@ -107,7 +107,7 @@ Containerfreie Tests prüfen JSON-Status, HTTP-Zuordnung, Buildmetadaten und die
 
 ### HTTP-Fehlerantworten und Image-Build
 
-`tests/unit/test_http_errors.py` prüft unter anderem HTTP 400 für den entfernten RAG-Parameter `filter` vor Providerzugriff. Weitere Fälle betreffen frühe Validierung vor Modell- und Poolzugriff, RFC-9457-Medientyp und -Felder, Request-Korrelation, sichere interne Fehler, HTTP-Status und den `Allow`-Header. `tests/podman/test_http_errors.py` prüft die Vorgaben der HTTP-Schnittstellen der drei APIs im isolierten Stack. `tests/unit/test_build_image.py` prüft die explizite Dateiauswahl des Build-Skripts und die Bereinigung temporärer Build-Kontexte bei Erfolg und Fehler.
+Der RAG-Parameter `filter` muss vor Providerzugriff zu HTTP 400 führen. Unit-Tests sichern außerdem frühe Validierung vor Modell- und Poolzugriff, RFC-9457-Medientyp und -Felder, Request-Korrelation, sichere interne Fehler, HTTP-Status und den `Allow`-Header ab (`tests/unit/test_http_errors.py`). Die Vorgaben der drei HTTP-Schnittstellen sind zusätzlich im isolierten Stack zu prüfen (`tests/podman/test_http_errors.py`). Build-Tests müssen die explizite Dateiauswahl und die Bereinigung temporärer Build-Kontexte bei Erfolg und Fehler abdecken (`tests/unit/test_build_image.py`).
 
 ## Pytest-Konfiguration und temporäre Dateien
 
@@ -119,8 +119,10 @@ Fixture-Tempbasispfade sind pro Lauf eindeutig und liegen außerhalb des Projekt
 
 Tests verwenden statische Paketimporte fuer normale Projektmodule. Reexportierte Funktionen und Providerzugriffe koennen mit vollqualifizierten pytest-Patchzielen ersetzt werden, etwa `monkeypatch.setattr("requests.post", fake_post)` oder `monkeypatch.setattr("rag.app.resolve_ollama_base_url", resolver)`. Dynamisches Laden bleibt fuer bewusst isolierte Module/Fixtures mit Stubs erhalten; deren Modulnamensraum wird gezielt mit `monkeypatch.setitem(vars(module), "db_pool", pool)` ersetzt. Dabei nur bekannte, vom Test benoetigte Schluessel setzen; anders als setattr prueft setitem nicht auf ein bereits vorhandenes Attribut. Alle Aenderungen werden durch monkeypatch zurueckgesetzt. Referenzinspektionen bleiben aktiv; keine pauschalen Suppressionen fuer Testdateien.
 
-## Offene Testziele
+<a id="offene-testziele"></a>
 
-Offen sind Qualitätsläufe mit echten Modellen mit einem versionierten, fachlich annotierten Referenzkorpus zur römischen Geschichte. Sie sollen Retrieval und Reranking anhand der referenzierten Passagen bewerten und die Antworten anhand fachlicher Kriterien prüfen. Dazu gehört eine unbeantwortbare Frage bei vorhandenem, thematisch ähnlichem Kontext. Korpus und Versuchsparameter sollen für jeden Lauf nachvollziehbar sein.
+## Qualitätsprüfungen mit Referenzkorpus
 
-Weitere offene Testziele betreffen Suchpläne und Lastprofile für größere Bestände und parallele Anfragen. GPU-Prüfungen benötigen passende Hardware und bilden eine eigene Testgruppe.
+Qualitätsläufe mit echten Modellen verwenden einen versionierten, fachlich annotierten Referenzkorpus zur römischen Geschichte. Sie bewerten Retrieval und Reranking anhand der referenzierten Passagen und Antworten anhand fachlicher Kriterien. Dazu gehört eine unbeantwortbare Frage bei vorhandenem, thematisch ähnlichem Kontext. Für jeden Lauf sind Korpusversion und Versuchsparameter nachvollziehbar festzuhalten.
+
+GPU-Prüfungen benötigen passende Hardware und laufen in einer eigenen Testgruppe.

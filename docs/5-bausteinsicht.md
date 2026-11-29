@@ -5,7 +5,7 @@ agent_instructions:
   - Dies ist Teil einer  Architekturdokumentation nach Arc42
   - "Das Gesamtsystem auf der obersten Ebene als Whitebox zeigen und seine Bausteine als Blackboxes mit Zweck, Verantwortung und relevanten Schnittstellen erklären. Nur wichtige Bausteine auf weiteren Ebenen verfeinern und auf die Implementierung verweisen."
   - "Interne statische Beziehungen hier pflegen und für externe Systemgrenzen (3), zeitliche Interaktionen (6) und Infrastrukturzuordnung (7) auf die jeweiligen Sichten verweisen."
-  - "Dieses Kapitel als Soll-Definition für Bausteine, Verantwortlichkeiten und Schnittstellen pflegen."
+  - "Bausteine, Verantwortlichkeiten, Abhängigkeiten und Schnittstellen als Soll beschreiben. Implementierungsverweise dienen der Orientierung. Umsetzungsberichte und offene Umstellungspunkte gehören nicht in diese Sicht."
   - "Weiterhin gültige Änderungen direkt in den fachlich passenden Abschnitt einarbeiten und überholte Aussagen ersetzen."
   - "Keine datierten Nachträge, Änderungshistorie, Prüfergebnisse oder Ausrollstände in dieses Kapitel aufnehmen. Diese ausschließlich in ../changelog.md dokumentieren."
 
@@ -30,20 +30,20 @@ Das System erschließt Texte zur römischen Geschichte und beantwortet Fragen an
 | Experimentierender | Fragen, Texte und Trefferlisten | Retrievaldiagnose, Modell- und Reranking-Ergebnisse |
 | Image-, Modell- und Paketquellen | Downloads beim Build bzw. Modellbereitstellen | Basisimages, Python-Pakete und Modellgewichte |
 
-Die zentrale Außenschnittstelle ist `POST /process` der RAG-API auf Containerport 5600. Der Dokumentimport greift direkt auf Ollama und Vector-API zu. Ollama läuft im beschriebenen Windows-Betrieb als Hintergrund-App außerhalb der Linux-Container.
+Die zentrale Außenschnittstelle ist `POST /process` der RAG-API. Der Dokumentimport greift direkt auf Ollama und die Vector-API zu. Die [Verteilungssicht](7-verteilungssicht.md) beschreibt die Bereitstellung und die Dienstports.
 
 ## 5.2 Ebene 1 – Whitebox
 
 ```mermaid
 flowchart LR
-    client[HTTP-Client] --> rag[RAG-API · 5600]
-    files[UTF-8-Dateien] --> ingest[Dokumentimport auf Windows]
-    ingest --> ollama[Windows-Ollama · 11434]
-    ingest --> vector[Vector-API · 5500]
+    client[HTTP-Client] --> rag[RAG-API]
+    files[UTF-8-Dateien] --> ingest[Dokumentimport]
+    ingest --> ollama[Ollama]
+    ingest --> vector[Vector-API]
     rag --> ollama
     rag --> vector
-    rag --> rerank[Reranker · 5000]
-    vector --> db[(PostgreSQL 17 + pgvector · 5432)]
+    rag --> rerank[Reranker]
+    vector --> db[(PostgreSQL mit pgvector)]
     tools[Lokale Abfrage- und Analysewerkzeuge] --> rag
 ```
 
@@ -53,7 +53,7 @@ flowchart LR
 | RAG-API | Embedding, Retrieval, optionales Reranking, Kontext und Generierung orchestrieren | [app.py](../rag/app.py), [ollama_endpoint.py](../rag/ollama_endpoint.py), [Dockerfile](../rag/Dockerfile) |
 | Vector-API | CRUD und Ähnlichkeitssuche über PostgreSQL | [app.py](../Vector/app.py), [Dockerfile.api](../Vector/Dockerfile.api) |
 | Vektorspeicher | Chunks, Varianten und Vektoren persistent speichern | [init.sql](../Vector/init.sql), [Dockerfile](../Vector/Dockerfile) |
-| Ollama | Embedding-, Antwort- und Keyword-Modelle ausführen | Windows-Hintergrund-App; Bereitstellung gemäß README |
+| Ollama | Embedding-, Antwort- und Keyword-Modelle ausführen | Externer Modelldienst, siehe [Verteilungssicht](7-verteilungssicht.md) |
 | Reranker | Frage-Dokument-Paare bewerten und sortieren | [app.py](../reranker/app.py), [Dockerfile](../reranker/Dockerfile) |
 | Lokale Werkzeuge | Abfragen und Analysen über die RAG-API | [interact.py](../interact.py), [analyze.py](../analyze.py) |
 
@@ -67,7 +67,7 @@ Die Endpunkte validieren und dekodieren ihre Eingaben vor Datenbank- oder Modell
 
 Ein Chunk gilt nach `POST /vectors` als bestätigt, sobald die Vector-API mit HTTP 201 und dem JSON-Feld `"message": "Vector stored"` antwortet. Bei einer fehlenden oder unerwarteten Bestätigung bricht der Import ab und gibt den ersten unbestätigten Chunk für `--start` aus. Wer den Import startet, setzt ihn im Einzelplatzbetrieb mit derselben Eingabe und Konfiguration fort. War der Chunk bereits gespeichert, aktualisiert der Upsert denselben Eintrag im Embedding-Set.
 
-Bei einer späteren inkompatiblen Änderung der Speicherbestätigung kann der Import trotz erfolgreichem Schreiben abbrechen. Dann muss die Antwortprüfung im Importablauf an das neue Antwortformat angepasst werden, damit die Wiederaufnahme am betroffenen Chunk Fortschritt macht. Bis zum erfolgreichen Abschluss kann der Chunkbestand unvollständig oder gemischt sein. Dieses Restrisiko ist unter [R-03](11-1-risiken.md#r-03--vorübergehend-inkonsistenter-chunkbestand-bei-importabbrüchen) erfasst.
+Bis zum erfolgreichen Importabschluss darf der Chunkbestand unvollständig oder gemischt sein. Das akzeptierte Restrisiko beschreibt [R-03](11-1-risiken.md#r-03--vorübergehend-inkonsistenter-chunkbestand-bei-importabbrüchen).
 
 ### 5.3.2 RAG-API
 
@@ -100,13 +100,13 @@ Jeder RAG-Endpunkt verarbeitet die Frage und die Optionen seines Schritts. Über
 | `/evaluate/generate` | Treffer, Antwortmodell und Promptvorlagen | Der wiederholbare Request enthält Generierungsfelder |
 | `/process` | Set, Suchmetrik, Treffergrenze, Reranker-Modell, `top_k` und Antwortmodell | Der Endpunkt steuert den vollständigen Ablauf |
 
-Für zusätzliche Felder gilt je Endpunkt eine dokumentierte Regel. Vor einer Verschärfung sind bestehende direkte und verkettete Aufrufe zu prüfen, insbesondere die direkte Übergabe von `next_request` aus Retrieve an Generate. Jeder zugesicherte Folgeaufruf muss mit der dafür ausgegebenen Eingabe funktionieren.
+Für zusätzliche Felder gilt je Endpunkt eine dokumentierte Regel. Jeder zugesicherte Folgeaufruf muss mit der dafür ausgegebenen Eingabe funktionieren. Dazu gehört die direkte Übergabe von `next_request` aus Retrieve an Generate.
 
-Der Retrieval-Adapter übersetzt Vector-Suchtreffer in RAG-Treffer. Die Identität besteht aus Set-ID und Chunk-ID. Zum Treffer gehören der Text und die für den Ausgabeweg vereinbarten Diagnosefelder. Der Adapter prüft erforderliche Felder, etwa eine endliche numerische Rankingdistanz für die Distanzdiagnostik. Zeilen-IDs und zusätzliche Providerfelder werden nur übernommen, wenn sie ausdrücklich als Teil der öffentlichen Ausgabe vorgesehen sind. Bestehende Ausgabefelder sind bei der Umstellung auf Kompatibilität zu prüfen. Der Reranking-Adapter liefert die Trefferfelder und Scores, die sein Aufrufer zur Auswahl und Diagnose verwendet.
+Der Retrieval-Adapter übersetzt Vector-Suchtreffer in RAG-Treffer. Die Identität besteht aus Set-ID und Chunk-ID. Zum Treffer gehören der Text und die für den Ausgabeweg vereinbarten Diagnosefelder. Der Adapter prüft erforderliche Felder, etwa eine endliche numerische Rankingdistanz für die Distanzdiagnostik. Zeilen-IDs und zusätzliche Providerfelder werden nur übernommen, wenn sie ausdrücklich als Teil der öffentlichen Ausgabe vorgesehen sind. Der Reranking-Adapter liefert die Trefferfelder und Scores, die sein Aufrufer zur Auswahl und Diagnose verwendet.
 
 #### Konfiguration der CLI-Werkzeuge
 
-Beide CLI-Werkzeuge müssen über dieselbe Basisadresse konfigurierbar sein. Die bisherigen Adressvariablen sind bei der Umstellung als Kompatibilitätseingaben zu berücksichtigen und ihr Vorrang ist zu dokumentieren. Ohne explizite Set- oder Modellwahl bestimmt der RAG-Dienst die Werte. Bewusst von der CLI gesetzte Versuchsparameter wie Suchmetrik und Reranking-Tiefe werden als solche dokumentiert.
+Beide CLI-Werkzeuge müssen über dieselbe Basisadresse konfigurierbar sein. Sie berücksichtigen bestehende Adressvariablen als Kompatibilitätseingaben nach einer dokumentierten Vorrangregel. Ohne explizite Set- oder Modellwahl bestimmt der RAG-Dienst die Werte. Bewusst von der CLI gesetzte Versuchsparameter wie Suchmetrik und Reranking-Tiefe werden als solche dokumentiert.
 
 ### 5.3.3 Vector-API und Datenhaltung
 
@@ -133,13 +133,13 @@ Das [Initialisierungsschema](../Vector/init.sql) definiert die Tabelle, ihre Con
 
 #### Regeln für Speicherung und Suche
 
-- **Vektoren.** Die Vector-API prüft Schreib- und Suchvektoren vor Datenbankzugriff auf die JSON-Zahlenliste mit genau 1024 endlichen, im Speicherformat endlich darstellbaren Komponenten. Cosinus-Suche erfordert eine positive Norm nach der Konvertierung. Ob Nullvektoren generell aus gespeicherten Sets ausgeschlossen werden, bleibt bis zur Klärung der Anforderungen an Suchmetriken und Bestandsdaten offen. Die Schreibprüfung richtet sich nach dem Speicherformat und den Speicherregeln.
-- **Chunktext.** Import, Vector-API, Schema und RAG-Kontextaufbereitung verwenden dieselbe Leertextregel. Ein Chunktext muss nach `str.strip()` mindestens ein Zeichen enthalten. Die Vector-API prüft dies vor dem Datenbankzugriff. Ein Datenbank-Constraint erzwingt dieselbe Regel. Vor der Umstellung sind bestehende Daten zu prüfen.
-- **HTTP und Persistenz.** Bei fachlichen Änderungen an den übrigen CRUD- und Textsuchpfaden übersetzt der Handler HTTP-Eingaben und Ausgaben. Die Persistenzoperation kapselt SQL und Transaktion und liefert ein fachliches Ergebnis, etwa einen fehlenden Datensatz. Der Handler bildet daraus die zugesicherte öffentliche Antwort.
+- **Vektoren.** Die Vector-API prüft Schreib- und Suchvektoren vor Datenbankzugriff auf die JSON-Zahlenliste mit genau 1024 endlichen, im Speicherformat endlich darstellbaren Komponenten. Cosinus-Suche erfordert eine positive Norm nach der Konvertierung. Die Schreibprüfung richtet sich nach dem Speicherformat und den Speicherregeln.
+- **Chunktext.** Import, Vector-API, Schema und RAG-Kontextaufbereitung verwenden dieselbe Leertextregel. Ein Chunktext muss nach `str.strip()` mindestens ein Zeichen enthalten. Die Vector-API prüft dies vor dem Datenbankzugriff. Ein Datenbank-Constraint erzwingt dieselbe Regel.
+- **HTTP und Persistenz.** In den CRUD- und Textsuchpfaden übersetzt der Handler HTTP-Eingaben und Ausgaben. Die Persistenzoperation kapselt SQL und Transaktion und liefert ein fachliches Ergebnis, etwa einen fehlenden Datensatz. Der Handler bildet daraus die zugesicherte öffentliche Antwort.
 
 ### 5.3.4 Ollama und Reranker
 
-Für den RAG-Standardbetrieb stellt Ollama `snowflake-arctic-embed2` für Embeddings und `gemma4:e4b` für Antworten bereit. Die Importpipeline wählt Embedding- und gegebenenfalls Keyword-Modell aus der Versuchskonfiguration. Die Modelle liegen auf dem Windows-Host.
+Für den RAG-Standardbetrieb muss Ollama `snowflake-arctic-embed2` für Embeddings und `gemma4:e4b` für Antworten bereitstellen. Die Importpipeline wählt Embedding- und gegebenenfalls Keyword-Modell aus der Versuchskonfiguration.
 
 Das Reranker-Image installiert Flask, sentence-transformers und torch und laedt beim Build `cross-encoder/ms-marco-MiniLM-L6-v2` vor. `POST /rerank` akzeptiert optional `model`; ohne Angabe gilt `RERANK_MODEL`. Ein aktiver CrossEncoder wird bei gleicher Auswahl wiederverwendet und bei Modellwechsel ersetzt. Laden und Inferenz sind gemeinsam synchronisiert. Neue Gewichte werden bei Bedarf geladen; Modelle mit erforderlichem Remote-Code werden nicht unterstuetzt (`trust_remote_code=False`). Ladefehler liefern HTTP 503 ohne Fallback. Antworten enthalten das verwendete `model` und `ranked_documents` mit `original_index`, `score` und `text`, absteigend sortiert. Leere Dokumentlisten laden kein Modell. Der Prozess lädt das Defaultmodell beim Start im Hintergrund. Die Health-Endpunkte lesen den Modellzustand unabhängig von der Inferenzsperre.
 

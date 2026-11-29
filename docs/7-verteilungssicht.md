@@ -5,7 +5,7 @@ agent_instructions:
   - Dies ist Teil einer  Architekturdokumentation nach Arc42
   - "Relevante Betriebs- und Testumgebungen separat darstellen. Bausteine aus Kapitel 5 den Hosts, Pods oder Containern zuordnen und relevante Netzwerkgrenzen, Verbindungen und persistente Speicher benennen."
   - "Hier die Topologie und ihre Bedeutung dokumentieren. Laufzeitabläufe gehören in Kapitel 6, konkrete Setup- und Startbefehle in die README."
-  - "In diesem Kapitel nur den aktuellen Stand und ausdrücklich als offen gekennzeichnete Ziele beschreiben."
+  - "Die Soll-Topologie für Betrieb und Tests beschreiben. Platzierung, Netzgrenzen und Lebensdauer der Ressourcen festlegen. Umsetzungsberichte und offene Arbeitspakete gehören nicht in diese Sicht."
   - "Weiterhin gültige Änderungen direkt in den fachlich passenden Abschnitt einarbeiten und überholte Aussagen ersetzen."
   - "Keine datierten Nachträge, Änderungshistorie, Prüfergebnisse oder Ausrollstände in dieses Kapitel aufnehmen. Diese ausschließlich in ../changelog.md dokumentieren."
 
@@ -13,7 +13,7 @@ agent_instructions:
 
 # 7 Verteilungssicht – Römer-RAG
 
-Diese Sicht beschreibt den lokalen Windows-/WSL-Einzelplatzbetrieb mit gemeinsamem Pod sowie die isolierte Testverteilung. Die [Bausteinsicht](5-bausteinsicht.md) erklärt die Komponenten. Die [Laufzeitsicht](6-laufzeitsicht.md) erklärt Aufrufreihenfolge und Ollama-Ermittlung. Startbefehle stehen im [README](../README.md).
+Diese Sicht legt die Soll-Topologie für den lokalen Windows-/WSL-Einzelplatzbetrieb im gemeinsamen Pod und für die isolierte Testumgebung fest. Zuständigkeiten, Laufzeitabläufe und Einrichtung beschreiben die [Bausteinsicht](5-bausteinsicht.md), die [Laufzeitsicht](6-laufzeitsicht.md) und die [Projekt-README](../README.md).
 
 ## 7.1 Infrastruktur und gemeinsamer Pod
 
@@ -49,7 +49,7 @@ flowchart TB
     end
 ```
 
-Der Podman-Client läuft auf Windows, die Container-Engine innerhalb der WSL2-Machine. Images, Containerdateisysteme und Named Volumes werden von dieser Linux-Engine verwaltet. Ollama ist ein Windows-Prozess und kein Container in diesem Aufbau.
+Im Referenzaufbau läuft der Podman-Client auf Windows. Die Container-Engine muss innerhalb der WSL2-Machine laufen und Images, Containerdateisysteme und Named Volumes verwalten. Ollama wird als externer Windows-Prozess bereitgestellt.
 
 Ein Pod ist eine Gruppe von Containern mit gemeinsamer Netzwerkumgebung. Deshalb erreichen sich die Dienste in `vectorpod` über `127.0.0.1`, obwohl sie in getrennten Containern laufen. Der Infrastrukturcontainer hält diese Umgebung und die Portzuordnungen. `localhost` aus PowerShell bezeichnet dagegen Windows. Die veröffentlichten Ports erlauben den Zugriff vom Windows-Host auf die Dienste in der Machine.
 
@@ -69,11 +69,13 @@ Der Standardaufbau benötigt keine GPU. Der optionale Reranker läuft im selben 
 
 [build_image.py](../scripts/build_image.py) baut die API-Images aus temporären Kontexten mit explizit ausgewählten Dateien des jeweiligen Dienstes und aus `rag_common`. Der Datenbank-Build kopiert `Vector/init.sql` in das PostgreSQL-Image.
 
-Anwendungscode und Python-Abhängigkeiten liegen in den Images. Eine Codeänderung erfordert einen Image-Neubau und die Neuerstellung des betreffenden Containers. Die im README verwendeten Startbefehle konfigurieren keinen automatischen Wiederanlauf der Podman-Container nach einem Host-Neustart; eine laufende Podman-Machine allein startet diese Dienste nicht garantiert. Vorhandene Container können über `podman start` beziehungsweise einen Pod über `podman pod start` wieder gestartet werden; Die Vector-API kann vor PostgreSQL starten. `GET /actuator/health` meldet bis zur Datenbankbereitschaft HTTP 503. Nach dem Start oder Wiederanlauf der Datenbank verbindet sich die API bei späteren Anfragen erneut.
+Die Images müssen Anwendungscode und Python-Abhängigkeiten enthalten. Wird Anwendungscode geändert, sind das betreffende Image neu zu bauen und der Container daraus neu zu erstellen. Der Referenzaufbau sieht nach einem Host-Neustart einen manuellen Pod-Start vor. [Einrichtung und Start](../README.md#lokalen-stack-starten)
+
+Die Vector-API muss vor PostgreSQL starten können. Bis zur Datenbankbereitschaft meldet `GET /actuator/health` HTTP 503. Nach dem Start oder Wiederanlauf der Datenbank muss die API bei späteren Anfragen ohne eigenen Neustart erneut eine Verbindung aufbauen können.
 
 ## 7.3 Ports und Netzwerkgrenzen
 
-Die Tabelle beschreibt den gemeinsamen Aufbau; „Hostport“ ist der vom Windows-Host verwendete Port. Eine `EXPOSE`-Angabe im Dockerfile allein veröffentlicht keinen Port. Dafür sind die `-p`-Optionen beim Erstellen des Pods beziehungsweise separaten Containers erforderlich.
+Die Tabelle legt die internen Dienstports und die veröffentlichten Windows-Hostports im gemeinsamen Aufbau fest. Die Hostports werden am Pod veröffentlicht. [Startbefehle mit Portzuordnungen](../README.md#vector-datenbank-und-api-starten)
 
 | Dienst | Port des Dienstes | Hostport im gemeinsamen Aufbau | Nutzung |
 |---|---|---|---|
@@ -83,9 +85,9 @@ Die Tabelle beschreibt den gemeinsamen Aufbau; „Hostport“ ist der vom Window
 | Reranker | 5000/TCP | 5000, am Pod veröffentlicht | Optionaler Dienst mit `/actuator/health`, `/actuator/info` und `/rerank`. |
 | Windows-Ollama | 11434/TCP | Kein Podman-Mapping | Windows-Aufrufe über `localhost`; Container über erreichbare Windows-Adresse. |
 
-Alle Podman-Hostports des Projektstacks sind am Pod `vectorpod` an `127.0.0.1` gebunden. Das API-Update entfernt nach erfolgreicher Live-Prüfung die gestoppten Vorgängercontainer aus dem Pod, damit ein Pod-Start nur die aktuellen Dienste startet. Ollama ist ein externer Modelldienst. Im Windows-Beispiel lauscht er mit `OLLAMA_HOST=0.0.0.0:11434` auf allen IPv4-Schnittstellen. Seine Netzwerkfreigaben liegen beim Betreiber des Modelldienstes.
+Alle veröffentlichten Hostports des Projektstacks müssen am Pod `vectorpod` an `127.0.0.1` gebunden sein. Ollama muss für die vorgesehenen Aufrufer auf dem Host und im Container erreichbar sein. Für seine Netzwerkfreigaben ist der Betreiber des Modelldienstes zuständig.
 
-Für Ollama prüft die RAG-API zunächst `host.containers.internal:11434` und unter WSL zusätzlich die sichtbaren Default-Gateways. Im WSL-NAT-Betrieb kann Windows-Ollama über den Windows-Gateway erreichbar sein. Der Resolver ermittelt dessen Adresse aus den sichtbaren Routen. Bei anderen Netzwerken kann eine explizite `OLLAMA_BASE_URL` nötig sein. Für die Vector-API existiert keine entsprechende automatische Ermittlung. Die [Laufzeitsicht](6-laufzeitsicht.md) erläutert diese Unterschiede und die Fehlerdiagnose.
+Für Ollama kann die RAG-API einen erreichbaren Endpunkt ermitteln oder eine explizite `OLLAMA_BASE_URL` verwenden. Die Adresse der Vector-API wird über `VECTOR_API_URL` konfiguriert. Die [Laufzeitsicht](6-laufzeitsicht.md#63-ollama-endpunkt-ermitteln) beschreibt die Endpunktauswahl.
 
 ## 7.4 Persistente Daten und Lebensdauer
 
@@ -97,11 +99,11 @@ Für Ollama prüft die RAG-API zunächst `host.containers.internal:11434` und un
 | RAG- und Vector-API-Code | Images bzw. daraus erzeugte Container | Keine eigenen Datenvolumes im dokumentierten Start; Datenzugriffe gehen an PostgreSQL. |
 | Importquelldateien und Zwischenartefakte | Windows-Dateisystem, gemäß Eingabe- und Ausgabepfaden des Imports | Unabhängig von Podman-Volumes. |
 
-`init.sql` wird nur bei Initialisierung eines leeren PostgreSQL-Datenverzeichnisses ausgeführt. Ein Image-Neubau aktualisiert kein bestehendes Schema und importiert keine Daten. Bei bereits vorhandenen Installationen vor einem Umbau die tatsächlichen Mounts mit `podman inspect vectordb` prüfen; der Name eines vorhandenen Volumes allein beweist nicht, dass der laufende Container es nutzt. Weder ein Pod-Neuaufbau noch ein Containerwechsel erfordert das Löschen von Datenvolumes. Ein Named Volume ersetzt keine Datensicherung.
+`init.sql` darf nur bei der Initialisierung eines leeren PostgreSQL-Datenverzeichnisses ausgeführt werden. Bestehende Datenvolumes sind bei Pod-Neuaufbau und Containerwechsel zu erhalten und wieder einzubinden. Schemaänderungen an Bestandsdaten benötigen einen eigenen Migrationsweg mit Datensicherung. [Such- und Speicherregeln](5-bausteinsicht.md#regeln-für-speicherung-und-suche) · [Datenbankschema und Wiederherstellung](../README.md#datenbankschema-und-wiederherstellung)
 
 ## 7.5 Isolierte Testverteilung
 
-Die pytest-Fixture erstellt pro Sitzung einen separaten Pod `rag-test-<id>`, ein Volume `rag-test-data-<id>` und Container mit derselben eindeutigen Kennung. PostgreSQL und Vector-API gehören immer dazu; RAG-API und Reranker werden je nach Testoption ebenfalls in diesen Test-Pod aufgenommen. Der Teststack verwendet wie der Regelbetrieb Loopback für veröffentlichte Ports. Podman vergibt die Testports dynamisch.
+Die pytest-Fixture muss pro Sitzung einen separaten Pod `rag-test-<id>`, ein Volume `rag-test-data-<id>` und Container mit derselben eindeutigen Kennung bereitstellen. PostgreSQL und Vector-API gehören zur Standardintegration. RAG-API und Reranker kommen je nach Testoption hinzu. Veröffentlichte Testports müssen dynamisch vergeben und an Loopback gebunden sein.
 
 | Ressource | Testkonfiguration |
 |---|---|

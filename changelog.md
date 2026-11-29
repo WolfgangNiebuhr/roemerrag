@@ -17,6 +17,42 @@ Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge fo
 
 ## 2026-11-29
 
+### Architekturentscheidungen auf Beschlüsse und Folgen konzentriert
+
+Kapitel 9 führt Entscheidungsstatus, Begründungen und Konsequenzen. Implementierungsdetails und Hinweise auf spätere Anwendungen wurden aus den Entscheidungsbeschreibungen entfernt. Überschriften, Querverweise und Diff wurden geprüft. Unit- und Podman-Integrationstests wurden für diese Textänderung nicht ausgeführt.
+
+### Risikoregister auf Risiken und Behandlung konzentriert
+
+Kapitel 11.1 führt die Risiken R-01 bis R-05 mit ihrer Behandlung und den Risikoentscheidungen. Angaben zum Umsetzungsstand und zum historischen Modelllauf wurden aus dem Register entfernt. Der Prüfnachweis zum Standardmodell bleibt beim [historischen TS-19-Modelllauf](#ts-19-mit-dem-standardmodell-geprüft) dokumentiert. Querverweise und Diff wurden geprüft. Unit- und Podman-Integrationstests wurden für diese Textänderung nicht ausgeführt.
+
+### Qualitätsanforderungen als Soll-Beschreibung bereinigt
+
+Kapitel 10 beschreibt die Erfolgskriterien für Erweiterbarkeit, Testbarkeit und Plattformkompatibilität als Soll. Der Hinweis auf die offene Plattformmatrix entfällt. Querverweise und Diff wurden geprüft. Unit- und Podman-Integrationstests wurden für diese Textänderung nicht ausgeführt.
+
+### Verteilungssicht als Soll-Beschreibung bereinigt
+
+Kapitel 7 legt die Referenztopologie, Netzwerkgrenzen, Persistenz und isolierte Testverteilung fest. Für Endpunktauswahl, Aufbau und Wiederherstellung verweist die Sicht auf die zuständigen Dokumente. Historische Betriebs- und Prüfnachweise bleiben in den jeweiligen Changelog-Einträgen. Querverweise und Diff wurden geprüft. Unit- und Podman-Integrationstests wurden für diese Textänderung nicht ausgeführt.
+
+### Laufzeitsicht als Soll-Beschreibung bereinigt
+
+Kapitel 6 beschreibt die Abläufe für Fragebeantwortung, Evaluation, Dokumentimport und die Ermittlung des Ollama-Endpunkts. Die README enthält die Diagnosebefehle. Für die Prüffälle verweist Kapitel 6 auf das Testkonzept. Frühere Beobachtungen zur Gateway-Ermittlung bleiben im [historischen Eintrag zur Laufzeit- und Verteilungssicht](#laufzeit--und-verteilungssicht-auf-den-aktuellen-stand-konsolidiert) dokumentiert. Querverweise und Diff wurden geprüft. Für diese Textänderung wurden keine Unit- oder Podman-Integrationstests ausgeführt.
+
+### Bausteinsicht als Soll-Beschreibung bereinigt
+
+Kapitel 5 beschreibt Zuständigkeiten und Schnittstellen als Vorgaben. Offene Umstellungshinweise wurden entfernt. Für Angaben zur Bereitstellung verweist die Bausteinsicht auf Kapitel 7. Querverweise und Diff wurden geprüft. Für diese Textänderung wurden keine Unit- oder Podman-Integrationstests ausgeführt.
+
+### Testkonzept als Soll-Beschreibung bereinigt
+
+Kapitel 8.1 formuliert die erforderliche Testabdeckung und die Prüfkriterien als Vorgaben. Die Liste offener Testziele entfällt. Kriterien für Qualitätsläufe mit Referenzkorpus stehen als eigene Prüfvorgaben im Konzept. Querverweise und Diff wurden geprüft. Für die Textänderung wurden keine Unit- oder Podman-Integrationstests ausgeführt.
+
+### Importkonzept als Soll-Beschreibung bereinigt
+
+Kapitel 8.4 enthält die Vorgaben für Strategien, Artefakte und den Importablauf sowie die Abnahmekriterien. Der datierte Lieferstand, offene Arbeitspakete und der zurückgestellte Entwurf zur getrennten Textauswahl wurden entfernt. Der bisherige Abschnitt zur Dateistammregel berichtete über Prüfungen mit mehrteiligen und erweiterungslosen Dateinamen. Ein historischer Testlauf zu diesen Fällen ist für [Import3](#ts-05-teilweise-umgesetzt-import3-verwendet-pathstem) dokumentiert. Querverweise und Diff wurden geprüft. Für die Textänderung wurden keine Unit- oder Podman-Integrationstests ausgeführt.
+
+### Fehlerkonzept als Soll-Beschreibung bereinigt
+
+Kapitel 8.3 bündelt die Vorgaben zu Providerantworten, fachlichen Ergebnissen und CLI-Fehlerausgaben in den zuständigen Abschnitten. Umsetzungsberichte und offene Arbeitspakete wurden entfernt. Die Prüfkriterien bleiben im Konzept. Die bereits dokumentierten Nachweise zur Transaktionsbereinigung und zu Upserts stehen bei der [TS-06-Abnahme](#ts-06-podman-abnahme-erfolgreich). Querverweise und Diff wurden geprüft. Unit- und Podman-Integrationstests wurden für diese Dokumentationsänderung nicht ausgeführt.
+
 ### Begriffe für Schnittstellenvorgaben in der Architekturdokumentation vereinheitlicht
 
 Die arc42-Kapitel und ihre HTML-Bearbeitungshinweise benennen Schnittstellenvorgaben, Validierung und Schnittstellentests nach ihrem jeweiligen Gegenstand. Querverweise auf umbenannte Überschriften und der Diff wurden geprüft. Unit- und Podman-Integrationstests entfielen für diese Textänderung.

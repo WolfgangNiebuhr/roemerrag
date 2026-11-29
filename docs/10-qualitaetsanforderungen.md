@@ -4,28 +4,26 @@ purpose: "Architekturrelevante Qualitätsanforderungen anhand prüfbarer Szenari
 agent_instructions:
   - Dies ist Teil einer  Architekturdokumentation nach Arc42
   - "Die wichtigsten Qualitätsziele aus Kapitel 1 verlinken und hier durch konkrete Szenarien präzisieren. Weitere Qualitätsanforderungen nur aufnehmen, wenn sie Architekturentscheidungen beeinflussen."
-  - "Je Szenario eine stabile Kennung, Auslöser und relevante Bedingungen sowie die erwartete Reaktion und ein überprüfbares Erfolgskriterium festhalten. Offene Zielwerte kenntlich machen."
+  - "Je Szenario eine stabile Kennung, Auslöser und relevante Bedingungen sowie die erwartete Reaktion und ein überprüfbares Erfolgskriterium festhalten. Festgelegte Zielkriterien beschreiben."
   - "Bei Bedarf die Szenarien nach Qualitätsmerkmal gruppieren und priorisieren. Einen Qualitätsbaum nur ergänzen, wenn er die Übersicht verbessert. Lösungsansätze in Kapitel 4 und Prüfverfahren in Kapitel 8.1 pflegen."
-  - "Anforderungen als Sollzustand formulieren. Prüf- und Änderungsnachweise ausschließlich in ../changelog.md pflegen."
+  - "Qualitätsanforderungen als Sollzustand formulieren. Ist-Berichte und offene Zielpunkte gehören nicht in dieses Kapitel. Prüf- und Änderungsnachweise ausschließlich in ../changelog.md pflegen."
 
 -->
 
 # 10 Qualitätsanforderungen
 
-Die folgenden Prüfszenarien konkretisieren die [Qualitätsziele aus Kapitel 1](1-einfuehrung-und-ziele.md#12-qualitätsziele). Sie beschreiben Zielkriterien. Die [Lösungsstrategie](4-loesungsstrategie.md) erläutert die Architekturansätze, das [Testkonzept](8-1-testkonzept.md) die verfügbaren Teststufen.
+Die folgenden Prüfszenarien konkretisieren die [Qualitätsziele aus Kapitel 1](1-einfuehrung-und-ziele.md#12-qualitätsziele) durch überprüfbare Soll-Kriterien. Die [Lösungsstrategie](4-loesungsstrategie.md) erläutert die Architekturansätze, das [Testkonzept](8-1-testkonzept.md) legt die Teststufen fest.
 
 ## Qualitätsszenarien
 
 ### QS-01 Erweiterbarkeit
 
-Der Experimentator ergänzt eine Chunking-, Anreicherungs- oder Retrievalstrategie und wählt sie gezielt aus. Die Änderungen bleiben überschaubar und lokal begrenzt. Bestehende Varianten bleiben nutzbar und die neue Strategie lässt sich mit der bisherigen vergleichen.
+Wenn der Experimentator eine Chunking-, Anreicherungs- oder Retrievalstrategie ergänzt, müssen die dafür nötigen Änderungen überschaubar und lokal begrenzt bleiben. Das Szenario ist erfüllt, wenn sich die neue Strategie gezielt auswählen und über denselben vorgesehenen Ablauf mit einer weiterhin nutzbaren bestehenden Variante vergleichen lässt.
 
 ### QS-02 Testbarkeit
 
-Vor der Ergänzung eines Experiments werden die relevanten Schnittstellenvorgaben durch Tests abgesichert. Danach bestehen die bisherigen containerfreien Tests und die betroffenen Integrationstests. Neue Verarbeitungswege und Fehlerfälle werden gezielt geprüft.
+Vor der Ergänzung eines Experiments müssen Tests die betroffenen Schnittstellenvorgaben absichern. Nach der Ergänzung müssen die bestehenden containerfreien Tests und die betroffenen Integrationstests bestehen. Die Prüfung muss auch die neuen Verarbeitungswege und ihre relevanten Fehlerfälle abdecken.
 
 ### QS-03 Kompatibilität
 
-Auf einer weiteren Zielplattform werden Images gebaut, Dienste gestartet, ein kleiner Korpus importiert und eine RAG-Anfrage erfolgreich ausgeführt. Plattformabhängige Netzwerkadressen und Pfade werden dokumentiert. Der reguläre Ablauf benötigt keine plattformspezifische Änderung der fachlichen Verarbeitung.
-
-Windows mit PowerShell, Podman und Ollama ist die dokumentierte Referenzumgebung. Weitere Plattformen sind gesondert nachzuweisen. Eine verbindliche Plattformmatrix ist noch offen. Plattformkompatibilität bedeutet keine bitgleichen Modellantworten auf unterschiedlicher Hardware.
+Für jede zusätzliche Zielplattform muss sich der reguläre Ablauf ohne plattformspezifische Änderungen an der fachlichen Verarbeitung ausführen lassen. Der Nachweis umfasst den Image-Build, den Start der Dienste, den Import eines kleinen Korpus und eine erfolgreiche RAG-Anfrage. Plattformabhängige Netzwerkadressen und Pfade sind zu dokumentieren. Das Erfolgskriterium bezieht sich auf den Ablauf und erlaubt Unterschiede in den Modellantworten bei unterschiedlicher Hardware. Die [Verteilungssicht](7-verteilungssicht.md) beschreibt die Referenzumgebung.

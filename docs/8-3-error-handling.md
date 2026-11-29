@@ -4,14 +4,14 @@ purpose: "Gemeinsame Regeln für Fehlererkennung, Fehlerübersetzung und Diagnos
 agent_instructions:
   - Dies ist Teil einer  Architekturdokumentation nach Arc42
   - "Geltungsbereich und Verantwortlichkeiten je Schicht erklären. Gemeinsame Regeln für Fehlerantworten, Fehlerklassen, Zeitbudgets und Diagnoseregeln zentral pflegen."
-  - "Umgesetzte Schnittstellenvorgaben und ausdrücklich offene Zielregeln klar kennzeichnen. Konkrete Fehlerabläufe in Kapitel 6 und Prüfverfahren in Kapitel 8.1 beschreiben."
+  - "Die fachlichen und technischen Vorgaben für Fehlerbehandlung und Diagnose als Soll beschreiben. Konkrete Fehlerabläufe in Kapitel 6 und Prüfverfahren in Kapitel 8.1 beschreiben."
   - "Gültige Änderungen direkt einarbeiten. Datierte Nachträge sowie Änderungs-, Prüf- und Ausrollnachweise ausschließlich in ../changelog.md pflegen."
 
 -->
 
 # 8.3 Übergreifendes Error-Handling
 
-Stand: 27.11.2026. Dieses Querschnittskonzept beschreibt den Zielzustand und den unten ausgewiesenen aktuellen Umsetzungsstand. Es gilt für RAG-API, Vector-API, Reranker sowie unterstützte Import- und Analysewerkzeuge. Die Umsetzung betrifft insbesondere TS-03, TS-05 bis TS-09, TS-13 und TS-17 aus [Kapitel 11.2](11-2-technische-schulden.md). Bausteine und Teststufen beschreiben die [Bausteinsicht](5-bausteinsicht.md) und das [Testkonzept](8-1-testkonzept.md).
+Dieses Querschnittskonzept legt die Regeln für Fehlerbehandlung und Diagnose in RAG-API, Vector-API, Reranker sowie unterstützten Import- und Analysewerkzeugen fest. Bausteine und Teststufen beschreiben die [Bausteinsicht](5-bausteinsicht.md) und das [Testkonzept](8-1-testkonzept.md).
 
 ## 8.3.1 Ziele und Verantwortlichkeiten
 
@@ -27,7 +27,7 @@ Fehler werden an ihrer Ursache eingeordnet, mit ihrem Verarbeitungsschritt verse
 
 ## 8.3.2 HTTP-Fehlerantworten nach RFC 9457
 
-HTTP-Fehlerantworten außerhalb der [Health-Statusmeldungen](#gemeinsame-health--und-info-endpunkte-ts-13) verwenden [RFC 9457 – Problem Details for HTTP APIs](https://www.rfc-editor.org/rfc/rfc9457.html), insbesondere Abschnitte 3 bis 5. Das Problemobjekt steht direkt im Body, ohne umschließendes `error`-Objekt. Der Medientyp ist `application/problem+json`.
+HTTP-Fehlerantworten außerhalb der [Health-Statusmeldungen](#gemeinsame-health--und-info-endpunkte) verwenden [RFC 9457 – Problem Details for HTTP APIs](https://www.rfc-editor.org/rfc/rfc9457.html), insbesondere Abschnitte 3 bis 5. Das Problemobjekt steht direkt im Body, ohne umschließendes `error`-Objekt. Der Medientyp ist `application/problem+json`.
 
 Das Projektprofil verlangt bei anwendungsspezifischen Fehlern folgende Felder; diese Vollständigkeit ist eine Projektentscheidung, keine generelle Pflicht des RFC:
 
@@ -86,6 +86,10 @@ Ein 404 von Ollama ist beispielsweise kein fehlender Chunk: Der Adapter ordnet i
 
 Findet die automatische Ollama-Suche keinen verwendbaren Endpunkt, liefert die RAG-API für Embedding und Generierung `dependency-unavailable` (HTTP 503) mit dem Detail „Ollama ist nicht erreichbar.“ Kandidatenadressen und Probeursachen stehen im internen Log mit Request-ID und Verarbeitungsschritt.
 
+Die RAG-API prüft Providerantworten vor der Weiterverarbeitung. Ollama-Embeddings müssen 1024 endliche Zahlen und eine positive, endliche Norm haben. Ungültige Retrieval-Treffer, fehlende oder ungültige Treffervektoren bei angeforderter Distanzdiagnostik sowie ungültige Reranking- oder Generierungsantworten ergeben `upstream-invalid-response` (HTTP 502).
+
+Der Reranker prüft die Modellscores vor dem Sortieren auf Konvertierbarkeit und Endlichkeit. Für `/process` und `/evaluate/rerank` muss jeder zurückgegebene Treffer vor der `top_k`-Auswahl eine endliche JSON-Zahl als Score enthalten. Ungültige Indizes oder Scores ergeben HTTP 502 mit `stage: "reranking"`. Die Score-Anzahl fällt unter [R-04](11-1-risiken.md#r-04--fehlende-oder-überzählige-scores-beim-reranking).
+
 ## 8.3.4 Timeouts und Wiederholungen
 
 ### Konfiguration der Zeitlimits
@@ -113,7 +117,7 @@ Die RAG-API wiederholt Embedding, Retrieval und Reranking bei einem Verbindungsf
 
 Nach einer fehlgeschlagenen Poolinitialisierung der Vector-API kann eine spätere gültige Anfrage einen neuen Initialisierungsversuch auslösen. Parallele Anfragen warten dabei nicht auf einen laufenden Initialisierungsversuch.
 
-Als Zielregel liegen automatische Wiederholungen bei einem zuständigen Adapter und sind auf vorübergehende Ursachen sowie sicher wiederholbare Operationen begrenzt. Für Schreibwiederholungen setzt das gesicherte Idempotenz voraus. Ungültige Requests, Verstöße gegen Schnittstellenvorgaben und Programmfehler werden nicht automatisch wiederholt. Ein begründetes `Retry-After` kann bei HTTP 503 mitgegeben werden.
+Automatische Wiederholungen liegen beim zuständigen Adapter und sind auf vorübergehende Ursachen sowie sicher wiederholbare Operationen begrenzt. Schreibwiederholungen setzen gesicherte Idempotenz voraus. Ungültige Requests, Verstöße gegen Schnittstellenvorgaben und Programmfehler werden nicht automatisch wiederholt. Ein begründetes `Retry-After` kann bei HTTP 503 mitgegeben werden.
 
 ## 8.3.5 Datenbank und Ressourcenbereinigung
 
@@ -121,13 +125,19 @@ Jeder Datenbankzugriff hat einen eindeutig begrenzten Transaktions- und Verbindu
 
 Upserts erfolgen atomar über `INSERT ... ON CONFLICT DO UPDATE` auf dem bestehenden Schlüssel `(chunk_id, embedding_set_id)`. Der Pool muss zur Nebenläufigkeit des Servers passen. Poolerschöpfung und Nichterreichbarkeit werden kontrolliert behandelt; verzögerter Datenbankstart darf durch spätere Initialisierungsversuche aufgeholt werden. Bereinigung darf den ursprünglichen Fehler nicht verdecken.
 
-TS-06 ist in Vector/app.py umgesetzt: zentraler Transaktionskontext, ThreadedConnectionPool (maximal zehn Verbindungen), atomarer Upsert mit stabiler ID. Poolersch?pfung ergibt 503. Unit- und isolierte Podman-Pruefungen bestehen: parallele Upserts, stabile IDs sowie SQL-Rollback und Poolwiederverwendung sind nachgewiesen (siehe Changelog).
+Die Vector-API verwendet einen zentralen Transaktionskontext und einen `ThreadedConnectionPool` mit höchstens zehn Verbindungen. Die interne ID bleibt bei einem Upsert stabil. Poolerschöpfung ergibt HTTP 503.
 
 ## 8.3.6 Fachliche Ergebnisse und Importabschluss
 
 Eine leere Suchtrefferliste ist ein erfolgreiches fachliches Ergebnis. Die RAG-API beendet dann die Verarbeitung ohne Generierung mit HTTP 200, `status: "no_context"`, `chunks: []` und einer kontrollierten Ablehnungsantwort. Nicht ausgeführte Generierungsmetriken werden als nicht vorhanden gekennzeichnet, nicht als gemessene Nullwerte. Ein Retrievalausfall darf niemals in eine leere Trefferliste umgewandelt werden.
 
 Modell- und Strategiefallbacks sind nur ausdrücklich konfiguriert zulässig. Ein Ergebnis weist die tatsächlich verwendeten Modelle, Varianten und eine mögliche Degradierung aus, damit Evaluationen vergleichbar bleiben.
+
+Treffer werden vor der Kontextbildung vollständig validiert. Leere Texte entfallen anschließend aus Kontext und Quellliste. Bestehen alle Treffer aus leeren Texten, gilt ebenfalls `no_context`. Nicht verfügbare Einzelmetriken sind `null`, gemessene Nullwerte bleiben `0`. Tokenzahlen müssen nichtnegative Ganzzahlen sein. Ein nichtleerer Kontext allein garantiert keine fachlich beantwortbare Frage.
+
+Die Evaluationsendpunkte verwenden dieselben Problem-Details-Regeln und Provideradapter wie `/process`. Reranking und Generierung behandeln die übergebenen Treffer als Client-Eingaben. Fehlende Chunk-IDs oder ungültige Texttypen ergeben HTTP 400 vor Dienstzugriff. Promptvorlagen erlauben nur `context` und `question` ohne Attributzugriff oder Formatkonvertierung. Leere Trefferlisten ergeben auch bei Einzelschritten `no_context` mit HTTP 200 ohne Provideraufruf.
+
+`interact.py` delegiert die Verarbeitung mit einem Aufruf an die RAG-API. Die CLI meldet HTTP-Fehler mit Schritt, tatsächlichem Status, verständlichen Problemfeldern und vorhandener Request-ID auf stderr. Exitcode `0` steht für Erfolg einschließlich fehlendem Kontext, `1` für Verarbeitungs- oder Exportabbruch und `2` für ungültige Argumente. Ohne Kontext entfallen Export, Reranking und Generierung. Ein leeres Rerankingergebnis unterbindet die Generierung. Argumentfehler werden auf Deutsch ausgegeben. Parameterabkürzungen sind deaktiviert.
 
 Der Import bricht im Standardmodus bei Fehlern ab. Bestätigte Writes bleiben abrufbar. Beim Abbruch gibt die Pipeline Fehlerphase, Fehlerklasse und das passende `--start` für die nächste unbestätigte Chunknummer aus. Die Wiederaufnahme verwendet dieselbe Eingabe und Verarbeitungskonfiguration.
 
@@ -139,7 +149,7 @@ Der HTTP-Eingang übernimmt eine in Format und Länge geprüfte `X-Request-ID` o
 
 Strukturierte Logs enthalten Dienst, Request-/Lauf-ID, Fehlerereignis, Verarbeitungsschritt, Problemtyp, Laufzeit und Retryversuch. Stacktraces und Ursachen werden an der verantwortlichen Grenze einmal protokolliert. Zugangsdaten, rohe Upstreamantworten, vollständige Fragen und Dokumenttexte gehören nicht in öffentliche Problemantworten und werden standardmäßig auch nicht geloggt.
 
-### Gemeinsame Health- und Info-Endpunkte (TS-13)
+### Gemeinsame Health- und Info-Endpunkte
 
 RAG-API, Vector-API und Reranker bieten zwei GET-Endpunkte auf ihrem jeweiligen API-Port. Beide liefern `application/json`.
 
@@ -154,32 +164,8 @@ RAG-API, Vector-API und Reranker bieten zwei GET-Endpunkte auf ihrem jeweiligen 
 
 Die Vector-API wartet höchstens zwei Sekunden auf das Prüfergebnis und wertet einen Timeout als `DOWN`. Es läuft höchstens eine Datenbankprüfung gleichzeitig. Die [Zeitlimits des Datenbankpools](#834-timeouts-und-wiederholungen) gelten weiterhin. Die beiden Endpunkte des Rerankers warten nicht auf die Inferenzsperre.
 
-## 8.3.8 Umsetzung und Abnahmekriterien
-
-1. Gemeinsames Fehlerprofil und Typregister, frühe Validierung sowie zentrale Flask-Handler einführen. Die Umstellung vom bisherigen `{"error": ...}`-Format ist eine Schnittstellenänderung: unterstützte Clients, Tests und README gemeinsam aktualisieren.
-2. Adapterfehler, Zeitlimits und Grenzen für Wiederholungen sowie atomare Writes und sichere Poolbereinigung umsetzen.
-3. Fachliche Ergebniszustände, Importberichte und Exitcodes sowie Wiederaufnahme ergänzen.
+## 8.3.8 Abnahmekriterien
 
 Containerfreie Tests prüfen Medientyp, Top-Level-Problemobjekt, Typidentität, Feldtypen, Übereinstimmung von HTTP- und Bodystatus, Erhalt von HTTP-Fehlern und Headern, sichere Meldungen sowie Validierung vor Dienstzugriff. Weitere Tests prüfen Fehlerübersetzung, ungültige Upstreamantworten, Grenzen für Wiederholungen, Korrelationskennungen, leeren Kontext und Import-Teilfehler.
 
-Isolierte Podman-Tests prüfen Rollback und Wiederverwendung nach SQL-Fehlern, atomare parallele Upserts, Pool-/Dienstausfälle, verzögerten Datenbankstart und Readiness. Bestehende Datenbestände und manuell genutzte Volumes bleiben erhalten. Teststufen und Ausführungsoptionen folgen [Kapitel 8.1](8-1-testkonzept.md). Die genannten Maßnahmen und Abnahmekriterien sind bis zu ihrer Umsetzung offene Zielzustände.
-
-Historical change and verification records: [Changelog](../changelog.md).
-
-## Aktueller Umsetzungsstand
-
-TS-03, TS-08 und die gemeinsamen Health- und Info-Endpunkte aus TS-13 sind implementiert. Frühe Validierung an den Endpunkten und gemeinsame RFC-9457-Problemantworten setzen die Vorgaben für HTTP-Fehlerantworten um. CLI und RAG-API verwenden dieselbe Flask-freie Ergebnisvalidierung aus `rag_common/rag_results.py`. RAG übersetzt Strukturfehler in HTTP 400 bei Evaluationseingaben und in HTTP 502 bei Providerantworten. Die CLI meldet den Strukturfehler auf stderr. Die RAG-API bereitet Metriken auf und generiert nur mit Kontext. Bei ausschließlich leeren Texten gilt ebenfalls `no_context`; leere Texte werden erst nach vollständiger Validierung der Trefferfelder aus Kontext und Quellliste entfernt. Nicht verfügbare Einzelmetriken sind null, gemessene Nullwerte bleiben 0; Tokenzahlen erfordern nichtnegative Integer ohne Booleans. Die Garantie fachlicher Beantwortbarkeit bei nichtleerem Kontext ist weiterhin nicht gegeben.
-
-`interact.py` zeigt HTTP-Fehler mit Schritt, tatsächlichem Status, verständlichen Problemfeldern und vorhandener Request-ID auf stderr. Exitcode 0 steht für Erfolg einschließlich fehlendem Kontext, 1 für Verarbeitungs-/Exportabbruch und 2 für ungültige Argumente. Ohne Kontext entfallen Export, Reranking und Generierung. Ein leeres Rerankingergebnis unterbindet ebenfalls die Generierung. Argumentfehler werden auf Deutsch ausgegeben; Parameterabkürzungen sind deaktiviert.
-
-Die interaktive CLI delegiert die Anfrage in einem Aufruf an die RAG-API. Die RAG-API kapselt Providerfehler und prueft Embeddingvektoren, Retrievaltreffer, Reranking-Indizes sowie Generierungsantworten. Ollama-Embeddings werden vor der Weiterverarbeitung auf 1024 endliche Zahlen und eine positive, endliche Norm geprueft. Fehlende oder ungueltige Treffervektoren bei angeforderter Distanzdiagnostik ergeben HTTP 502. Ungueltige Antworten ergeben 502, Transportfehler und fehlgeschlagene Provideraufrufe 503.
-
-## Abgrenzung von Implementierung und Zielkonzept
-
-Die Abschnitte 8.3.1 bis 8.3.8 enthalten weiterhin offene Zielregeln fuer andere Dienste. TS-09 konsolidiert CLI/HTTP-Verarbeitung und Analyse-Providerfunktionen. Die API gibt Request-IDs weiter und meldet Fehler mit Verarbeitungsschritt.
-
-Nicht alle Adapterfehler sind bereits als spezifische Problemtypen klassifiziert: Nicht erfolgreiche Retrieval-HTTP-Antworten werden derzeit als dependency-unavailable (503) ausgegeben; ungültiges Retrieval-JSON oder ungültige Trefferfelder als upstream-invalid-response (502). Unerwartete Fehler einschließlich weiterer nicht speziell übersetzter Netzwerk-/Modellfehler erreichen den neutralen 500-Handler. Der derzeitige Handler setzt retryable auf false. Request-IDs werden am API-Eingang geprüft und zurückgegeben, aber noch nicht durch sämtliche ausgehenden Dienstaufrufe weitergereicht. Die Importpipeline schreibt einzeln, bricht beim ersten Fehler ab und gibt beim Abbruch eine Startnummer für den nächsten Aufruf aus. Die Exitcodes und Fehlerausgabe beschreibt [Kapitel 8.4](8-4-importkonzept.md#848-fehler-wiederaufnahme-und-metriken).
-
-Die Evaluationsendpunkte verwenden dieselben Vorgaben für Problem Details und dieselben Provideradapter wie /process. Ergebnisse fuer Rerank/Generate sind Client-Eingaben: fehlende Chunk-ID oder ungueltige Texttypen ergeben 400 vor Dienstzugriff. Ungueltige Reranking-Indizes oder Scores ergeben 502. Promptvorlagen erlauben nur context/question ohne Attributzugriff oder Formatkonvertierung. Leere Ergebnisse sind ein fachliches no_context mit HTTP 200 und ohne Provideraufruf.
-
-Der Reranker prüft Modellscores vor dem Sortieren auf Konvertierbarkeit und Endlichkeit. Für `/process` und `/evaluate/rerank` muss jeder zurückgegebene Treffer vor der `top_k`-Auswahl eine endliche JSON-Zahl als Score enthalten. Fehler dieser Prüfungen ergeben HTTP 502 vom Typ `upstream-invalid-response` im Schritt `reranking`. Die Score-Anzahl fällt unter [R-04](11-1-risiken.md#r-04--fehlende-oder-überzählige-scores-beim-reranking).
+Isolierte Podman-Tests prüfen Rollback und Wiederverwendung nach SQL-Fehlern, atomare parallele Upserts, Pool-/Dienstausfälle, verzögerten Datenbankstart und Readiness. Bestehende Datenbestände und manuell genutzte Volumes bleiben erhalten. Teststufen und Ausführungsoptionen folgen [Kapitel 8.1](8-1-testkonzept.md).
