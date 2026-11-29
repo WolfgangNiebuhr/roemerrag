@@ -15,6 +15,52 @@ agent_instructions:
 
 Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge folgen der umgekehrten Reihenfolge der dortigen Nachträge. Nicht datierbare Einträge stehen am Ende. Anleitungen: [README](README.md). Fachkonzepte: [Testkonzept](docs/8-1-testkonzept.md) und [Error-Handling](docs/8-3-error-handling.md).
 
+## 2026-11-29
+
+### Begriffe für Schnittstellenvorgaben in der Architekturdokumentation vereinheitlicht
+
+Die arc42-Kapitel und ihre HTML-Bearbeitungshinweise benennen Schnittstellenvorgaben, Validierung und Schnittstellentests nach ihrem jeweiligen Gegenstand. Querverweise auf umbenannte Überschriften und der Diff wurden geprüft. Unit- und Podman-Integrationstests entfielen für diese Textänderung.
+
+### Arbeitsregeln für Architekturänderungen und Tests überarbeitet
+
+`AGENTS.md` beschreibt die Prüfung und Weiterentwicklung der Soll-Architektur und verlangt eine ausdrückliche Bestätigung vor ihrer Änderung. Die Testregeln erlauben neue Testfälle und legen fest, wann Änderungen an bestehenden Tests bestätigt werden müssen. Diff und Linkziel wurden geprüft. Unit- und Podman-Integrationstests entfielen für diese Textänderung.
+
+### Soll-Ist-Analyse als Projektskill hinterlegt
+
+Der Skill liegt unter `.agents/skills/arc42-soll-ist-analyse` und bleibt ausdrücklich aufrufbar. Skill-Format und Diff wurden geprüft. Anwendungstests entfielen, da kein Anwendungscode geändert wurde.
+
+### Soll-Ist-Analyse auf ausdrücklichen Auftrag festgelegt
+
+Die Kapitelübersicht beschreibt die Architektur als Soll-Vorgabe und verweist für das Erfassen von Umsetzungsabweichungen auf einen ausdrücklich beauftragten Analyselauf. Querverweis und Diff wurden geprüft. Unit- und Podman-Integrationstests wurden für diese Dokumentationsänderung nicht ausgeführt.
+
+### Randbedingungen und Wahl des Vektorspeichers zugeordnet
+
+Kapitel 2 führt die verbindlichen Randbedingungen. Die Wahl von PostgreSQL mit pgvector ist in Kapitel 9 dokumentiert. Kapitel 5 beschreibt den Vertrag über 1024 Vektordimensionen und die betroffenen Stellen bei einem Dimensionswechsel. Querverweise und Diff wurden geprüft. Unit- und Podman-Integrationstests wurden für diese Dokumentationsänderung nicht ausgeführt.
+
+### Referenzumgebung in Kapitel 9 dokumentiert
+
+Die konkrete Technologiewahl für den lokalen Betrieb steht in Kapitel 9. Kapitel 4 beschreibt den allgemeinen Ansatz zur Plattformkompatibilität. Der direkte Link von Kapitel 4 auf Kapitel 9 und der entsprechende Verweishinweis in der Kapitelübersicht wurden entfernt. Linkziele und Diff wurden geprüft. Unit- und Podman-Integrationstests wurden für diese Dokumentationsänderung nicht ausgeführt.
+
+### Technologieentscheidungen Kapitel 9 zugeordnet
+
+Die Kapitelübersicht und die Bearbeitungshinweise der Lösungsstrategie ordnen Technologieentscheidungen Kapitel 9 zu. Die betroffenen Texte und der Diff wurden geprüft. Unit- und Podman-Integrationstests wurden für diese Dokumentationsänderung nicht ausgeführt.
+
+### arc42-Kapitelübersicht in den Arbeitsregeln verlinkt
+
+`AGENTS.md` verweist unter „Dokumentation“ auf `docs/README.md` zur Zuordnung von Architekturänderungen. Linkziel und Diff wurden geprüft. Unit- und Podman-Integrationstests wurden für diese Textänderung nicht ausgeführt.
+
+### Einstieg in die arc42-Architekturdokumentation ergänzt
+
+`docs/README.md` erläutert die Zuständigkeiten der zwölf arc42-Kapitel, verlinkt die zugehörigen Projektdateien und zeigt, wie Architekturaussagen eingeordnet werden. Dateilinks und Diff wurden geprüft. Unit- und Podman-Integrationstests wurden für diese Dokumentationsänderung nicht ausgeführt.
+
+### Nutzung optionaler Schnittstellenvarianten in Kapitel 4 verankert
+
+Kapitel 4 bindet optionale Modi und Rückgabewerte an konkrete Aufrufer. Der Prüfauftrag für neue Abstraktionen in `AGENTS.md` verweist auf die Lösungsstrategie, den Strategievertrag in Kapitel 8.4.3 und die Prüffälle in Kapitel 8.1. Querverweise und Diff wurden geprüft. Unit- und Podman-Integrationstests wurden für diese Dokumentationsänderung nicht ausgeführt.
+
+### Zuständigkeiten an Schnittstellen in der Lösungsstrategie verankert
+
+Kapitel 4 beschreibt die Zuständigkeiten von HTTP-Handlern sowie Persistenz- und Provideradaptern. Der Prüfauftrag in `AGENTS.md` verweist auf die Lösungsstrategie und die Bausteinverträge. Querverweise und Diff wurden geprüft. Unit- und Podman-Integrationstests wurden für diese Dokumentationsänderung nicht ausgeführt.
+
 ## 2026-11-28
 
 ### Importvorgaben aus dem Schuldenregister verlinkt
@@ -240,7 +286,7 @@ Prüfung: 321 Unit-Tests und 7 isolierte Podman-Tests bestanden. Die Tests prüf
 
 ### TS-13: Gemeinsamer Actuator-Health-Vertrag
 
-RAG-API, Vector-API und Reranker verwenden `/actuator/health`, `/actuator/health/liveness` und `/actuator/health/readiness`. Die bisherigen Health-Routen entfallen. Der Reranker initialisiert das Defaultmodell beim Prozessstart. Vector prüft Datenbank und Schema. RAG prüft die Provider für den Gesamtstatus, seine Readiness bleibt lokal. Das [Fehlerkonzept](docs/8-3-error-handling.md#gemeinsamer-health-vertrag-ts-13) beschreibt Statusformat, Komponentenausgabe und Zeitbudget.
+RAG-API, Vector-API und Reranker verwenden `/actuator/health`, `/actuator/health/liveness` und `/actuator/health/readiness`. Die bisherigen Health-Routen entfallen. Der Reranker initialisiert das Defaultmodell beim Prozessstart. Vector prüft Datenbank und Schema. RAG prüft die Provider für den Gesamtstatus, seine Readiness bleibt lokal. Das [Fehlerkonzept](docs/8-3-error-handling.md#gemeinsame-health--und-info-endpunkte-ts-13) beschreibt Statusformat, Komponentenausgabe und Zeitbudget.
 
 Prüfung: 321 Unit-Tests und 7 isolierte Podman-Tests bestanden. Die Podman-Prüfung umfasste den Reranker-Neustart, den PostgreSQL-Wiederanlauf, die Readiness aller drei APIs und den fachlichen HTTP-Fehlervertrag. Ollama- und vollständige RAG-Ende-zu-Ende-Tests wurden für diese Änderung nicht aktiviert.
 
@@ -1064,7 +1110,7 @@ Zusätzlich bestanden folgende Betriebsprüfungen: Vector-Zählung über `GET /c
 
 #### Quelle: `docs/8-3-error-handling.md`
 
-Der Datenbankcontainer wurde weder ersetzt noch neu gestartet; das Volume `pgvector-data` blieb unverändert eingebunden. Vorherige und anschließende SQL-Zählung ergaben jeweils 10.378 Zeilen. Ports, Pod-Zuordnung, Geräte einschließlich GPU, Mounts und Startkonfiguration der APIs wurden erhalten und abgeglichen; lediglich automatisch vergebene Container-Hostnamen änderten sich. Die bisherigen API-Container bleiben gestoppt mit dem Suffix `-before-ts03-20261121` als Rückweg erhalten. Den aktuellen Status führt [TS-03 in Kapitel 11.2](docs/11-2-technische-schulden.md#ts-03--requestvalidierung-und-fehlerverträge). Die weiteren Zielmaßnahmen dieses Konzepts bleiben davon unberührt.
+Der Datenbankcontainer wurde weder ersetzt noch neu gestartet; das Volume `pgvector-data` blieb unverändert eingebunden. Vorherige und anschließende SQL-Zählung ergaben jeweils 10.378 Zeilen. Ports, Pod-Zuordnung, Geräte einschließlich GPU, Mounts und Startkonfiguration der APIs wurden erhalten und abgeglichen; lediglich automatisch vergebene Container-Hostnamen änderten sich. Die bisherigen API-Container bleiben gestoppt mit dem Suffix `-before-ts03-20261121` als Rückweg erhalten. Den aktuellen Status führt [TS-03 in Kapitel 11.2](docs/11-2-technische-schulden.md#ts-03--requestvalidierung-und-regeln-für-fehlerantworten). Die weiteren Zielmaßnahmen dieses Konzepts bleiben davon unberührt.
 
 #### Quelle: `docs/8-3-error-handling.md`
 

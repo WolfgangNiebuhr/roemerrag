@@ -50,7 +50,7 @@ Import3, CLI und RAG verwendeten unterschiedliche Defaults für Embeddingmodell 
 
 Die Wahl des Reranker-Modells in der CLI hatte keine Wirkung auf das tatsächlich im Reranker-Dienst verwendete Modell.
 
-### TS-03 – Requestvalidierung und Fehlerverträge
+### TS-03 – Requestvalidierung und Regeln für Fehlerantworten
 
 **Status** · behoben
 
@@ -58,7 +58,7 @@ Die Wahl des Reranker-Modells in der CLI hatte keine Wirkung auf das tatsächlic
 
 **Problembeschreibung**
 
-RAG-, Vector- und Reranker-API validierten JSON-Struktur, Feldtypen und Wertebereiche uneinheitlich. Ungültige Anfragen konnten HTML-Fehler mit HTTP 500 und vermeidbare Modellarbeit auslösen. Clients erhielten keinen einheitlich auswertbaren Fehlervertrag.
+RAG-, Vector- und Reranker-API validierten JSON-Struktur, Feldtypen und Wertebereiche uneinheitlich. Ungültige Anfragen konnten HTML-Fehler mit HTTP 500 und vermeidbare Modellarbeit auslösen. Clients erhielten keine einheitlich auswertbaren Fehlerantworten.
 
 ### TS-04 – Manuelle Zuordnung von Importvarianten
 
@@ -135,7 +135,7 @@ Die Vector-API verteilt Schreiben, Einzelabruf, Zählen und Löschen auf untersc
 
 Einzelabruf, Text- und Vektorsuche verlangen eine Set-ID. Fehlt sie, melden diese Endpunkte HTTP 400. `GET /chunks` zählt wahlweise ein Set oder alle Datensätze. Tests verwenden dieselbe Chunk-ID in zwei Sets.
 
-### TS-11 – Widersprüchlicher und datenbanknaher Vektorvertrag
+### TS-11 – Widersprüchliche und datenbanknahe Vorgaben für Vektoreingaben und Suchtreffer
 
 **Status** · behoben
 
@@ -159,9 +159,9 @@ Einzelabruf, Text- und Vektorsuche verlangen eine Set-ID. Fehlt sie, melden dies
 
 Eine erfolglose automatische Ollama-Suche wird bei Embedding und Generierung als `dependency-unavailable` (HTTP 503) mit neutralem Fehlertext ausgegeben. Die Zuordnung steht im [Fehlerkonzept](8-3-error-handling.md#833-problemtypregister-und-statuszuordnung).
 
-[Verträge der Importverarbeitungsschritte](8-4-importkonzept.md#842-verarbeitungsschritte) · [Strategievertrag für Promptfunktionen](8-4-importkonzept.md#offener-zielvertrag-für-strategien)
+[Ein- und Ausgaben der Importverarbeitungsschritte](8-4-importkonzept.md#842-verarbeitungsschritte) · [Vorgaben für Promptfunktionen](8-4-importkonzept.md#vorgaben-für-importstrategien)
 
-### TS-13 – Uneinheitlicher Health-Vertrag und Modelllade-Lebenszyklus
+### TS-13 – Uneinheitliche Health-Endpunkte und Modelllade-Lebenszyklus
 
 **Status** · behoben
 
@@ -173,7 +173,7 @@ Der Reranker kann über `/health` das Defaultmodell laden oder auf laufende Mode
 
 **Lösungsvorschlag**
 
-RAG-API, Vector-API und Reranker verwenden den gemeinsamen [Actuator-Health-Vertrag](8-3-error-handling.md#gemeinsamer-health-vertrag-ts-13) mit `/actuator/health` für Status und Buildstand sowie `/actuator/info` für Laufzeitinformationen. Der Reranker lädt das Defaultmodell beim Dienststart und veröffentlicht das aktive Modell unabhängig von der Inferenzsperre.
+RAG-API, Vector-API und Reranker verwenden die gemeinsamen [Actuator-Endpunkte für Health und Info](8-3-error-handling.md#gemeinsame-health--und-info-endpunkte-ts-13) mit `/actuator/health` für Status und Buildstand sowie `/actuator/info` für Laufzeitinformationen. Der Reranker lädt das Defaultmodell beim Dienststart und veröffentlicht das aktive Modell unabhängig von der Inferenzsperre.
 
 ### TS-14 – Fehlerhafte Analyse und unklare Alt-Einstiegspunkte
 
@@ -235,7 +235,7 @@ Der [E2E-Test](../tests/podman/test_rag_e2e.py) importiert selbst und umgeht Imp
 
 **Lösungsvorschlag**
 
-Deterministische Vertragstests und Qualitätsläufe mit echten Modellen getrennt halten. Für jeden Qualitätslauf Korpusversion, Importkonfiguration und Set-ID, Suchmetrik und Treffergrenze sowie Modell- und Promptkonfiguration erfassen. Den Anteil gefundener Referenzpassagen unter den ersten k Treffern vor und nach optionalem Reranking ausweisen. Antworten anhand der belegten Kernaussagen, unbelegter Behauptungen und des Verhaltens bei unbeantwortbaren Fragen bewerten. Ergebnisse pro Frage und zusammengefasst über den Korpus ausgeben.
+Deterministische Schnittstellentests und Qualitätsläufe mit echten Modellen getrennt halten. Für jeden Qualitätslauf Korpusversion, Importkonfiguration und Set-ID, Suchmetrik und Treffergrenze sowie Modell- und Promptkonfiguration erfassen. Den Anteil gefundener Referenzpassagen unter den ersten k Treffern vor und nach optionalem Reranking ausweisen. Antworten anhand der belegten Kernaussagen, unbelegter Behauptungen und des Verhaltens bei unbeantwortbaren Fragen bewerten. Ergebnisse pro Frage und zusammengefasst über den Korpus ausgeben.
 
 [Qualitätsprüfungen mit Referenzkorpus](8-1-testkonzept.md#offene-testziele)
 
@@ -267,7 +267,7 @@ Der Reranker koppelt Dokumente und Modell-Scores per `zip`. Bei zu wenigen Score
 
 Der [Reranker](../reranker/app.py) prüft Modellscores vor der Sortierung. Der gemeinsame [RAG-Adapter](../rag/app.py) prüft alle zurückgegebenen Scores und Indizes vor der `top_k`-Auswahl. Ungültige Scores führen zu HTTP 502 im Schritt `reranking`. Leere Eingaben werden separat behandelt und getestet. Fehlende und überzählige Scores sind für den Betrieb mit dem Standardmodell als [Risiko R-04](11-1-risiken.md#r-04--fehlende-oder-überzählige-scores-beim-reranking) akzeptiert.
 
-### TS-20 – Widersprüchlicher Vertrag für fehlenden Chunktext
+### TS-20 – Widersprüchliche Regeln für fehlenden Chunktext
 
 **Status** · behoben
 
@@ -279,7 +279,7 @@ Die Vector-API akzeptiert fehlenden oder nullwertigen `chunktext` und kann `null
 
 **Lösungsvorschlag**
 
-Die Vector-API verlangt beim Schreiben einen nichtleeren String. Die Datenbank erzwingt denselben Vertrag mit `NOT NULL` und einem Check-Constraint für leere Strings und reine Kombinationen aus Leerzeichen, LF und CR. Das [Initialisierungsschema](../Vector/init.sql) enthält beide Constraints.
+Die Vector-API verlangt beim Schreiben einen nichtleeren String. Die Datenbank erzwingt dieselbe Regel mit `NOT NULL` und einem Check-Constraint für leere Strings und reine Kombinationen aus Leerzeichen, LF und CR. Das [Initialisierungsschema](../Vector/init.sql) enthält beide Constraints.
 
 ### TS-21 – Überschrittene Chunkgröße bei langen Passagen
 
@@ -317,7 +317,7 @@ Die Bausteinsicht nennt noch `snowflake-arctic-embed2` als RAG-Standardfilter un
 
 **Lösungsvorschlag**
 
-Dokumentzugehörigkeit und Chunkreihenfolge als explizite Merkmale im Speicher- und Löschvertrag modellieren. Bei einer Umstellung vorhandene IDs und Set-Zuordnungen berücksichtigen und die Bereinigung für beide Datenstände absichern.
+Dokumentzugehörigkeit und Chunkreihenfolge als explizite Merkmale im Regelwerk für Speicherung und Löschung modellieren. Bei einer Umstellung vorhandene IDs und Set-Zuordnungen berücksichtigen und die Bereinigung für beide Datenstände absichern.
 
 Das bestehende Format ist eine bewusste [Architekturentscheidung](9-architekturentscheidungen.md#95-herkunft-und-reihenfolge-in-der-chunk-id-abbilden-27112026-ts-23).
 
@@ -333,7 +333,7 @@ In der [RAG-API](../rag/app.py) filtern `process_request()`, `evaluate_rerank()`
 
 **Lösungsvorschlag**
 
-Gemeinsame Trefferaufbereitung und Kontextbildung unabhängig von Flask ausführen. HTTP-Handler übernehmen Eingabe und Ausgabe entsprechend ihrem jeweiligen Vertrag.
+Gemeinsame Trefferaufbereitung und Kontextbildung unabhängig von Flask ausführen. HTTP-Handler übernehmen Eingabe und Ausgabe entsprechend den Vorgaben ihrer jeweiligen HTTP-Schnittstelle.
 
 ### TS-25 – Importablauf mit Transport, Artefakten und CLI-Ausgabe verflochten
 
@@ -343,17 +343,17 @@ Gemeinsame Trefferaufbereitung und Kontextbildung unabhängig von Flask ausführ
 
 **Problembeschreibung**
 
-`run()` in der [Importpipeline](../Ingest/pipeline.py) steuert Anreicherung, Embedding, Speicherung und Wiederaufnahme. Dieselbe Funktion liest Zeitlimits aus der Umgebung, schreibt lokale Artefakte, sendet Vector-HTTP-Anfragen, prüft deren konkrete Antwortfelder und formatiert die Wiederaufnahmeanweisung für `stderr`. Änderungen am Speichervertrag, Artefaktziel oder an der Bedienung greifen damit direkt in die Orchestrierung ein. [TS-12](#ts-12--unvollständige-adapter-und-ungenutzte-konfiguration) erfasst Provideradapter und deren Ergebnistypen.
+`run()` in der [Importpipeline](../Ingest/pipeline.py) steuert Anreicherung, Embedding, Speicherung und Wiederaufnahme. Dieselbe Funktion liest Zeitlimits aus der Umgebung, schreibt lokale Artefakte, sendet Vector-HTTP-Anfragen, prüft deren konkrete Antwortfelder und formatiert die Wiederaufnahmeanweisung für `stderr`. Änderungen an den Vorgaben für die Speicherung, am Artefaktziel oder an der Bedienung greifen damit direkt in die Orchestrierung ein. [TS-12](#ts-12--unvollständige-adapter-und-ungenutzte-konfiguration) erfasst Provideradapter und deren Ergebnistypen.
 
 **Bewertung**
 
-Im [lokalen Einzelplatzbetrieb](2-randbedingungen.md#21-technische-randbedingungen) ist das Betriebsrisiko gering. Wer den Import startet, setzt ihn mit derselben Eingabe und unveränderter Importkonfiguration beim ersten unbestätigten Chunk fort. Bei verlorener Speicherbestätigung kann der Chunk per Upsert erneut gespeichert werden. Die Kopplung erhöht vor allem den Wartungsaufwand bei späteren Änderungen am Speicherzugriff, an der Artefaktausgabe oder an der CLI. Dieser Aufwand wird akzeptiert, daher ist der vorgeschlagene Umbau verworfen. Den Speichervertrag und das Restrisiko beschreibt der [Baustein Dokumentimport](5-bausteinsicht.md#531-dokumentimport).
+Im [lokalen Einzelplatzbetrieb](2-randbedingungen.md#21-technische-randbedingungen) ist das Betriebsrisiko gering. Wer den Import startet, setzt ihn mit derselben Eingabe und unveränderter Importkonfiguration beim ersten unbestätigten Chunk fort. Bei verlorener Speicherbestätigung kann der Chunk per Upsert erneut gespeichert werden. Die Kopplung erhöht vor allem den Wartungsaufwand bei späteren Änderungen am Speicherzugriff, an der Artefaktausgabe oder an der CLI. Dieser Aufwand wird akzeptiert, daher ist der vorgeschlagene Umbau verworfen. Die Speicherregeln und das Restrisiko beschreibt der [Baustein Dokumentimport](5-bausteinsicht.md#531-dokumentimport).
 
 **Lösungsvorschlag**
 
 Speicherzugriff, Artefaktausgabe und CLI-Darstellung über eigene Schnittstellen anbinden. Der Importablauf bestimmt die Reihenfolge und liefert die Wiederaufnahmeinformationen als Ergebnis.
 
-### TS-26 – Vector-Suchhandler vermischt HTTP-Vertrag und Persistenz
+### TS-26 – Vector-Suchhandler vermischt HTTP-Verarbeitung und Persistenz
 
 **Status** · behoben
 
@@ -361,13 +361,13 @@ Speicherzugriff, Artefaktausgabe und CLI-Darstellung über eigene Schnittstellen
 
 **Problembeschreibung**
 
-`search_vectors()` in der [Vector-API](../Vector/app.py) verarbeitet HTTP-Eingaben, wählt den pgvector-Operator, führt SQL aus und serialisiert die Treffer als JSON-Antwort. Die Transaktion ist bereits gekapselt. Weitere Suchstrategien oder Änderungen am Rückgabeformat betreffen trotzdem dieselbe Funktion. Der nach außen sichtbare Vektorvertrag ist bereits in [TS-11](#ts-11--widersprüchlicher-und-datenbanknaher-vektorvertrag) erfasst.
+`search_vectors()` in der [Vector-API](../Vector/app.py) verarbeitet HTTP-Eingaben, wählt den pgvector-Operator, führt SQL aus und serialisiert die Treffer als JSON-Antwort. Die Transaktion ist bereits gekapselt. Weitere Suchstrategien oder Änderungen am Rückgabeformat betreffen trotzdem dieselbe Funktion. Die öffentlich sichtbaren Vorgaben für Vektoreingaben und Suchtreffer sind bereits in [TS-11](#ts-11--widersprüchliche-und-datenbanknahe-vorgaben-für-vektoreingaben-und-suchtreffer) erfasst.
 
 **Lösungsvorschlag**
 
 `search_vector_hits()` bündelt die Wahl des pgvector-Operators, die SQL-Abfrage und die Aufbereitung der Datenbanktreffer. `search_vectors()` validiert die HTTP-Anfrage und gibt die Treffer nach Abschluss der Transaktion als JSON aus.
 
-### TS-27 – Schreibvertrag lässt für die Suche ungeeignete Vektoren zu
+### TS-27 – Schreibregeln lassen für die Suche ungeeignete Vektoren zu
 
 **Status** · offen
 
@@ -379,11 +379,11 @@ Speicherzugriff, Artefaktausgabe und CLI-Darstellung über eigene Schnittstellen
 
 **Lösungsvorschlag**
 
-Die Repräsentierbarkeit im Speicherformat für Schreib- und Suchvektoren vor dem Datenbankzugriff prüfen. Festlegen, ob alle gespeicherten Vektoren eine positive Norm haben müssen, und vorhandene Daten vor einer Verschärfung des Schreibvertrags prüfen.
+Die Repräsentierbarkeit im Speicherformat für Schreib- und Suchvektoren vor dem Datenbankzugriff prüfen. Festlegen, ob alle gespeicherten Vektoren eine positive Norm haben müssen, und vorhandene Daten vor einer Verschärfung der Schreibregeln prüfen.
 
-[Speicher-, Such- und Persistenzvertrag](5-bausteinsicht.md#speicher--such--und-persistenzvertrag) · [Grenzfallprüfungen für Speicherung und Suche](8-1-testkonzept.md#grenzfälle-für-speicherung-und-suche)
+[Regeln für Speicherung und Suche](5-bausteinsicht.md#regeln-für-speicherung-und-suche) · [Grenzfallprüfungen für Speicherung und Suche](8-1-testkonzept.md#grenzfälle-für-speicherung-und-suche)
 
-### TS-28 – Schreib- und Kontextvertrag verwenden unterschiedliche Leertextregeln
+### TS-28 – Unterschiedliche Leertextregeln beim Schreiben und bei der Kontextbildung
 
 **Status** · offen
 
@@ -391,13 +391,13 @@ Die Repräsentierbarkeit im Speicherformat für Schreib- und Suchvektoren vor de
 
 **Problembeschreibung**
 
-Import, Vector-Schreibendpunkt und Datenbank akzeptieren reine Tabulatoren als Chunktext. `usable_hits()` filtert denselben Text mit `str.strip()` als leer. Solche gespeicherten Chunks können Trefferplätze belegen und vor dem Reranking oder der Generierung entfallen. Bei ausschließlich solchen Treffern liefert RAG `no_context`. TS-20 erfasst den behobenen Nullwertvertrag. [Import](../Ingest/pipeline.py), [Vector-API](../Vector/app.py), [Schema](../Vector/init.sql), [Trefferregeln](../rag_common/rag_results.py)
+Import, Vector-Schreibendpunkt und Datenbank akzeptieren reine Tabulatoren als Chunktext. `usable_hits()` filtert denselben Text mit `str.strip()` als leer. Solche gespeicherten Chunks können Trefferplätze belegen und vor dem Reranking oder der Generierung entfallen. Bei ausschließlich solchen Treffern liefert RAG `no_context`. TS-20 erfasst die inzwischen korrigierte Regel für Nullwerte. [Import](../Ingest/pipeline.py), [Vector-API](../Vector/app.py), [Schema](../Vector/init.sql), [Trefferregeln](../rag_common/rag_results.py)
 
 **Lösungsvorschlag**
 
 Die Zeichenmenge für Leertext verbindlich definieren, die Prüfung an Import-, Speicher- und Kontextgrenze darauf abstimmen und betroffene Bestandsdaten vor einer Schemaänderung ermitteln.
 
-[Speicher-, Such- und Persistenzvertrag](5-bausteinsicht.md#speicher--such--und-persistenzvertrag) · [Grenzfallprüfungen für Speicherung und Suche](8-1-testkonzept.md#grenzfälle-für-speicherung-und-suche)
+[Regeln für Speicherung und Suche](5-bausteinsicht.md#regeln-für-speicherung-und-suche) · [Grenzfallprüfungen für Speicherung und Suche](8-1-testkonzept.md#grenzfälle-für-speicherung-und-suche)
 
 ### TS-29 – Evaluationsschritte validieren fachfremde Optionen
 
@@ -407,13 +407,13 @@ Die Zeichenmenge für Leertext verbindlich definieren, die Prüfung an Import-, 
 
 **Problembeschreibung**
 
-`parse_rag_options()` validiert an allen RAG-Endpunkten dieselbe Mischung aus Such-, Reranking- und Generierungsoptionen. Dadurch liefert `/evaluate/generate` etwa für eine ungültige `metric`, `top_k` oder `reranker` HTTP 400, obwohl der Schritt diese Felder für die Generierung nicht liest. `/evaluate/retrieve` reicht Generierungs- und Rerankingoptionen für `next_request` durch. `/process` ignoriert benutzerdefinierte Promptfelder, die die Evaluation verarbeitet. Eine Änderung am Suchvertrag kann so unabhängige Generierungsaufrufe beeinflussen. [HTTP-Handler](../rag/app.py), [dokumentierter Evaluationsvertrag](../README.md#einzelne-rag-schritte-evaluieren)
+`parse_rag_options()` validiert an allen RAG-Endpunkten dieselbe Mischung aus Such-, Reranking- und Generierungsoptionen. Dadurch liefert `/evaluate/generate` etwa für eine ungültige `metric`, `top_k` oder `reranker` HTTP 400, obwohl der Schritt diese Felder für die Generierung nicht liest. `/evaluate/retrieve` reicht Generierungs- und Rerankingoptionen für `next_request` durch. `/process` ignoriert benutzerdefinierte Promptfelder, die die Evaluation verarbeitet. Eine Änderung an den Vorgaben für die Suche kann so unabhängige Generierungsaufrufe beeinflussen. [HTTP-Handler](../rag/app.py), [dokumentierte Evaluationsschnittstelle](../README.md#einzelne-rag-schritte-evaluieren)
 
 **Lösungsvorschlag**
 
 Je Verarbeitungsschritt die eigenen Eingaben festlegen. Mitgeführte Optionen für Folgeaufrufe explizit modellieren und eine einheitliche Regel für zusätzliche Eingabefelder definieren.
 
-[Verträge der RAG-Endpunkte](5-bausteinsicht.md#verträge-der-rag-endpunkte) · [Grenzfallprüfungen für RAG und CLI](8-1-testkonzept.md#grenzfälle-für-rag-und-cli)
+[Eingaben und Ausgaben der RAG-Endpunkte](5-bausteinsicht.md#eingaben-und-ausgaben-der-rag-endpunkte) · [Grenzfallprüfungen für RAG und CLI](8-1-testkonzept.md#grenzfälle-für-rag-und-cli)
 
 ### TS-30 – Trefferformat überschreitet die Grenze zwischen Vektorsuche und RAG
 
@@ -423,13 +423,13 @@ Je Verarbeitungsschritt die eigenen Eingaben festlegen. Mitgeführte Optionen f�
 
 **Problembeschreibung**
 
-Die Vector-Suche liefert aus der Cursorbeschreibung abgeleitete Objekte mit interner Zeilen-ID `id`. `retrieve_hits()` prüft nur `chunk_id` und `chunktext`. Die Evaluation übernimmt die übrigen Felder in `results` und `next_request`, während `/process` Treffer auf zwei Felder reduziert. Zusätzliche SQL-Spalten können damit den externen Evaluationsvertrag verändern, und ein fehlendes oder typfalsches `distance`-Feld bleibt unbemerkt. [Vector-API](../Vector/app.py), [Retrieval-Adapter](../rag/retrieval.py), [RAG-HTTP-Vertrag](../rag/app.py)
+Die Vector-Suche liefert aus der Cursorbeschreibung abgeleitete Objekte mit interner Zeilen-ID `id`. `retrieve_hits()` prüft nur `chunk_id` und `chunktext`. Die Evaluation übernimmt die übrigen Felder in `results` und `next_request`, während `/process` Treffer auf zwei Felder reduziert. Zusätzliche SQL-Spalten können damit die öffentliche Evaluationsschnittstelle verändern, und ein fehlendes oder typfalsches `distance`-Feld bleibt unbemerkt. [Vector-API](../Vector/app.py), [Retrieval-Adapter](../rag/retrieval.py), [RAG-HTTP-Schnittstelle](../rag/app.py)
 
 **Lösungsvorschlag**
 
 Ein explizites Suchtrefferformat an der Vector-Grenze serialisieren. Im RAG-Adapter die benötigten Felder einschließlich Diagnostik prüfen und in das RAG-Treffermodell übersetzen. Bestehende Ausgabefelder bei der Umstellung berücksichtigen.
 
-[Verträge der RAG-Endpunkte](5-bausteinsicht.md#verträge-der-rag-endpunkte) · [Grenzfallprüfungen für RAG und CLI](8-1-testkonzept.md#grenzfälle-für-rag-und-cli)
+[Eingaben und Ausgaben der RAG-Endpunkte](5-bausteinsicht.md#eingaben-und-ausgaben-der-rag-endpunkte) · [Grenzfallprüfungen für RAG und CLI](8-1-testkonzept.md#grenzfälle-für-rag-und-cli)
 
 ### TS-31 – Vector-CRUD-Handler koppeln HTTP und PostgreSQL
 
@@ -445,7 +445,7 @@ Ein explizites Suchtrefferformat an der Vector-Grenze serialisieren. Im RAG-Adap
 
 Bei fachlichen Änderungen am jeweiligen Endpunkt die Datenbankoperation analog zu `search_vector_hits()` auslagern. Der HTTP-Handler übersetzt das Ergebnis in die öffentliche Antwort.
 
-[Speicher-, Such- und Persistenzvertrag](5-bausteinsicht.md#speicher--such--und-persistenzvertrag) · [Grenzfallprüfungen für Speicherung und Suche](8-1-testkonzept.md#grenzfälle-für-speicherung-und-suche)
+[Regeln für Speicherung und Suche](5-bausteinsicht.md#regeln-für-speicherung-und-suche) · [Grenzfallprüfungen für Speicherung und Suche](8-1-testkonzept.md#grenzfälle-für-speicherung-und-suche)
 
 ### TS-32 – CLI-Konfiguration hat mehrere Stellen für Dienstadressen und Defaults
 
@@ -463,7 +463,7 @@ Eine gemeinsame Basisadresse mit Kompatibilität für die bestehenden Umgebungsv
 
 [Konfiguration der CLI-Werkzeuge](5-bausteinsicht.md#konfiguration-der-cli-werkzeuge) · [Grenzfallprüfungen für RAG und CLI](8-1-testkonzept.md#grenzfälle-für-rag-und-cli)
 
-### TS-33 – Import-Strategieregister bildet den Erweiterungsvertrag nur teilweise ab
+### TS-33 – Import-Strategieregister erfüllt die Vorgaben für neue Strategien nur teilweise
 
 **Status** · offen
 
@@ -477,7 +477,7 @@ Eine gemeinsame Basisadresse mit Kompatibilität für die bestehenden Umgebungsv
 
 Beim nächsten konkreten Strategiebedarf Ausführung, Parameterprüfung und Ergebnisregeln pro Strategie zusammenführen. Den Einstieg mit denselben Regeln für Einzelstufen und Komplettimport prüfen.
 
-[Strategievertrag](8-4-importkonzept.md#offener-zielvertrag-für-strategien) · [Grenzfallprüfungen für Importstrategien](8-1-testkonzept.md#grenzfälle-für-importstrategien)
+[Vorgaben für Importstrategien](8-4-importkonzept.md#vorgaben-für-importstrategien) · [Grenzfallprüfungen für Importstrategien](8-1-testkonzept.md#grenzfälle-für-importstrategien)
 
 ### TS-34 – Ungenutzte Rückgabewerte und Varianten an internen Schnittstellen
 
@@ -491,6 +491,6 @@ Die Keyword-Promptfunktionen liefern einen dritten Tupelwert, den `keywords()` v
 
 **Lösungsvorschlag**
 
-Die internen Rückgabeverträge auf die tatsächlich benötigten Werte reduzieren und die verbleibenden Aufrufer und Tests daran anpassen.
+Die internen Vorgaben für Rückgabewerte auf die tatsächlich benötigten Werte reduzieren und die verbleibenden Aufrufer und Tests daran anpassen.
 
-[Strategievertrag](8-4-importkonzept.md#offener-zielvertrag-für-strategien) · [Grenzfallprüfungen für Importstrategien](8-1-testkonzept.md#grenzfälle-für-importstrategien) · [Verträge der RAG-Endpunkte](5-bausteinsicht.md#verträge-der-rag-endpunkte)
+[Vorgaben für Importstrategien](8-4-importkonzept.md#vorgaben-für-importstrategien) · [Grenzfallprüfungen für Importstrategien](8-1-testkonzept.md#grenzfälle-für-importstrategien) · [Eingaben und Ausgaben der RAG-Endpunkte](5-bausteinsicht.md#eingaben-und-ausgaben-der-rag-endpunkte)

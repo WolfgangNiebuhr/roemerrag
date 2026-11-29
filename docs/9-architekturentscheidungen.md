@@ -54,3 +54,15 @@ Import und Löschabfrage verwenden das Format gemeinsam. Eine spätere Formatän
 ## Stateless Evaluationsendpunkte
 
 Die drei historischen /evaluate-Endpunktnamen werden als aktuelle RAG-HTTP-Adapter umgesetzt; historische SQL- und LangChain-Orchestrierung werden nicht uebernommen. Einheitliche Chunkobjekte statt blossen Textlisten bewahren Identitaet, Distanzen und Scores ueber alle Schritte. next_request transportiert Frage, Ergebnisse und Folgeparameter explizit, damit gespeicherte Zwischenergebnisse fuer getrennte Versuchsreihen ausreichen. Gemeinsame Providerfunktionen verhindern einen zweiten fachlichen Verarbeitungskern. Goldvergleich ist eine spaetere Anwendung dieser Schnittstellen.
+
+## Lokale Referenzumgebung
+
+**Status** · in Nutzung. Das ursprüngliche Entscheidungsdatum, die Auswahlgründe und die erwogenen Alternativen sind hier nicht dokumentiert.
+
+Windows mit PowerShell ist die dokumentierte Referenz für Einrichtung und Start. Podman betreibt die lokalen Container und die isolierten Integrationsumgebungen. Ollama stellt die lokalen Modelle bereit und läuft in der Referenzumgebung außerhalb der Container. Für weitere Plattformen sind der Betrieb gesondert nachzuweisen und die Startanleitungen anzupassen. [Randbedingungen](2-randbedingungen.md) · [Verteilungssicht](7-verteilungssicht.md)
+
+## PostgreSQL mit pgvector als Vektorspeicher
+
+**Status** · in Nutzung. Das ursprüngliche Entscheidungsdatum, die Auswahlgründe und die erwogenen Alternativen sind hier nicht dokumentiert.
+
+Die Vector-API speichert Chunktexte, Set-Kennungen und Embeddings gemeinsam in PostgreSQL. Die Erweiterung pgvector stellt den Vektortyp, Distanzoperatoren und Indizes für die Ähnlichkeitssuche bereit. Das Schema und die Validierung der Schreib- und Suchvektoren bilden gemeinsam die Vorgaben für Schreib- und Suchvektoren. Bei einem Wechsel der Speichertechnologie sind bestehende Daten zu erhalten und die Suchsemantik zu berücksichtigen. [Regeln für Speicherung und Suche](5-bausteinsicht.md#regeln-für-speicherung-und-suche)

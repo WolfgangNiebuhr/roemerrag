@@ -1,7 +1,7 @@
 # Projektbeschreibung
 
 - Das Projekt ist ein RAG-System zur Evaluierung verschiedenster Parameter und Strategien. Als Beispieldaten werden Texte zu römischer Geschichte verwendet
-- Eine Architekturbeschreibung liegt in docs/5-bausteinsicht.md
+- Eine Architekturbeschreibung nach arc42 liegt im Verzeichnis docs
 
 # Out-of-Scope
 - Alle Verzeichnisse namens `k8s` sind historische Referenzen.
@@ -17,12 +17,12 @@
 - Befehle aus dem Projektstamm ausführen.
 - Setup und Startbefehle stehen in README.md.
 
-## Verbindliche Architektur- und Vertragsprüfung
+## Architektur prüfen und weiterentwickeln
 
-- Vor Änderungen an APIs, Konfiguration, Persistenz, Artefakten oder Verarbeitungsschritten die betroffenen Verträge in [Kapitel 5](docs/5-bausteinsicht.md), die einschlägigen Querschnittskonzepte und die tatsächlichen Aufrufer lesen. Für jede geänderte Regel den zuständigen Baustein bestimmen. Bei einem Vertragswechsel den Umgang mit bestehenden Aufrufern und Daten klären und den Vertrag im selben Änderungssatz aktualisieren.
-- An jeder betroffenen Grenze prüfen, welche Felder verarbeitet, ausdrücklich weitergereicht oder zurückgewiesen werden, wo Defaults aufgelöst werden und welche Ausgaben zugesichert sind. HTTP-Handler übersetzen zwischen HTTP und Fachoperationen. Persistenz- und Providerformate am zuständigen Adapter in den jeweiligen Vertrag übersetzen.
-- Für neue Abstraktionen die tatsächlichen Aufrufer und den regulären Einstieg prüfen. Registrierte Strategien müssen über unterstützte Konfigurationen erreichbar sein. Optionale Modi und Rückgabewerte brauchen einen konkreten Verbraucher im aktiven Projekt.
-- Vor Abschluss jede neu eingeführte oder geänderte Annahme an einer Bausteingrenze mit einem Grenzfall über den regulären Einstieg absichern. Einen vorhandenen Test verwenden oder gezielt ergänzen. Wenn Datenbankformat oder Constraints die Annahme bestimmen, auch mit einer isolierten Datenbank prüfen. Die [Grenzfallprüfungen in Kapitel 8.1](docs/8-1-testkonzept.md#automatisierte-prüffälle) heranziehen. Verbleibende dokumentierte Abweichungen im betroffenen Pfad im Abschluss mit TS-ID nennen.
+- Bei Änderungen und Erweiterungen die betroffenen Vorgaben der Soll-Architektur und die tatsächlichen Einstiegspunkte, Aufrufer und Datenflüsse prüfen. Dabei auch Abweichungen der bestehenden Umsetzung erkennen und benennen, soweit sie für den Auftrag relevant sind.
+- Änderungen und Erweiterungen im Rahmen der geltenden Architektur umsetzen. Wenn eine Lösung die Soll-Architektur ändern würde, zuerst die betroffene Vorgabe, die vorgeschlagene Änderung und ihre wesentlichen Auswirkungen erläutern und vor der Umsetzung die ausdrückliche Bestätigung des Nutzers einholen. Dazu zählen etwa Änderungen an Bausteinzuständigkeiten, Abhängigkeiten oder grundlegenden Schnittstellen- und Datenregeln.
+- Bei neuen oder geänderten Bausteinen und Schnittstellen klären, wie sie im regulären Ablauf genutzt werden, wo Zuständigkeiten liegen und welche Auswirkungen sich für bestehende Aufrufer und Daten ergeben. Bestätigte Architekturänderungen im selben changeset in den zuständigen arc42-Kapiteln dokumentieren.
+- Geändertes Verhalten und relevante Grenzfälle möglichst über die regulären Einstiegspunkte prüfen. Dazu das [Testkonzept](docs/8-1-testkonzept.md) und die Regeln unter „Tests“ heranziehen.
 
 ## Bearbeitung von Markdown-Dateien
 
@@ -46,6 +46,8 @@
 
 # Tests
 - Testkonzept: docs/8-1-testkonzept.md.
+- Neue Tests und zusätzliche Testfälle dürfen ergänzt werden. Vor inhaltlichen Änderungen an bestehenden Tests, etwa an Prüffällen, Testdaten oder erwarteten Ergebnissen, die ausdrückliche Bestätigung des Nutzers einholen.
+- Bei bereits bestätigten strukturellen Schnittstellenanpassungen dürfen bestehende Tests im dafür erforderlichen Umfang mit angepasst werden. Weitergehende Änderungen an fachlichen Erwartungen brauchen eine eigene Bestätigung.
 - Containerfreie Unit-Tests: tests/unit.
 - Integrationstests mit Podman und externen Diensten: tests/podman.
 - Nur containerfreie Unit-Tests:
@@ -72,7 +74,7 @@
   bestehende Datenbestände und manuell genutzte Volumes erhalten.
 
 # Dokumentation
-- Architektur-relevante Dokumentation nach arc42 in docs
+- Architekturrelevante Dokumentation nach arc42 unter `docs` pflegen. Bei Architekturänderungen [docs/README.md](docs/README.md) heranziehen, um die Änderung dem zuständigen arc42-Kapitel zuzuordnen.
 - README.md auf Anleitungen und aktuelle Verhaltensbeschreibungen beschränken; dort keine Änderungsprotokolle oder historischen Prüfnachweise ergänzen.
 - Änderungs- und Prüfnachweise in changelog.md pflegen. Neueste Datumsgruppen zuerst; innerhalb desselben Tages neue Einträge vor älteren einfügen. Die Frontmatter-Vorgaben in changelog.md beachten.
 - Ändert sich beschriebenes Verhalten, Setup, eine Schnittstelle oder die Architektur, die jeweils betroffene Dokumentation aktualisieren.

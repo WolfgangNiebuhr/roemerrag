@@ -1,6 +1,6 @@
 <!--
 
-purpose: "Systemübergreifende Teststrategie mit Teststufen, Isolation und Abdeckung wichtiger Verträge."
+purpose: "Systemübergreifende Teststrategie mit Teststufen, Isolation und Abdeckung wichtiger Schnittstellenvorgaben."
 agent_instructions:
   - Dies ist Teil einer  Architekturdokumentation nach Arc42
   - "Je Teststufe erläutern, was sie prüft, welche Abhängigkeiten sie braucht und wie Testdaten und Betriebsdaten getrennt werden. Stabile Aufrufoptionen und relevante Abdeckung dürfen hier als Referenz stehen."
@@ -19,7 +19,7 @@ Dieses Kapitel legt fest, welche Prüfungen Import, Datenhaltung, Schnittstellen
 
 | Stufe | Prüfumfang | Voraussetzungen |
 |---|---|---|
-| Unit- und Vertragstests | Chunking, Adapterverträge, Fehlerpfade und Ablauf mit Testdoubles | Python |
+| Unit- und Schnittstellentests | Chunking, Ein- und Ausgaben der Adapter, Fehlerpfade und Ablauf mit Testdoubles | Python |
 | Podman-Standardintegration | Image-Build, PostgreSQL/pgvector, Vector-API, Importfehler und Backup-Wiederherstellung | Gestartete Podman-Machine |
 | Optionale Integration | RAG-HTTP, Reranker-Modellwahl und echte Ollama-Embeddings beziehungsweise Keyword-Anreicherung | Dienste und Modelle gemäß gewählter Testgruppe |
 | Ende zu Ende | Kleinkorpus, Retrieval, Generierung und Evaluation mit echten Modellen | RAG-Testcontainer und Host-Ollama, für Reranking zusätzlich der Reranker |
@@ -55,7 +55,7 @@ Ollama ist ein externer, mit dem regulären Betrieb geteilter Host-Dienst. Der e
 
 ## Automatisierte Prüffälle
 
-Die Grenzfälle in den folgenden Abschnitten sind Abnahmekriterien für Änderungen am jeweiligen Vertrag. Sie werden über die regulären HTTP- oder CLI-Einstiege geprüft.
+Die Grenzfälle in den folgenden Abschnitten sind Abnahmekriterien für Änderungen an der jeweiligen Schnittstellenvorgabe. Sie werden über die regulären HTTP- oder CLI-Einstiege geprüft.
 
 ### PostgreSQL und Vector-API
 
@@ -67,9 +67,9 @@ Der Wiederanlauftest startet die API in einem zusätzlichen isolierten Pod vor P
 
 #### Grenzfälle für Speicherung und Suche
 
-- **Vektorwerte und Cosinus-Norm (Vertragstest und Podman-Standardintegration).** Eine Komponente von `1e100` ergibt beim Schreiben und Suchen HTTP 400 vor Datenbankzugriff. Eine gültige Liste funktioniert in pgvector. Ein Nullvektor und ein Vektor, der bei Konvertierung zum Nullvektor wird, ergeben bei Cosinus-Suche HTTP 400. Der Test für gespeicherte Nullvektoren folgt der offenen Speicherentscheidung.
-- **Leertext und Kontext (Vertragstest und Podman-Standardintegration mit Prüfung der RAG-Kontextaufbereitung).** Reine Tabulatoren und gemischter Whitespace werden an den Schreibgrenzen zurückgewiesen. Text mit sichtbaren Zeichen und umgebendem Whitespace bleibt nach Schreiben und Retrieval als Kontext nutzbar. Ein direkter Schreibversuch in einer isolierten Datenbank prüft das Schema.
-- **Einzelabruf und Transaktion (Vector-Vertragstest und bei SQL-Änderungen Podman-Standardintegration).** Einzelabruf mit und ohne vorhandenen Datensatz liefert über HTTP das vereinbarte Trefferformat beziehungsweise HTTP 404. Die Persistenzoperation liefert das fachliche Ergebnis und schließt die Transaktion wie vereinbart ab.
+- **Vektorwerte und Cosinus-Norm (Schnittstellentest und Podman-Standardintegration).** Eine Komponente von `1e100` ergibt beim Schreiben und Suchen HTTP 400 vor Datenbankzugriff. Eine gültige Liste funktioniert in pgvector. Ein Nullvektor und ein Vektor, der bei Konvertierung zum Nullvektor wird, ergeben bei Cosinus-Suche HTTP 400. Der Test für gespeicherte Nullvektoren folgt der offenen Speicherentscheidung.
+- **Leertext und Kontext (Schnittstellentest und Podman-Standardintegration mit Prüfung der RAG-Kontextaufbereitung).** Reine Tabulatoren und gemischter Whitespace werden an den Schreibgrenzen zurückgewiesen. Text mit sichtbaren Zeichen und umgebendem Whitespace bleibt nach Schreiben und Retrieval als Kontext nutzbar. Ein direkter Schreibversuch in einer isolierten Datenbank prüft das Schema.
+- **Einzelabruf und Transaktion (Vector-Schnittstellentest und bei SQL-Änderungen Podman-Standardintegration).** Einzelabruf mit und ohne vorhandenen Datensatz liefert über HTTP das vereinbarte Trefferformat beziehungsweise HTTP 404. Die Persistenzoperation liefert das fachliche Ergebnis und schließt die Transaktion wie vereinbart ab.
 
 ### Dokumentimport
 
@@ -79,7 +79,7 @@ Die Standardintegration in `tests/podman/test_import_pipeline_integration.py` pr
 
 #### Grenzfälle für Importstrategien
 
-- **Strategieauswahl und Rückgabewerte (Import-Vertragstest und Aufrufersuche).** Eine registrierte Strategie mit eigenen Parametern läuft über die Einzelstufe und den vollständigen Import. Passende Artefakte lassen sich wiederverwenden. Ungültige Parameter werden vor Providerzugriff abgewiesen. Bei Änderungen an Rückgabeformen prüft eine Aufrufersuche, welche Werte der aktive Pfad benötigt.
+- **Strategieauswahl und Rückgabewerte (Import-Schnittstellentest und Aufrufersuche).** Eine registrierte Strategie mit eigenen Parametern läuft über die Einzelstufe und den vollständigen Import. Passende Artefakte lassen sich wiederverwenden. Ungültige Parameter werden vor Providerzugriff abgewiesen. Bei Änderungen an Rückgabeformen prüft eine Aufrufersuche, welche Werte der aktive Pfad benötigt.
 
 ### RAG-API, CLI und Evaluation
 
@@ -89,13 +89,13 @@ Die Standardintegration in `tests/podman/test_import_pipeline_integration.py` pr
 
 `tests/podman/test_rag_e2e.py` importiert im Grundfall `tests/podman/fixtures/early_rome.txt` über `Ingest.pipeline` mit Keyword-Anreicherung und echten Ollama-Embeddings. Der Test prüft den gespeicherten angereicherten Chunktext, den erwarteten Quellabschnitt, Karthago als Antwortinhalt und die Laufzeit- und Generierungsmetriken. Der Import schreibt über die Vector-API des Test-Pods in ein eigenes Embedding-Set. Ausgewählte E2E-Pfade nutzen den Reranker, während der Grundfall ohne ihn läuft.
 
-Evaluations-Vertragstests prüfen direkt verkettbare `next_request`-Antworten, erhaltene Trefferidentität, Distanzen und Scores, unabhängige Dienstaufrufe, übergebene Vektoren, getrennte Opt-ins für Diagnostik und Fragevektor sowie frühe Eingabe- und Promptvalidierung. Tests sichern HTTP 502 bei falscher Providerdimension vor Retrieval und bei ungültigen gespeicherten Diagnosevektoren ab. Tests für `analyze.py` prüfen seine beiden HTTP-Aufrufe, die Ausgabe, Fehler und die Übergabe des vollständigen Gold-Chunks. Ein Integrationstest vergleicht Distanzwerte für bekannte, in pgvector gespeicherte Vektoren. Der E2E-Test verkettet Retrieve, Rerank und Generate mit echten Modellen und prüft den optionalen Referenzvergleich.
+Evaluations-Schnittstellentests prüfen direkt verkettbare `next_request`-Antworten, erhaltene Trefferidentität, Distanzen und Scores, unabhängige Dienstaufrufe, übergebene Vektoren, getrennte Opt-ins für Diagnostik und Fragevektor sowie frühe Eingabe- und Promptvalidierung. Tests sichern HTTP 502 bei falscher Providerdimension vor Retrieval und bei ungültigen gespeicherten Diagnosevektoren ab. Tests für `analyze.py` prüfen seine beiden HTTP-Aufrufe, die Ausgabe, Fehler und die Übergabe des vollständigen Gold-Chunks. Ein Integrationstest vergleicht Distanzwerte für bekannte, in pgvector gespeicherte Vektoren. Der E2E-Test verkettet Retrieve, Rerank und Generate mit echten Modellen und prüft den optionalen Referenzvergleich.
 
 #### Grenzfälle für RAG und CLI
 
-- **Eingaben und Folgeaufrufe (RAG-Vertragstest).** Eine fachfremde Suchoption bei Generate folgt der dokumentierten Regel für zusätzliche Felder. Ungültige eigene Generierungsoptionen ergeben HTTP 400 vor Providerzugriff. Retrieve → Rerank → Generate und Retrieve → Generate funktionieren mit den zugesicherten Übergaben.
-- **Trefferformat und Diagnostik (RAG-Vertragstest mit kontrollierter Vector-Antwort).** Ein zusätzliches internes Feld im Vector-Treffer ändert die öffentliche RAG-Ausgabe nicht. Fehlende oder typfalsche erforderliche Diagnosewerte ergeben HTTP 502. Identität und vereinbarte Diagnosefelder bleiben in der Evaluationskette erhalten.
-- **Dienstadresse und Standardwerte (CLI-Vertragstest).** Beide CLI-Einstiege nutzen dieselbe konfigurierte Basis. Abweichende Dienstdefaults greifen bei weggelassenen Set- und Modelloptionen. Explizite Optionen und bisherige Adressvariablen folgen der dokumentierten Vorrangregel.
+- **Eingaben und Folgeaufrufe (RAG-Schnittstellentest).** Eine fachfremde Suchoption bei Generate folgt der dokumentierten Regel für zusätzliche Felder. Ungültige eigene Generierungsoptionen ergeben HTTP 400 vor Providerzugriff. Retrieve → Rerank → Generate und Retrieve → Generate funktionieren mit den zugesicherten Übergaben.
+- **Trefferformat und Diagnostik (RAG-Schnittstellentest mit kontrollierter Vector-Antwort).** Ein zusätzliches internes Feld im Vector-Treffer ändert die öffentliche RAG-Ausgabe nicht. Fehlende oder typfalsche erforderliche Diagnosewerte ergeben HTTP 502. Identität und vereinbarte Diagnosefelder bleiben in der Evaluationskette erhalten.
+- **Dienstadresse und Standardwerte (CLI-Schnittstellentest).** Beide CLI-Einstiege nutzen dieselbe konfigurierte Basis. Abweichende Dienstdefaults greifen bei weggelassenen Set- und Modelloptionen. Explizite Optionen und bisherige Adressvariablen folgen der dokumentierten Vorrangregel.
 
 ### Reranker
 
@@ -105,9 +105,9 @@ Evaluations-Vertragstests prüfen direkt verkettbare `next_request`-Antworten, e
 
 Containerfreie Tests prüfen JSON-Status, HTTP-Zuordnung, Buildmetadaten und die Laufzeitinformationen bei Modellstart, Ladefehler und belegter Inferenzsperre. Die Podman-Fixture wartet bei allen drei APIs auf `UP` unter `/actuator/health`.
 
-### Fehlervertrag und Image-Build
+### HTTP-Fehlerantworten und Image-Build
 
-`tests/unit/test_http_errors.py` prüft unter anderem HTTP 400 für den entfernten RAG-Parameter `filter` vor Providerzugriff. Weitere Fälle betreffen frühe Validierung vor Modell- und Poolzugriff, RFC-9457-Medientyp und -Felder, Request-Korrelation, sichere interne Fehler, HTTP-Status und den `Allow`-Header. `tests/podman/test_http_errors.py` prüft den HTTP-Vertrag der drei APIs im isolierten Stack. `tests/unit/test_build_image.py` prüft die explizite Dateiauswahl des Build-Skripts und die Bereinigung temporärer Build-Kontexte bei Erfolg und Fehler.
+`tests/unit/test_http_errors.py` prüft unter anderem HTTP 400 für den entfernten RAG-Parameter `filter` vor Providerzugriff. Weitere Fälle betreffen frühe Validierung vor Modell- und Poolzugriff, RFC-9457-Medientyp und -Felder, Request-Korrelation, sichere interne Fehler, HTTP-Status und den `Allow`-Header. `tests/podman/test_http_errors.py` prüft die Vorgaben der HTTP-Schnittstellen der drei APIs im isolierten Stack. `tests/unit/test_build_image.py` prüft die explizite Dateiauswahl des Build-Skripts und die Bereinigung temporärer Build-Kontexte bei Erfolg und Fehler.
 
 ## Pytest-Konfiguration und temporäre Dateien
 

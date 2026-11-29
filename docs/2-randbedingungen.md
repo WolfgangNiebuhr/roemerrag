@@ -17,10 +17,6 @@ agent_instructions:
 |---|---|
 | Lokaler Betrieb | Römer-RAG ist für den lokalen Einzelplatzbetrieb ausgelegt. Vor einer Bereitstellung als Netzwerkdienst müssen Konzepte für Authentifizierung und Autorisierung entwickelt und umgesetzt werden. |
 | Python | Anwendungen, Import, Analyse und Tests werden in Python entwickelt. |
-| Podman | Der aktuelle lokale Containerbetrieb und die Integrationstests verwenden Podman. |
-| PostgreSQL mit pgvector | Chunks, Set-Kennungen und Embeddings werden im vorhandenen relationalen Vektorspeicher gehalten. Das aktuelle Schema verwendet Vektoren mit 1024 Dimensionen; andere Dimensionen benötigen eine bewusste Anpassung. |
-| Ollama | Lokale Embedding-, Keyword- und Antwortmodelle werden über Ollama bereitgestellt. Im dokumentierten Windows-Betrieb läuft Ollama außerhalb der Container als Hintergrund-App. |
-| Windows und PowerShell als Referenz | Setup und Startbefehle sind für diese Umgebung dokumentiert. Das Qualitätsziel der Plattformkompatibilität bleibt bestehen; weitere Plattformen benötigen angepasste Startanleitungen und einen eigenen Funktionsnachweis. |
 | Optionale GPU | Der Grundbetrieb muss ohne GPU möglich sein. GPU-Nutzung hängt von Plattform, Treibern und Modellbibliotheken ab. |
 | Bestehende Daten | Manuell genutzte Datenbestände und Volumes sind zu erhalten. Schemaänderungen benötigen einen expliziten Migrationsweg mit Backup; Tests verwenden eigene Ressourcen. |
 
@@ -30,7 +26,7 @@ Konkrete Befehle und Voraussetzungen stehen im [README](../README.md). Die [Vert
 
 Der Experimentator legt Experimente und deren Parameter fest und beurteilt ihre Ergebnisse. Die Beispieltexte stammen aus dem Themengebiet römische Geschichte. Das System dient der Untersuchung von RAG-Strategien; Anforderungen eines exponierten Mehrbenutzer- oder Produktionsbetriebs sind nicht vereinbart.
 
-Verzeichnisse namens `k8s` sind historische Referenzen und werden bei aktueller Analyse und Weiterentwicklung ausgeschlossen. Kubernetes-spezifische Dokumentation bestimmt den aktuellen Podman-Betrieb nicht.
+Verzeichnisse namens `k8s` sind historische Referenzen und werden bei aktueller Analyse und Weiterentwicklung ausgeschlossen. Für die aktuelle Bereitstellung ist die Verteilungssicht maßgeblich.
 
 ## 2.3 Konventionen
 

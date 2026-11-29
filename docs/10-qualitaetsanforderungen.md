@@ -22,7 +22,7 @@ Der Experimentator ergänzt eine Chunking-, Anreicherungs- oder Retrievalstrateg
 
 ### QS-02 Testbarkeit
 
-Vor der Ergänzung eines Experiments werden die relevanten Verträge durch Tests abgesichert. Danach bestehen die bisherigen containerfreien Tests und die betroffenen Integrationstests. Neue Verarbeitungswege und Fehlerfälle werden gezielt geprüft.
+Vor der Ergänzung eines Experiments werden die relevanten Schnittstellenvorgaben durch Tests abgesichert. Danach bestehen die bisherigen containerfreien Tests und die betroffenen Integrationstests. Neue Verarbeitungswege und Fehlerfälle werden gezielt geprüft.
 
 ### QS-03 Kompatibilität
 

@@ -1,9 +1,9 @@
 <!--
 
-purpose: "Gemeinsame Regeln für erweiterbare Importstrategien, Artefakte und den Speichervertrag mit der Vector-API."
+purpose: "Gemeinsame Vorgaben für erweiterbare Importstrategien, Artefakte und das Speichern über die Vector-API."
 agent_instructions:
   - Dies ist Teil einer  Architekturdokumentation nach Arc42
-  - "Strategiewahl, Verarbeitungsschritte und ihre Verträge erklären. Artefakte, Identität, Wiederaufnahme und Abschluss so beschreiben, dass weitere Importvarianten anschließen können."
+  - "Strategiewahl, Verarbeitungsschritte und ihre Ein- und Ausgaben erklären. Artefakte, Identität, Wiederaufnahme und Abschluss so beschreiben, dass weitere Importvarianten anschließen können."
   - "Umgesetzte Regeln und ausdrücklich offene oder zurückgestellte Konzepte unterscheidbar halten. Bedienbefehle in Ingest/README.md, repräsentative Laufzeitabläufe in Kapitel 6 und begründete Architekturentscheidungen in Kapitel 9 pflegen."
   - "Gültige Änderungen direkt einarbeiten. Datierte Nachträge sowie Änderungs-, Prüf- und Ausrollnachweise ausschließlich in ../changelog.md pflegen."
 
@@ -58,7 +58,7 @@ Versuche koennen `chunking.parameters.separators` als geordnete Liste literaler 
 
 Die Pipeline weist unbekannte Strategien und Parameter vor externen Aufrufen zurück. Falls eine spätere Idee Seiten, Überschriften oder Quellpositionen benötigt, wird die Schnittstelle gezielt auf strukturierte Dokumente und Chunks erweitert. Es werden keine unzuverlässigen Positionen durch bloße Textsuche erfunden. Deterministische Chunker erhalten für dieselbe Eingabe dieselbe Reihenfolge. Modellbasierte Chunker dokumentieren ihre Modell- und Zufallsparameter und speichern ihr Ergebnis.
 
-### Offener Zielvertrag für Strategien
+### Vorgaben für Importstrategien
 
 Ein Strategieeintrag verbindet den über die Versuchskonfiguration erreichbaren Namen mit Ausführung, Parameterprüfung und Ergebnisregeln. Einzelstufen und vollständiger Import verwenden denselben Eintrag bei Auswahl, Ausführung und Prüfung kompatibler Artefakte. Ein neuer Strategiename mit eigenen Parametern soll ohne eine zusätzliche Fallunterscheidung in der Orchestrierung nutzbar sein. Interne Promptfunktionen liefern die Werte, die der aktive Anreicherungsaufrufer benötigt.
 
@@ -190,7 +190,7 @@ Die Einfuehrung erfolgt schrittweise:
 3. Importidentität, Einzelwrites, Altlastenbereinigung und Wiederaufnahme nach den Vorgaben in [Abschnitt 8.4.7](#847-identitaet-wiederholung-und-abschluss) und [Abschnitt 8.4.8](#848-fehler-wiederaufnahme-und-metriken) umsetzen.
 4. Neue Chunkingideen erst bei einem konkreten Versuch als weitere Funktionen/Module ergaenzen. Keine spekulative Implementierung aller denkbaren Strategien.
 
-Abnahme gemaess Kapitel 8.1: deterministische Tests fuer Parameter, Grenzen, Overlap, Reihenfolge, Identitaet und Artefaktruecklesen; Vertragstests fuer Textbildung und das Ueberspringen bereits ausgefuehrter Stufen; isolierte Integration fuer Keyword-/Embeddingprovider und Speicherung. Namenskollisionen, verkuerzte Neuimporte, Teilimporte und Resume benoetigen eigene Tests. Bei Qualitaetsvergleichen werden moeglichst einzelne Faktoren geaendert; ein anderer Chunker mit gleichzeitig anderer Anreicherung ist kein isolierter Chunkingvergleich.
+Abnahme gemaess Kapitel 8.1: deterministische Tests fuer Parameter, Grenzen, Overlap, Reihenfolge, Identitaet und Artefaktruecklesen; Schnittstellentests fuer Textbildung und das Ueberspringen bereits ausgefuehrter Stufen; isolierte Integration fuer Keyword-/Embeddingprovider und Speicherung. Namenskollisionen, verkuerzte Neuimporte, Teilimporte und Resume benoetigen eigene Tests. Bei Qualitaetsvergleichen werden moeglichst einzelne Faktoren geaendert; ein anderer Chunker mit gleichzeitig anderer Anreicherung ist kein isolierter Chunkingvergleich.
 
 Die Einfuehrung des gemeinsamen Ablaufs und die Wiederverwendung von Chunk- und Anreicherungsartefakten sind umgesetzt. Dokumentweiter Importabschluss, Bestandsmigration und Gold-Evaluation bleiben eigene Arbeitspakete.
 
@@ -218,4 +218,4 @@ Italiker, Phoeniker, westliches Mittelmeer
 
 Die zweite Variante koennte untersuchen: Verbessern Keywords das Retrieval, ohne sie anschliessend als zusaetzlichen Inhalt an das Antwortmodell zu geben? Generierte Anreicherungen koennen unpassende Begriffe enthalten; mit dieser Trennung liesse sich die Suchwirkung von ihrem Einfluss auf die Antwort unterscheiden. Ob das die Qualitaet verbessert, waere zu messen, nicht vorab anzunehmen. Da context_text auch dem Reranker dient, wuerde seine Aenderung ebenfalls das Reranking beeinflussen; fuer einen isolierten Vergleich muss dieser Faktor konstant gehalten oder gesondert untersucht werden.
 
-Der zuvor vorgeschlagene texts-Abschnitt haette nur ausgewaehlt, welche vorhandenen Bestandteile fuer Embedding und Kontext zusammengesetzt werden. Er haette selbst weder Keywords erzeugt noch Text zerlegt. Diese Aufgabe wird jetzt bewusst nicht konfigurierbar gemacht. Erst bei einem konkreten Versuch waeren getrennte Textauswahl, Artefakt-/Speichervertrag, API-Ausgabe und Migration gemeinsam zu entwerfen und freizugeben.
+Der zuvor vorgeschlagene texts-Abschnitt haette nur ausgewaehlt, welche vorhandenen Bestandteile fuer Embedding und Kontext zusammengesetzt werden. Er haette selbst weder Keywords erzeugt noch Text zerlegt. Diese Aufgabe wird jetzt bewusst nicht konfigurierbar gemacht. Erst bei einem konkreten Versuch waeren getrennte Textauswahl, Artefaktformate und Speicherregeln, API-Ausgabe und Migration gemeinsam zu entwerfen und freizugeben.

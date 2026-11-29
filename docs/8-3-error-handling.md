@@ -3,8 +3,8 @@
 purpose: "Gemeinsame Regeln für Fehlererkennung, Fehlerübersetzung und Diagnose an Dienst- und Werkzeuggrenzen."
 agent_instructions:
   - Dies ist Teil einer  Architekturdokumentation nach Arc42
-  - "Geltungsbereich und Verantwortlichkeiten je Schicht erklären. Gemeinsame Fehlerverträge, Fehlerklassen, Zeitbudgets und Diagnoseregeln zentral pflegen."
-  - "Umgesetzte Verträge und ausdrücklich offene Zielregeln klar kennzeichnen. Konkrete Fehlerabläufe in Kapitel 6 und Prüfverfahren in Kapitel 8.1 beschreiben."
+  - "Geltungsbereich und Verantwortlichkeiten je Schicht erklären. Gemeinsame Regeln für Fehlerantworten, Fehlerklassen, Zeitbudgets und Diagnoseregeln zentral pflegen."
+  - "Umgesetzte Schnittstellenvorgaben und ausdrücklich offene Zielregeln klar kennzeichnen. Konkrete Fehlerabläufe in Kapitel 6 und Prüfverfahren in Kapitel 8.1 beschreiben."
   - "Gültige Änderungen direkt einarbeiten. Datierte Nachträge sowie Änderungs-, Prüf- und Ausrollnachweise ausschließlich in ../changelog.md pflegen."
 
 -->
@@ -22,12 +22,12 @@ Fehler werden an ihrer Ursache eingeordnet, mit ihrem Verarbeitungsschritt verse
 - Die HTTP-Endpunkte prüfen JSON-Struktur, Pflichtfelder, Typen, Wertebereiche, widersprüchliche Aliasangaben und Vektoren vor Modell- oder Datenbankzugriffen. Vektoren müssen die erwartete Dimension, endliche Zahlen und bei Normalisierung eine positive Norm haben. Die Vector-API initialisiert den Pool bei Bedarf beim Transaktionsbeginn nach der Validierung.
 - Dienstadapter melden Fehler mit ursachenspezifischen Python-Ausnahmen. Wenn sie eine ursprüngliche Exception übersetzen, bleibt diese durch Exception-Chaining erhalten. Die Flask-Apps ordnen die Ausnahmen an der jeweiligen HTTP-Grenze den öffentlichen Problemtypen zu.
 - Die Orchestrierung ergänzt den Schritt, etwa `embedding`, `retrieval`, `generation`, `reranking` oder `storage`, ohne Fehler zu verschlucken.
-- Zentrale Flask-Handler erzeugen den HTTP-Fehlervertrag. Ein letzter Auffanghandler protokolliert unerwartete Exceptions und liefert einen neutralen internen Fehler. Bestehende HTTP-Statuscodes und erforderliche Header, etwa `Allow` bei 405, bleiben erhalten.
+- Zentrale Flask-Handler erzeugen die HTTP-Fehlerantworten. Ein letzter Auffanghandler protokolliert unerwartete Exceptions und liefert einen neutralen internen Fehler. Bestehende HTTP-Statuscodes und erforderliche Header, etwa `Allow` bei 405, bleiben erhalten.
 - Ein kleines gemeinsames Python-Paket enthält Fehlerklassen, Problemtypregister, Serialisierung und Logging-Konventionen. Die Container-Builds müssen dieses Paket explizit bereitstellen.
 
-## 8.3.2 HTTP-Fehlervertrag nach RFC 9457
+## 8.3.2 HTTP-Fehlerantworten nach RFC 9457
 
-HTTP-Fehlerantworten außerhalb der [Health-Statusmeldungen](#gemeinsamer-health-vertrag-ts-13) verwenden [RFC 9457 – Problem Details for HTTP APIs](https://www.rfc-editor.org/rfc/rfc9457.html), insbesondere Abschnitte 3 bis 5. Das Problemobjekt steht direkt im Body, ohne umschließendes `error`-Objekt. Der Medientyp ist `application/problem+json`.
+HTTP-Fehlerantworten außerhalb der [Health-Statusmeldungen](#gemeinsame-health--und-info-endpunkte-ts-13) verwenden [RFC 9457 – Problem Details for HTTP APIs](https://www.rfc-editor.org/rfc/rfc9457.html), insbesondere Abschnitte 3 bis 5. Das Problemobjekt steht direkt im Body, ohne umschließendes `error`-Objekt. Der Medientyp ist `application/problem+json`.
 
 Das Projektprofil verlangt bei anwendungsspezifischen Fehlern folgende Felder; diese Vollständigkeit ist eine Projektentscheidung, keine generelle Pflicht des RFC:
 
@@ -42,7 +42,7 @@ Das Projektprofil verlangt bei anwendungsspezifischen Fehlern folgende Felder; d
 | `stage` | Projekterweiterung: betroffener Verarbeitungsschritt. |
 | `retryable` | Projekterweiterung: boolescher Hinweis, ob eine spätere Wiederholung sinnvoll sein kann; keine Zusage und keine automatische Retryanweisung. |
 
-Die hier festgelegten Typ-URIs verwenden den absoluten Präfix `urn:rag:problem:`. Sie sind Identifikatoren und nicht abrufbar. Das Register in Abschnitt 8.3.3 dokumentiert ihre Bedeutung. Ein späterer Wechsel zu HTTPS-URIs verändert die Typidentität und ist als Vertragsänderung zu behandeln. RFC 9457 erlaubt nicht auflösbare URIs, bevorzugt aber abrufbare Dokumentation.
+Die hier festgelegten Typ-URIs verwenden den absoluten Präfix `urn:rag:problem:`. Sie sind Identifikatoren und nicht abrufbar. Das Register in Abschnitt 8.3.3 dokumentiert ihre Bedeutung. Ein späterer Wechsel zu HTTPS-URIs verändert die Typidentität und ist als Änderung der Fehlerschnittstelle zu behandeln. RFC 9457 erlaubt nicht auflösbare URIs, bevorzugt aber abrufbare Dokumentation.
 
 Beispiel:
 
@@ -69,7 +69,7 @@ Validierungsfehler können die Projekterweiterung `errors` enthalten: eine Liste
 
 ## 8.3.3 Problemtypregister und Statuszuordnung
 
-Die Spalte Typ nennt den Suffix hinter `urn:rag:problem:`. Alle hier definierten Typen verwenden den angegebenen Status als Projektvertrag.
+Die Spalte Typ nennt den Suffix hinter `urn:rag:problem:`. Alle hier definierten Typen verwenden projektweit den angegebenen HTTP-Status.
 
 | Typ | Titel | HTTP | Bedeutung / Wiederholung |
 |---|---|---|---|
@@ -78,7 +78,7 @@ Die Spalte Typ nennt den Suffix hinter `urn:rag:problem:`. Alle hier definierten
 | `conflict` | Ressourcenkonflikt | 409 | Anfrage kollidiert mit dem aktuellen Ressourcenzustand. Erst nach Auflösung wiederholen. |
 | `dependency-unavailable` | Abhängigkeit nicht verfügbar | 503 | Dienst, Datenbank oder Pool vorübergehend nicht verfügbar. Wiederholung nur bei vorübergehender Ursache. |
 | `model-unavailable` | Modell nicht verfügbar | 503 | Laden oder Bereitstellen des benötigten Modells fehlgeschlagen. Fehlende oder inkompatible Konfiguration nicht automatisch wiederholen. |
-| `upstream-invalid-response` | Ungültige Antwort einer Abhängigkeit | 502 | Ungültiges JSON, fehlendes Embedding oder verletzter Antwortvertrag. Kein automatischer Retry. |
+| `upstream-invalid-response` | Ungültige Antwort einer Abhängigkeit | 502 | Ungültiges JSON, fehlendes Embedding oder Antwort, die die Schnittstellenvorgaben verletzt. Kein automatischer Retry. |
 | `dependency-timeout` | Zeitlimit einer Abhängigkeit überschritten | 504 | Wartezeit auf einen aufgerufenen Dienst überschritten. Wiederholung nur bei sicherer Operation. |
 | `internal-error` | Interner Fehler | 500 | Unerwarteter Programm- oder Inferenzfehler. Kein automatischer Retry. |
 
@@ -113,7 +113,7 @@ Die RAG-API wiederholt Embedding, Retrieval und Reranking bei einem Verbindungsf
 
 Nach einer fehlgeschlagenen Poolinitialisierung der Vector-API kann eine spätere gültige Anfrage einen neuen Initialisierungsversuch auslösen. Parallele Anfragen warten dabei nicht auf einen laufenden Initialisierungsversuch.
 
-Als Zielregel liegen automatische Wiederholungen bei einem zuständigen Adapter und sind auf vorübergehende Ursachen sowie sicher wiederholbare Operationen begrenzt. Für Schreibwiederholungen setzt das gesicherte Idempotenz voraus. Ungültige Requests, Vertragsverletzungen und Programmfehler werden nicht automatisch wiederholt. Ein begründetes `Retry-After` kann bei HTTP 503 mitgegeben werden.
+Als Zielregel liegen automatische Wiederholungen bei einem zuständigen Adapter und sind auf vorübergehende Ursachen sowie sicher wiederholbare Operationen begrenzt. Für Schreibwiederholungen setzt das gesicherte Idempotenz voraus. Ungültige Requests, Verstöße gegen Schnittstellenvorgaben und Programmfehler werden nicht automatisch wiederholt. Ein begründetes `Retry-After` kann bei HTTP 503 mitgegeben werden.
 
 ## 8.3.5 Datenbank und Ressourcenbereinigung
 
@@ -139,7 +139,7 @@ Der HTTP-Eingang übernimmt eine in Format und Länge geprüfte `X-Request-ID` o
 
 Strukturierte Logs enthalten Dienst, Request-/Lauf-ID, Fehlerereignis, Verarbeitungsschritt, Problemtyp, Laufzeit und Retryversuch. Stacktraces und Ursachen werden an der verantwortlichen Grenze einmal protokolliert. Zugangsdaten, rohe Upstreamantworten, vollständige Fragen und Dokumenttexte gehören nicht in öffentliche Problemantworten und werden standardmäßig auch nicht geloggt.
 
-### Gemeinsamer Health-Vertrag (TS-13)
+### Gemeinsame Health- und Info-Endpunkte (TS-13)
 
 RAG-API, Vector-API und Reranker bieten zwei GET-Endpunkte auf ihrem jeweiligen API-Port. Beide liefern `application/json`.
 
@@ -168,7 +168,7 @@ Historical change and verification records: [Changelog](../changelog.md).
 
 ## Aktueller Umsetzungsstand
 
-TS-03, TS-08 und der gemeinsame Health-Vertrag aus TS-13 sind implementiert. Frühe Validierung an den Endpunkten und gemeinsame RFC-9457-Problemantworten sichern den HTTP-Fehlervertrag. CLI und RAG-API verwenden dieselbe Flask-freie Ergebnisvalidierung aus `rag_common/rag_results.py`. RAG übersetzt Strukturfehler in HTTP 400 bei Evaluationseingaben und in HTTP 502 bei Providerantworten. Die CLI meldet den Strukturfehler auf stderr. Die RAG-API bereitet Metriken auf und generiert nur mit Kontext. Bei ausschließlich leeren Texten gilt ebenfalls `no_context`; leere Texte werden erst nach vollständiger Vertragsprüfung aus Kontext und Quellliste entfernt. Nicht verfügbare Einzelmetriken sind null, gemessene Nullwerte bleiben 0; Tokenzahlen erfordern nichtnegative Integer ohne Booleans. Die Garantie fachlicher Beantwortbarkeit bei nichtleerem Kontext ist weiterhin nicht gegeben.
+TS-03, TS-08 und die gemeinsamen Health- und Info-Endpunkte aus TS-13 sind implementiert. Frühe Validierung an den Endpunkten und gemeinsame RFC-9457-Problemantworten setzen die Vorgaben für HTTP-Fehlerantworten um. CLI und RAG-API verwenden dieselbe Flask-freie Ergebnisvalidierung aus `rag_common/rag_results.py`. RAG übersetzt Strukturfehler in HTTP 400 bei Evaluationseingaben und in HTTP 502 bei Providerantworten. Die CLI meldet den Strukturfehler auf stderr. Die RAG-API bereitet Metriken auf und generiert nur mit Kontext. Bei ausschließlich leeren Texten gilt ebenfalls `no_context`; leere Texte werden erst nach vollständiger Validierung der Trefferfelder aus Kontext und Quellliste entfernt. Nicht verfügbare Einzelmetriken sind null, gemessene Nullwerte bleiben 0; Tokenzahlen erfordern nichtnegative Integer ohne Booleans. Die Garantie fachlicher Beantwortbarkeit bei nichtleerem Kontext ist weiterhin nicht gegeben.
 
 `interact.py` zeigt HTTP-Fehler mit Schritt, tatsächlichem Status, verständlichen Problemfeldern und vorhandener Request-ID auf stderr. Exitcode 0 steht für Erfolg einschließlich fehlendem Kontext, 1 für Verarbeitungs-/Exportabbruch und 2 für ungültige Argumente. Ohne Kontext entfallen Export, Reranking und Generierung. Ein leeres Rerankingergebnis unterbindet ebenfalls die Generierung. Argumentfehler werden auf Deutsch ausgegeben; Parameterabkürzungen sind deaktiviert.
 
@@ -178,8 +178,8 @@ Die interaktive CLI delegiert die Anfrage in einem Aufruf an die RAG-API. Die RA
 
 Die Abschnitte 8.3.1 bis 8.3.8 enthalten weiterhin offene Zielregeln fuer andere Dienste. TS-09 konsolidiert CLI/HTTP-Verarbeitung und Analyse-Providerfunktionen. Die API gibt Request-IDs weiter und meldet Fehler mit Verarbeitungsschritt.
 
-Nicht alle Adapterfehler sind bereits als spezifische Problemtypen klassifiziert: Nicht erfolgreiche Retrieval-HTTP-Antworten werden derzeit als dependency-unavailable (503) ausgegeben; ungültiges Retrieval-JSON beziehungsweise Trefferverträge als upstream-invalid-response (502). Unerwartete Fehler einschließlich weiterer nicht speziell übersetzter Netzwerk-/Modellfehler erreichen den neutralen 500-Handler. Der derzeitige Handler setzt retryable auf false. Request-IDs werden am API-Eingang geprüft und zurückgegeben, aber noch nicht durch sämtliche ausgehenden Dienstaufrufe weitergereicht. Die Importpipeline schreibt einzeln, bricht beim ersten Fehler ab und gibt beim Abbruch eine Startnummer für den nächsten Aufruf aus. Die Exitcodes und Fehlerausgabe beschreibt [Kapitel 8.4](8-4-importkonzept.md#848-fehler-wiederaufnahme-und-metriken).
+Nicht alle Adapterfehler sind bereits als spezifische Problemtypen klassifiziert: Nicht erfolgreiche Retrieval-HTTP-Antworten werden derzeit als dependency-unavailable (503) ausgegeben; ungültiges Retrieval-JSON oder ungültige Trefferfelder als upstream-invalid-response (502). Unerwartete Fehler einschließlich weiterer nicht speziell übersetzter Netzwerk-/Modellfehler erreichen den neutralen 500-Handler. Der derzeitige Handler setzt retryable auf false. Request-IDs werden am API-Eingang geprüft und zurückgegeben, aber noch nicht durch sämtliche ausgehenden Dienstaufrufe weitergereicht. Die Importpipeline schreibt einzeln, bricht beim ersten Fehler ab und gibt beim Abbruch eine Startnummer für den nächsten Aufruf aus. Die Exitcodes und Fehlerausgabe beschreibt [Kapitel 8.4](8-4-importkonzept.md#848-fehler-wiederaufnahme-und-metriken).
 
-Die Evaluationsendpunkte verwenden denselben Problem-Details-Vertrag und dieselben Provideradapter wie /process. Ergebnisse fuer Rerank/Generate sind Client-Eingaben: fehlende Chunk-ID oder ungueltige Texttypen ergeben 400 vor Dienstzugriff. Ungueltige Reranking-Indizes oder Scores ergeben 502. Promptvorlagen erlauben nur context/question ohne Attributzugriff oder Formatkonvertierung. Leere Ergebnisse sind ein fachliches no_context mit HTTP 200 und ohne Provideraufruf.
+Die Evaluationsendpunkte verwenden dieselben Vorgaben für Problem Details und dieselben Provideradapter wie /process. Ergebnisse fuer Rerank/Generate sind Client-Eingaben: fehlende Chunk-ID oder ungueltige Texttypen ergeben 400 vor Dienstzugriff. Ungueltige Reranking-Indizes oder Scores ergeben 502. Promptvorlagen erlauben nur context/question ohne Attributzugriff oder Formatkonvertierung. Leere Ergebnisse sind ein fachliches no_context mit HTTP 200 und ohne Provideraufruf.
 
 Der Reranker prüft Modellscores vor dem Sortieren auf Konvertierbarkeit und Endlichkeit. Für `/process` und `/evaluate/rerank` muss jeder zurückgegebene Treffer vor der `top_k`-Auswahl eine endliche JSON-Zahl als Score enthalten. Fehler dieser Prüfungen ergeben HTTP 502 vom Typ `upstream-invalid-response` im Schritt `reranking`. Die Score-Anzahl fällt unter [R-04](11-1-risiken.md#r-04--fehlende-oder-überzählige-scores-beim-reranking).

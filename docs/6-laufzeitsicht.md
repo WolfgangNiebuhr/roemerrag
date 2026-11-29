@@ -34,7 +34,7 @@ sequenceDiagram
     Vector->>DB: Ähnlichkeitssuche
     DB-->>Vector: Treffer
     Vector-->>RAG: Texte und Chunk-IDs
-    Note over RAG: Treffervertrag validieren, leere Texte entfernen
+    Note over RAG: Pflichtfelder und Werte der Treffer prüfen, leere Texte entfernen
     opt Treffer vorhanden und top_k > 0
         RAG->>Reranker: POST /rerank (Frage, Treffertexte, Modell)
         Reranker-->>RAG: Bewertete Treffer

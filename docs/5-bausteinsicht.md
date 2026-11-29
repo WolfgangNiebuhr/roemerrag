@@ -13,7 +13,7 @@ agent_instructions:
 
 # 5 Bausteinsicht – Römer-RAG
 
-Dieses Kapitel legt fest, welche Verantwortlichkeiten und Schnittstellenverträge die Bausteine erfüllen müssen.
+Dieses Kapitel legt fest, welche Verantwortlichkeiten und Schnittstellenvorgaben die Bausteine erfüllen müssen.
 
 Die [Lösungsstrategie](4-loesungsstrategie.md#verantwortlichkeiten-und-abhängigkeiten) erläutert die Prinzipien, nach denen Zuständigkeiten und Abhängigkeiten der Bausteine festgelegt sind.
 
@@ -57,7 +57,7 @@ flowchart LR
 | Reranker | Frage-Dokument-Paare bewerten und sortieren | [app.py](../reranker/app.py), [Dockerfile](../reranker/Dockerfile) |
 | Lokale Werkzeuge | Abfragen und Analysen über die RAG-API | [interact.py](../interact.py), [analyze.py](../analyze.py) |
 
-Die Endpunkte validieren und dekodieren ihre Eingaben vor Datenbank- oder Modellzugriffen. Die Vector-API und der RAG-Retrievalschritt verwenden gemeinsame Prüfungen für den [Vector-Suchvertrag](../rag_common/vector_contract.py). Die Ergebnisvalidierung und die Zugriffe auf Provider, Datenbank und Modelle melden Fehler über Python-Ausnahmen ihrer jeweiligen Schicht. Die Flask-Apps ordnen ihnen an der HTTP-Grenze Problemtypen zu. [rag_common/http_errors.py](../rag_common/http_errors.py) erzeugt daraus RFC-9457-Problemantworten mit stabiler Typ-URI und Request-ID. Die [Fehlerverträge](8-3-error-handling.md) beschreiben die Regeln im Detail.
+Die Endpunkte validieren und dekodieren ihre Eingaben vor Datenbank- oder Modellzugriffen. Die Vector-API und der RAG-Retrievalschritt verwenden gemeinsame Prüfungen für die [Vorgaben der Vector-Suche](../rag_common/vector_contract.py). Die Ergebnisvalidierung und die Zugriffe auf Provider, Datenbank und Modelle melden Fehler über Python-Ausnahmen ihrer jeweiligen Schicht. Die Flask-Apps ordnen ihnen an der HTTP-Grenze Problemtypen zu. [rag_common/http_errors.py](../rag_common/http_errors.py) erzeugt daraus RFC-9457-Problemantworten mit stabiler Typ-URI und Request-ID. Das [Fehlerkonzept](8-3-error-handling.md) beschreibt die Regeln für Fehlerantworten im Detail.
 
 ## 5.3 Ebene 2 – zentrale Bausteine
 
@@ -67,7 +67,7 @@ Die Endpunkte validieren und dekodieren ihre Eingaben vor Datenbank- oder Modell
 
 Ein Chunk gilt nach `POST /vectors` als bestätigt, sobald die Vector-API mit HTTP 201 und dem JSON-Feld `"message": "Vector stored"` antwortet. Bei einer fehlenden oder unerwarteten Bestätigung bricht der Import ab und gibt den ersten unbestätigten Chunk für `--start` aus. Wer den Import startet, setzt ihn im Einzelplatzbetrieb mit derselben Eingabe und Konfiguration fort. War der Chunk bereits gespeichert, aktualisiert der Upsert denselben Eintrag im Embedding-Set.
 
-Bei einer späteren inkompatiblen Änderung der Speicherbestätigung kann der Import trotz erfolgreichem Schreiben abbrechen. Dann muss die Antwortprüfung im Importablauf an den neuen Vertrag angepasst werden, damit die Wiederaufnahme am betroffenen Chunk Fortschritt macht. Bis zum erfolgreichen Abschluss kann der Chunkbestand unvollständig oder gemischt sein. Dieses Restrisiko ist unter [R-03](11-1-risiken.md#r-03--vorübergehend-inkonsistenter-chunkbestand-bei-importabbrüchen) erfasst.
+Bei einer späteren inkompatiblen Änderung der Speicherbestätigung kann der Import trotz erfolgreichem Schreiben abbrechen. Dann muss die Antwortprüfung im Importablauf an das neue Antwortformat angepasst werden, damit die Wiederaufnahme am betroffenen Chunk Fortschritt macht. Bis zum erfolgreichen Abschluss kann der Chunkbestand unvollständig oder gemischt sein. Dieses Restrisiko ist unter [R-03](11-1-risiken.md#r-03--vorübergehend-inkonsistenter-chunkbestand-bei-importabbrüchen) erfasst.
 
 ### 5.3.2 RAG-API
 
@@ -89,7 +89,7 @@ Die Antwort enthält `response`, `chunks`, `metrics` sowie getrennte `retrieved_
 
 `interact.py` validiert CLI-Argumente, ruft `/process` auf und übernimmt Ausgabe und lokalen Export. `analyze.py` ruft `/evaluate/retrieve` mit Distanzdiagnostik auf und übergibt `next_request` an `/evaluate/generate`. RAG berechnet Cosinus-Ähnlichkeit und euklidischen Abstand für die Treffer und optional für den vom Analysewerkzeug übergebenen Gold-Chunk. Die [Laufzeitsicht](6-laufzeitsicht.md) beschreibt Aufrufreihenfolge und Netzwerk. [Zeitlimits und Wiederholungsregeln](8-3-error-handling.md#834-timeouts-und-wiederholungen)
 
-#### Verträge der RAG-Endpunkte
+#### Eingaben und Ausgaben der RAG-Endpunkte
 
 Jeder RAG-Endpunkt verarbeitet die Frage und die Optionen seines Schritts. Übergabeoptionen werden validiert, wenn der Endpunkt sie in einen Folgeaufruf übernimmt.
 
@@ -102,7 +102,7 @@ Jeder RAG-Endpunkt verarbeitet die Frage und die Optionen seines Schritts. Über
 
 Für zusätzliche Felder gilt je Endpunkt eine dokumentierte Regel. Vor einer Verschärfung sind bestehende direkte und verkettete Aufrufe zu prüfen, insbesondere die direkte Übergabe von `next_request` aus Retrieve an Generate. Jeder zugesicherte Folgeaufruf muss mit der dafür ausgegebenen Eingabe funktionieren.
 
-Der Retrieval-Adapter übersetzt Vector-Suchtreffer in RAG-Treffer. Die Identität besteht aus Set-ID und Chunk-ID. Zum Treffer gehören der Text und die für den Ausgabeweg vereinbarten Diagnosefelder. Der Adapter prüft erforderliche Felder, etwa eine endliche numerische Rankingdistanz für die Distanzdiagnostik. Zeilen-IDs und zusätzliche Providerfelder werden nur übernommen, wenn der öffentliche Vertrag sie ausdrücklich vorsieht. Bestehende Ausgabefelder sind bei der Umstellung auf Kompatibilität zu prüfen. Der Reranking-Adapter liefert die Trefferfelder und Scores, die sein Aufrufer zur Auswahl und Diagnose verwendet.
+Der Retrieval-Adapter übersetzt Vector-Suchtreffer in RAG-Treffer. Die Identität besteht aus Set-ID und Chunk-ID. Zum Treffer gehören der Text und die für den Ausgabeweg vereinbarten Diagnosefelder. Der Adapter prüft erforderliche Felder, etwa eine endliche numerische Rankingdistanz für die Distanzdiagnostik. Zeilen-IDs und zusätzliche Providerfelder werden nur übernommen, wenn sie ausdrücklich als Teil der öffentlichen Ausgabe vorgesehen sind. Bestehende Ausgabefelder sind bei der Umstellung auf Kompatibilität zu prüfen. Der Reranking-Adapter liefert die Trefferfelder und Scores, die sein Aufrufer zur Auswahl und Diagnose verwendet.
 
 #### Konfiguration der CLI-Werkzeuge
 
@@ -129,11 +129,11 @@ Der JSON-Body für `DELETE /chunks` enthält `document_id` (Dateistamm), `embedd
 
 Die Tabelle `vectors` enthält `id SERIAL PRIMARY KEY`, `chunk_id TEXT NOT NULL`, `embedding_set_id TEXT NOT NULL`, `vector VECTOR(1024)` und `chunktext TEXT NOT NULL`. `embedding_set_id` ist die Variantenkennung, kein numerischer Vektor. `UNIQUE(chunk_id, embedding_set_id)` trennt Importvarianten. Einzelwrites verwenden Upserts und sind nach der jeweiligen Transaktion abrufbar. Die abschließende Bereinigung verwendet eine eigene Transaktion. HNSW-Indizes mit `vector_l2_ops` und `vector_cosine_ops` unterstützen die euklidische Suche und die Cosinus-Suche. Die Vector-API verwendet `embedding_set_id` als Set-Kennung in Anfragen und Antworten. Angeforderte Vektoren werden wie der RAG-Fragevektor als JSON-Zahlenlisten ausgegeben.
 
-Das [Initialisierungsschema](../Vector/init.sql) definiert die Tabelle, ihre Constraints und Indizes für neue Datenbanken.
+Das [Initialisierungsschema](../Vector/init.sql) definiert die Tabelle, ihre Constraints und Indizes für neue Datenbanken. Ein Wechsel von 1024 auf eine andere Vektordimension erfordert abgestimmte Änderungen am Schema, an den zugehörigen Indizes und an der Validierung der Schreib- und Suchvektoren. Dabei ist der Umgang mit vorhandenen Embeddings zu klären.
 
-#### Speicher-, Such- und Persistenzvertrag
+#### Regeln für Speicherung und Suche
 
-- **Vektoren.** Die Vector-API prüft Schreib- und Suchvektoren vor Datenbankzugriff auf die JSON-Zahlenliste mit genau 1024 endlichen, im Speicherformat endlich darstellbaren Komponenten. Cosinus-Suche erfordert eine positive Norm nach der Konvertierung. Ob Nullvektoren generell aus gespeicherten Sets ausgeschlossen werden, bleibt bis zur Klärung der Anforderungen an Suchmetriken und Bestandsdaten offen. Die Schreibprüfung richtet sich nach dem Speichervertrag.
+- **Vektoren.** Die Vector-API prüft Schreib- und Suchvektoren vor Datenbankzugriff auf die JSON-Zahlenliste mit genau 1024 endlichen, im Speicherformat endlich darstellbaren Komponenten. Cosinus-Suche erfordert eine positive Norm nach der Konvertierung. Ob Nullvektoren generell aus gespeicherten Sets ausgeschlossen werden, bleibt bis zur Klärung der Anforderungen an Suchmetriken und Bestandsdaten offen. Die Schreibprüfung richtet sich nach dem Speicherformat und den Speicherregeln.
 - **Chunktext.** Import, Vector-API, Schema und RAG-Kontextaufbereitung verwenden dieselbe Leertextregel. Ein Chunktext muss nach `str.strip()` mindestens ein Zeichen enthalten. Die Vector-API prüft dies vor dem Datenbankzugriff. Ein Datenbank-Constraint erzwingt dieselbe Regel. Vor der Umstellung sind bestehende Daten zu prüfen.
 - **HTTP und Persistenz.** Bei fachlichen Änderungen an den übrigen CRUD- und Textsuchpfaden übersetzt der Handler HTTP-Eingaben und Ausgaben. Die Persistenzoperation kapselt SQL und Transaktion und liefert ein fachliches Ergebnis, etwa einen fehlenden Datensatz. Der Handler bildet daraus die zugesicherte öffentliche Antwort.
 
@@ -143,4 +143,4 @@ Für den RAG-Standardbetrieb stellt Ollama `snowflake-arctic-embed2` für Embedd
 
 Das Reranker-Image installiert Flask, sentence-transformers und torch und laedt beim Build `cross-encoder/ms-marco-MiniLM-L6-v2` vor. `POST /rerank` akzeptiert optional `model`; ohne Angabe gilt `RERANK_MODEL`. Ein aktiver CrossEncoder wird bei gleicher Auswahl wiederverwendet und bei Modellwechsel ersetzt. Laden und Inferenz sind gemeinsam synchronisiert. Neue Gewichte werden bei Bedarf geladen; Modelle mit erforderlichem Remote-Code werden nicht unterstuetzt (`trust_remote_code=False`). Ladefehler liefern HTTP 503 ohne Fallback. Antworten enthalten das verwendete `model` und `ranked_documents` mit `original_index`, `score` und `text`, absteigend sortiert. Leere Dokumentlisten laden kein Modell. Der Prozess lädt das Defaultmodell beim Start im Hintergrund. Die Health-Endpunkte lesen den Modellzustand unabhängig von der Inferenzsperre.
 
-Alle drei APIs verwenden den [gemeinsamen Health-Vertrag](8-3-error-handling.md#gemeinsamer-health-vertrag-ts-13).
+Alle drei APIs verwenden die [gemeinsamen Health- und Info-Endpunkte](8-3-error-handling.md#gemeinsame-health--und-info-endpunkte-ts-13).

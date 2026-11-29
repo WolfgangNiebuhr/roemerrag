@@ -141,7 +141,7 @@ Modellwechsel erfordern weder einen Image-Build noch einen Neustart. Der isolier
 
 ### Health-Endpunkte der APIs
 
-Alle drei APIs liefern unter `GET /actuator/health` den Status und den UTC-Buildzeitpunkt (`build.time`). `UP` ergibt HTTP 200. Ein Dienst, der noch initialisiert oder dessen Prüfung fehlschlägt, meldet HTTP 503. `GET /actuator/info` liefert Laufzeitinformationen wie das tatsächlich aktive Reranker-Modell. Die Vector-API liefert `embeddingSetIds` als sortierte Liste der in der Datenbank vorhandenen Set-Kennungen. [Health-Vertrag](docs/8-3-error-handling.md#gemeinsamer-health-vertrag-ts-13)
+Alle drei APIs liefern unter `GET /actuator/health` den Status und den UTC-Buildzeitpunkt (`build.time`). `UP` ergibt HTTP 200. Ein Dienst, der noch initialisiert oder dessen Prüfung fehlschlägt, meldet HTTP 503. `GET /actuator/info` liefert Laufzeitinformationen wie das tatsächlich aktive Reranker-Modell. Die Vector-API liefert `embeddingSetIds` als sortierte Liste der in der Datenbank vorhandenen Set-Kennungen. [Gemeinsame Health- und Info-Endpunkte](docs/8-3-error-handling.md#gemeinsame-health--und-info-endpunkte-ts-13)
 
 ### Einzelne Dienste und Details
 
