@@ -103,7 +103,7 @@ python scripts/build_image.py rag-api --tag rag-api:local
 podman run -d --name rag-api --pod vectorpod -e VECTOR_API_URL=http://127.0.0.1:5500/search -e RERANKER_URL=http://127.0.0.1:5000/rerank localhost/rag-api:local
 ```
 
-CLI und RAG verwenden gemeinsame Defaults aus `rag/embedding_config.py`: `EMBEDDING_MODEL=snowflake-arctic-embed2` und `EMBEDDING_SET_ID=snowflake-arctic-embed2-v2`. Beide sind unabhängig über gleichnamige Umgebungsvariablen konfigurierbar. Die Importpipeline liest Embeddingmodell und Set-Kennung aus ihrer Versuchskonfiguration. Die Set-Kennung wählt gespeicherte Daten und legt kein Modell fest.
+Für die RAG-API gelten die unabhängig konfigurierbaren Defaults `EMBEDDING_MODEL=snowflake-arctic-embed2` und `EMBEDDING_SET_ID=snowflake-arctic-embed2-v2`. Auch `interact.py` liest seinen Set-Default aus `EMBEDDING_SET_ID`. Die Importpipeline liest Modell und Set-Kennung aus ihrer Versuchskonfiguration. Die Set-Kennung wählt gespeicherte Daten und legt kein Modell fest.
 
 Die Vector-API verwendet `embedding_set_id` in Anfragen und Antworten. Der frühere Parameter `embedding` führt zu HTTP 400. Einzelabruf, Textsuche und Vektorsuche benötigen eine Set-ID. Nur `GET /chunks` zählt bei fehlender Set-ID alle Datensätze. RAG verwendet `embedding_set_id` und setzt ohne Angabe das konfigurierte Standard-Set ein. Der frühere Parameter `filter` führt bei `/process` und den Evaluationsendpunkten zu HTTP 400. Die CLI wählt das Set über `--embedding-set-id`.
 
@@ -161,11 +161,11 @@ Modellwechsel erfordern weder einen Image-Build noch einen Neustart. Der isolier
 
 ### Health-Endpunkte der APIs
 
-Alle drei APIs liefern unter `GET /actuator/health` den Status und den UTC-Buildzeitpunkt (`build.time`). `UP` ergibt HTTP 200. Ein Dienst, der noch initialisiert oder dessen Prüfung fehlschlägt, meldet HTTP 503. `GET /actuator/info` liefert Laufzeitinformationen wie das tatsächlich aktive Reranker-Modell. Die Vector-API liefert `embeddingSetIds` als sortierte Liste der in der Datenbank vorhandenen Set-Kennungen. [Gemeinsame Health- und Info-Endpunkte](docs/8-3-error-handling.md#gemeinsame-health--und-info-endpunkte-ts-13)
+Alle drei APIs liefern unter `GET /actuator/health` den Status und den UTC-Buildzeitpunkt (`build.time`). `UP` ergibt HTTP 200. Ein Dienst, der noch initialisiert oder dessen Prüfung fehlschlägt, meldet HTTP 503. `GET /actuator/info` liefert Laufzeitinformationen wie das tatsächlich aktive Reranker-Modell. Die Vector-API liefert `embeddingSetIds` als sortierte Liste der in der Datenbank vorhandenen Set-Kennungen. [Gemeinsame Health- und Info-Endpunkte](docs/8-3-error-handling.md#gemeinsame-health--und-info-endpunkte)
 
 ### Einzelne Dienste und Details
 
-Die Vector-spezifischen Hinweise stehen in [Vector/README.txt](Vector/README.txt). Für den aktuellen Gesamtaufbau gelten die Befehle oben. Verzeichnisse namens `k8s` sind historische Referenzen. Die [Bausteinsicht](docs/5-bausteinsicht.md), [Laufzeitsicht](docs/6-laufzeitsicht.md), [Verteilungssicht](docs/7-verteilungssicht.md) und das [Testkonzept](docs/8-1-testkonzept.md) beschreiben den Podman-Betrieb. Die Verteilungssicht zeigt Windows-/WSL-Grenzen, Pods, Container, Ports und persistente Speicher sowie die Unterschiede zwischen Neuaufbau, bestehendem Betrieb und Teststack.
+Die [Vector-Kurzanleitung](Vector/README.txt) beschreibt den direkten Datenbankzugriff. Die [Bausteinsicht](docs/5-bausteinsicht.md), [Laufzeitsicht](docs/6-laufzeitsicht.md), [Verteilungssicht](docs/7-verteilungssicht.md) und das [Testkonzept](docs/8-1-testkonzept.md) beschreiben den Podman-Betrieb. Die Verteilungssicht zeigt Windows-/WSL-Grenzen, Pods, Container, Ports und persistente Speicher sowie die Unterschiede zwischen Neuaufbau, bestehendem Betrieb und Teststack.
 
 ### Automatisierte Tests: Unit und Podman-Integration
 
@@ -242,16 +242,7 @@ Bei erfolgreicher GPU-Einrichtung liefert die Prüfung `CUDA verfügbar: True` u
 
 `podman pod start vectorpod` startet die Container, wartet aber nicht auf die Datenbankbereitschaft. Sobald PostgreSQL bereit ist, erholt sich die Vector-API ohne Containerneustart. Solange die Datenbank nicht verfügbar ist, liefern gültige Anfragen HTTP 503 mit Problem Details. Ungültige Requests werden vorher mit HTTP 400 zurückgewiesen. [Zeitlimits und Initialisierungsversuche](docs/8-3-error-handling.md#834-timeouts-und-wiederholungen)
 
-Nach Änderungen an der API muss das Image neu gebaut und der API-Container neu erstellt werden; ein bloßes `podman restart` übernimmt kein neues Image:
-
-```powershell
-python scripts/build_image.py vectorapi --tag vectorapi:local
-podman stop vector-api
-podman rm vector-api
-podman run -d --name vector-api --pod vectorpod -e DB_HOST=127.0.0.1 -e DB_PORT=5432 -e DB_USER=admin -e DB_PASSWORD=admin -e POSTGRES_DB=vector_db localhost/vectorapi:local
-```
-
-Der Datenbankcontainer und sein Volume bleiben dabei erhalten.
+Für die Übernahme von Codeänderungen im laufenden Stack gilt der Ablauf unter [Laufende API-Images aktualisieren](#laufende-api-images-aktualisieren). Ein Containerneustart verwendet weiterhin das Image, aus dem der Container erstellt wurde.
 
 Der Import-Integrationstest verwendet die Importpipeline mit echter Keyword-Anreicherung und echten Embeddings. Er verwendet die Vector-API im isolierten Test-Pod, einen eindeutigen Variantenfilter und entfernt seine Chunks auch bei Fehlern. Voraussetzung: Host-Ollama (`OLLAMA_HOST_URL`, Standard `http://localhost:11434`) mit `gemma3:4b` und `snowflake-arctic-embed2`; kein RAG-Container erforderlich. Modelle vorher mit `ollama pull gemma3:4b` und `ollama pull snowflake-arctic-embed2` bereitstellen.
 
@@ -265,7 +256,7 @@ RAG-, Vector- und Reranker-API liefern fachliche API-Fehler als RFC-9457-Problem
 
 Vor Dienstzugriffen werden JSON-Objekte, nichtleere Textfelder, Set-Kennungen, Metriken (`euclidean`, `cosine`) und Trefferzahlen (ganze Zahl 1 bis 100, keine Booleans oder Zahlenstrings) validiert. Reranker-Dokumente sind nichtleere Strings; eine leere Liste bleibt erlaubt. Das Eingabefeld `vector` erwartet eine JSON-Zahlenliste mit genau 1024 endlichen Zahlen. Ein Listenstring ergibt HTTP 400. Cosine verbietet Nullvektoren. `POST /vectors` verlangt einen String in `chunktext` mit mindestens einem Zeichen außerhalb von Leerzeichen, LF und CR. PostgreSQL erzwingt dieselbe Regel. Ungueltige Eingaben liefern 400 vor Modell-/DB-Arbeit, fehlende Chunks 404, nicht verfuegbare Datenbanken oder Rerankermodelle 503 und unerwartete Fehler neutrale 500-Antworten. HTTP-Fehler wie 405 behalten erforderliche Header.
 
-Die API-Images werden mit `scripts/build_image.py` aus einem temporaeren Build-Kontext gebaut (siehe Befehle oben). Das Skript kopiert ausschliesslich die pro Dienst aufgelisteten Quelldateien und das gemeinsame Paket `rag_common`; es durchsucht weder Tests noch historische Verzeichnisse. Dies umgeht den Windows-Podman-Fehler beim Lesen gesperrter Verzeichnisse trotz Ignore-Regeln. Der temporaere Kontext wird auch bei Buildfehlern entfernt. Neue Laufzeitdateien muessen in der Eingabeliste des Skripts ergaenzt werden. Nach Codeaenderungen Images neu bauen und Container neu erstellen. Weitergehende Adapterklassifikation und Importabschluss sind noch Zielkonzept: [Kapitel 8.3](docs/8-3-error-handling.md).
+Die API-Images werden mit `scripts/build_image.py` aus einem temporären Build-Kontext gebaut. Das Skript kopiert die pro Dienst aufgelisteten Quelldateien und die benötigten Dateien aus `rag_common`. Neue Laufzeitdateien müssen in der Eingabeliste des Skripts ergänzt werden. Der temporäre Kontext wird auch bei Buildfehlern entfernt. Für den laufenden Stack gilt der [Update-Ablauf](#laufende-api-images-aktualisieren). Den Importabschluss und die Wiederaufnahme beschreibt die [Importanleitung](Ingest/README.md#abbruch-wiederaufnahme-und-teilimport).
 
 Auch bei pytest-Aufrufen aus tests, tests/unit und tests/podman greift die gemeinsame Temp-/Cache-Absicherung. Ein ausdrücklich aktivierter Cache-Provider wird vor seiner Initialisierung in den externen Tempbereich (rag-pytest-cache) umgeleitet, selbst bei überschriebenem addopts/cache_dir. Grenzen (insbesondere --noconftest/--confcutdir) siehe [Testkonzept](docs/8-1-testkonzept.md); historische Prüfnachweise stehen im [Changelog](changelog.md).
 
@@ -309,7 +300,7 @@ An den Evaluationsendpunkten kann `analyze.py` Distanzdiagnostik abrufen und aus
 python analyze.py --query "Was ist Rom?" --metric cosine --compare-gold
 ```
 
-Die RAG-API bietet drei POST-Endpunkte fuer spaetere Qualitaetsmessungen. Sie verwenden dieselben Providerfunktionen, Validierung und Modelle wie `/process`, fuehren aber nur den jeweiligen Schritt aus. Gold-Antworten und Qualitaetsscores werden noch nicht berechnet. Die historische ConfigMap dient nur als fachliche Referenz; deren SQL-Zugriffe und Feldnamen werden nicht uebernommen.
+Die RAG-API bietet drei POST-Endpunkte für getrennte Evaluationsschritte. Sie nutzen dieselbe fachliche Verarbeitung wie `/process` und führen jeweils einen Schritt aus. Das Analysewerkzeug kann Treffer mit dem hinterlegten Gold-Chunk vergleichen. Eine automatisierte Bewertung der generierten Antworten ist nicht Teil dieser Endpunkte.
 
 | Endpunkt | Eingabe | Ausgabe und Weiterverwendung |
 |---|---|---|
@@ -346,7 +337,7 @@ Optionaler Retrieve-vector ist ein bereits vorbereiteter Vektor als JSON-Zahlenl
 
 Reranking behaelt Distanzen und sonstige Trefferfelder bei. original_index bezieht sich auf die an den Reranker uebergebene Liste nach Entfernen leerer Texte. top_k=0 deaktiviert Reranking und behaelt alle nichtleeren Treffer ohne neue Scores. Leere results sind erlaubt: Rerank/Generate liefern no_context, ohne Provideraufruf; Generierungsmetriken sind null. Nichtleere Textfelder, Modellparameter und Indizes werden validiert; ungueltige Eingaben ergeben 400 Problem Details vor Dienstzugriff, defekte Providerantworten 502, Dienstausfaelle 503.
 
-Eigene user_prompt-Vorlagen erlauben ausschliesslich `{context}` und `{question}` als Platzhalter, ohne Formatierung oder Attributzugriff; literale Klammern muessen verdoppelt werden. Ohne Vorlagen gelten dieselben Prompts wie bei `/process`. Die drei Endpunkte verwenden query/results/reranker/answer_model/system_prompt/user_prompt; die historischen Felder question/chunks/modelname/systemprompt/userprompt der ConfigMap sind keine API-Aliase. Vor Live-Nutzung RAG-Image neu bauen und Container ersetzen.
+Eigene `user_prompt`-Vorlagen erlauben ausschließlich `{context}` und `{question}` als Platzhalter. Literale Klammern müssen verdoppelt werden. Ohne eigene Vorlagen gelten dieselben Prompts wie bei `/process`.
 
 Die Importpipeline bildet Chunk-IDs aus dem Dateistamm und der Chunknummer ab 1. Aus `rom.band1.txt` entsteht `rom.band1-1`, aus `rom` entsteht `rom-1`. Der Stamm muss innerhalb eines Embedding-Sets eindeutig sein; etwa `rom.txt` und `rom.md` kollidieren weiterhin (akzeptiertes Risiko R-02). Gegenueber alten Imports mehrteiliger Dateinamen entstehen andere IDs. Vor deren Wiederholungsimport den Altbestand pruefen und Bereinigung planen; alte Schluessel werden nicht automatisch entfernt oder migriert.
 

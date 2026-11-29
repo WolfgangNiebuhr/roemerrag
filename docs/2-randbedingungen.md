@@ -15,6 +15,7 @@ agent_instructions:
 
 | Randbedingung | Bedeutung |
 |---|---|
+| Windows als Host | Entwicklung und Tests finden auf Windows-Rechnern statt |
 | Lokaler Betrieb | Römer-RAG ist für den lokalen Einzelplatzbetrieb ausgelegt. Vor einer Bereitstellung als Netzwerkdienst müssen Konzepte für Authentifizierung und Autorisierung entwickelt und umgesetzt werden. |
 | Python | Anwendungen, Import, Analyse und Tests werden in Python entwickelt. |
 | Optionale GPU | Der Grundbetrieb muss ohne GPU möglich sein. GPU-Nutzung hängt von Plattform, Treibern und Modellbibliotheken ab. |
@@ -33,5 +34,5 @@ Verzeichnisse namens `k8s` sind historische Referenzen und werden bei aktueller 
 - Befehle werden aus dem Projektstamm ausgeführt. Setup und Bedienung werden im README, Architekturentscheidungen und Sichten nach arc42 unter `docs` dokumentiert.
 - Änderungen an Verhalten, Schnittstellen, Setup oder Architektur werden in der jeweils betroffenen Dokumentation nachgeführt.
 - Containerfreie Tests und Integrationstests bleiben getrennt. Betroffene Teststufen werden passend zur Änderung ausgeführt; ausgelassene Prüfungen werden mit Grund benannt. Details stehen im [Testkonzept](8-1-testkonzept.md).
-- Verarbeitungsvarianten werden durch `embedding_set_id` bezeichnet. Modellname und Set-Kennung sind unabhängig. Die tatsächlichen Parameter werden gemäß [Entscheidung 9.3](9-architekturentscheidungen.md#93-set-konfiguration-manuell-dokumentieren-21112026) manuell im [Set-ID-Verzeichnis](8-2-embedding-sets.md) gepflegt.
+- Verarbeitungsvarianten werden durch `embedding_set_id` bezeichnet. Modellname und Set-Kennung sind unabhängig. Die tatsächlichen Parameter werden gemäß [Entscheidung 9.2](9-architekturentscheidungen.md#92-set-konfiguration-manuell-dokumentieren) manuell im [Set-ID-Verzeichnis](8-2-embedding-sets.md) gepflegt.
 - Technische Schulden und ausdrücklich markierte Risiken werden in getrennten Registern geführt. Eine technische Schuld ist nicht automatisch ein Risiko.

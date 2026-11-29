@@ -17,6 +17,131 @@ Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge fo
 
 ## 2026-11-29
 
+### Veraltete Modul-, API- und Startverweise in der Dokumentation bereinigt
+
+Die Vector-Kurzanleitung verweist für Build, Start und Update auf das [Projekt-README](README.md#lokalen-stack-starten). Das README verweist beim Containerwechsel auf das Update-Skript und beschreibt Importabschluss und Evaluation anhand der aktuellen Einstiegspunkte. Das Set-Verzeichnis unterscheidet die Versuchskonfiguration des Imports von den Defaults der RAG-Aufrufer. Das Schuldenregister kennzeichnet die ursprünglichen Befunde als damaligen Stand. Einstiegspunkte, Routen, Querverweise und Diff wurden statisch geprüft. Anwendungstests entfielen bei dieser Dokumentationsänderung.
+
+### Defekte Links in der Dokumentation bereinigt
+
+Drei Verweise auf die gemeinsamen Health- und Info-Endpunkte zeigen wieder auf die aktuelle Überschrift im [Fehlerkonzept](docs/8-3-error-handling.md#gemeinsame-health--und-info-endpunkte). Ein weiterer Verweis aus einem historischen Changelog-Eintrag und zwei Links auf entfernte Importmodule wurden in Text umgewandelt. Die lokalen Links wurden erneut geprüft. Alle 25 öffentlichen URLs waren über die Webprüfung erreichbar. Lokale Dienstadressen waren nicht Teil der Erreichbarkeitsprüfung. Anwendungstests entfielen bei dieser Dokumentationsänderung.
+
+### Titel der Architekturentscheidung 9.1 präzisiert
+
+Der neue Titel von [Abschnitt 9.1](docs/9-architekturentscheidungen.md#91-set-id-unabhängig-von-embeddingmodell-und-importlauf-vergeben) benennt die unabhängige Vergabe der Set-ID. Der Querverweis wurde angepasst und mit dem Diff geprüft. Anwendungstests entfielen bei dieser Dokumentationsänderung.
+
+### Trennung von heutiger Bewertung und dauerhafter Entscheidung verankert
+
+Die Bearbeitungshinweise in [Kapitel 9](docs/9-architekturentscheidungen.md) ordnen heutige Bewertungen dem Abschnitt Optionen zu. Der Abschnitt Entscheidung enthält die dauerhafte Festlegung und ihre belegte Begründung. Der Diff wurde geprüft. Anwendungstests entfielen bei dieser Dokumentationsänderung.
+
+### Architekturentscheidungen gestrafft und heutige Bewertungen den Optionen zugeordnet
+
+In [Kapitel 9](docs/9-architekturentscheidungen.md) wurden wiederholte Aussagen zu Anforderungen, Optionen und Auswirkungen gekürzt. Die heutigen Abwägungen zu Referenzumgebung und Vektorspeicher stehen jeweils unter Optionen. Abschnittsstruktur, Querverweise und Diff wurden geprüft. Unit- und Podman-Integrationstests entfielen bei dieser Dokumentationsänderung.
+
+### Wahl der lokalen Referenzumgebung aus heutiger Sicht begründet
+
+[Abschnitt 9.7](docs/9-architekturentscheidungen.md#97-lokale-referenzumgebung) begründet die Präferenz für Podman, PowerShell und Ollama auf dem Windows-Host gegenüber den aufgeführten Alternativen. Querverweis und Diff wurden geprüft. Unit- und Podman-Integrationstests entfielen bei dieser Dokumentationsänderung.
+
+### Vektorspeicher anhand von Chunk-Metadatenfiltern bewertet
+
+[Abschnitt 9.8](docs/9-architekturentscheidungen.md#98-postgresql-mit-pgvector-als-vektorspeicher) ergänzt Metadatenfilter als Anforderung und begründet die Präferenz für PostgreSQL mit pgvector aus heutiger Sicht. Querverweis und Diff wurden geprüft. Unit- und Podman-Integrationstests entfielen bei dieser Dokumentationsänderung.
+
+### Entscheidung 9.8 auf Anforderungen und Speicheroptionen fokussiert
+
+[Abschnitt 9.8](docs/9-architekturentscheidungen.md#98-postgresql-mit-pgvector-als-vektorspeicher) vergleicht PostgreSQL mit pgvector, Qdrant und SQLite mit sqlite-vec aus heutiger Sicht. Historische Details wurden aus dem Abschnitt entfernt. Tabellenstruktur, Querverweise und Diff wurden geprüft. Unit- und Podman-Integrationstests entfielen bei dieser Dokumentationsänderung.
+
+### Alternativen für den lokalen Modelldienst ergänzt
+
+[Abschnitt 9.7](docs/9-architekturentscheidungen.md#97-lokale-referenzumgebung) vergleicht Ollama, LM Studio und llama.cpp aus heutiger Sicht. Die Wahl des Modelldienstes und der Betriebsort von Ollama werden getrennt betrachtet. Tabellenstruktur, Querverweise und Diff wurden geprüft. Unit- und Podman-Integrationstests entfielen bei dieser Dokumentationsänderung.
+
+### Automationsoptionen nach Skriptaufwand und Einsatzfällen bewertet
+
+[Abschnitt 9.7](docs/9-architekturentscheidungen.md#97-lokale-referenzumgebung) bewertet PowerShell, Windows-CMD, Bash und Python für kurze Befehlsfolgen, Dateiimporte und Experimente. Maßgeblich ist der grundsätzliche Umsetzungsaufwand. Tabellenstruktur, Querverweise und Diff wurden geprüft. Unit- und Podman-Integrationstests entfielen bei dieser Dokumentationsänderung.
+
+### Windows-Editionsanforderungen in der Laufzeitabwägung ergänzt
+
+[Abschnitt 9.7](docs/9-architekturentscheidungen.md#97-lokale-referenzumgebung) unterscheidet die Angaben der Hersteller zu Windows Home, WSL2 und Windows-Containern. Querverweis und Diff wurden geprüft. Unit- und Podman-Integrationstests entfielen bei dieser Dokumentationsänderung.
+
+### Heutige Bewertung der Laufzeit- und Automationsoptionen ergänzt
+
+[Abschnitt 9.7](docs/9-architekturentscheidungen.md#97-lokale-referenzumgebung) vergleicht Podman und PowerShell in getrennten Tabellen mit Alternativen für den vorgegebenen Windows-Host. Tabellenstruktur, Querverweise und Diff wurden geprüft. Unit- und Podman-Integrationstests entfielen bei dieser Dokumentationsänderung.
+
+### Entscheidung 9.7 auf die lokale Referenzumgebung fokussiert
+
+[Abschnitt 9.7](docs/9-architekturentscheidungen.md#97-lokale-referenzumgebung) beschreibt den Bedarf an einem einheitlichen lokalen Aufbau und die Rollen von Windows, PowerShell, Podman und Host-Ollama. Historische Details wurden aus dem Abschnitt entfernt. Struktur, Links und Diff wurden geprüft. Unit- und Podman-Integrationstests entfielen bei dieser Dokumentationsänderung.
+
+### Entscheidung 9.6 auf Experimente mit einzelnen RAG-Schritten fokussiert
+
+[Abschnitt 9.6](docs/9-architekturentscheidungen.md#96-zustandslose-evaluationsendpunkte) begründet zustandslose Evaluationsendpunkte mit isolierten Messungen und dem Aufwand vollständiger Pipelineläufe. Historische Details wurden aus dem Abschnitt entfernt. Struktur, Linkziel und Diff wurden geprüft. Unit- und Podman-Integrationstests entfielen bei dieser Dokumentationsänderung.
+
+### Entscheidung 9.5 auf den gemeinsamen RAG-Verarbeitungspfad fokussiert
+
+[Abschnitt 9.5](docs/9-architekturentscheidungen.md#95-rag-orchestrierung-als-einziger-cli-verarbeitungspfad) begründet die gemeinsame Orchestrierung durch die RAG-API mit der Vergleichbarkeit von Aufrufen. Historische Details und TS-09-Verweise wurden aus dem Abschnitt entfernt. Struktur, Links und Diff wurden geprüft. Unit- und Podman-Integrationstests entfielen bei dieser Dokumentationsänderung.
+
+### Entscheidung 9.4 auf das dauerhafte Chunk-ID-Format fokussiert
+
+[Abschnitt 9.4](docs/9-architekturentscheidungen.md#94-herkunft-und-reihenfolge-in-der-chunk-id-abbilden) beschreibt, weshalb Dateistamm und Chunknummer direkt in der ID stehen. Historische Details und TS-23-Verweise wurden aus dem Abschnitt entfernt. Struktur, Links und Diff wurden geprüft. Unit- und Podman-Integrationstests entfielen bei dieser Dokumentationsänderung.
+
+### Entscheidung 9.3 auf Wiederholungsimporte fokussiert
+
+[Abschnitt 9.3](docs/9-architekturentscheidungen.md#93-eventual-consistency-beim-dokumentimport) beschreibt Einzelwrites, Wiederaufnahme und abschließende Bereinigung als dauerhafte Entscheidung. Historische Details und TS-05-Verweise wurden aus dem Abschnitt entfernt. Struktur, Links und Diff wurden geprüft. Unit- und Podman-Integrationstests entfielen bei dieser Dokumentationsänderung.
+
+### Entscheidung 9.2 auf die manuelle Set-Zuordnung fokussiert
+
+[Abschnitt 9.2](docs/9-architekturentscheidungen.md#92-set-konfiguration-manuell-dokumentieren) beschreibt die Zuordnung von Set-ID und tatsächlich verwendeten Verarbeitungsparametern als Voraussetzung für reproduzierbare Vergleiche. Der historische Anlass und die TS-04-Verweise entfallen im Abschnitt. Struktur, Links und Diff wurden geprüft. Unit- und Podman-Integrationstests entfielen bei dieser Dokumentationsänderung.
+
+### Entscheidung 9.1 auf Modell, Set und Importlauf fokussiert
+
+[Abschnitt 9.1](docs/9-architekturentscheidungen.md#91-set-id-unabhängig-von-embeddingmodell-und-importlauf-vergeben) beschreibt die Trennung anhand von Vergleichsversuchen und Wiederholungsimporten. Der historische Anlass und die Übergangsaliase entfallen im Abschnitt. Struktur, Links und Diff wurden geprüft. Unit- und Podman-Integrationstests entfielen bei dieser Dokumentationsänderung.
+
+### Chunktext-Entscheidung aus Kapitel 9 entfernt
+
+Der bisherige Abschnitt 9.2 zur Benennung von `chunktext` wurde entfernt. Die bisherigen Abschnitte 9.3 bis 9.9 sind in [Kapitel 9](docs/9-architekturentscheidungen.md) jetzt als 9.2 bis 9.8 nummeriert. Die Querverweise wurden angepasst. Ältere Changelog-Einträge verwenden die Nummern zum Zeitpunkt des jeweiligen Eintrags. Überschriften, Querverweise und Diff wurden geprüft. Unit- und Podman-Integrationstests entfielen bei dieser Dokumentationsänderung.
+
+### Format der Architekturentscheidungen in den Bearbeitungshinweisen verankert
+
+Der HTML-Kommentar in [Kapitel 9](docs/9-architekturentscheidungen.md) legt Überschriftenformat, Abschnittsfolge, Statuswerte und den Umgang mit historischen Belegen fest. Die neun vorhandenen Einträge wurden gegen das Format geprüft. Unit- und Podman-Integrationstests entfielen bei dieser Dokumentationsänderung.
+
+### Kontext und Entscheidung in Kapitel 9 präzisiert
+
+- **9.1 bis 9.3.** `c97242e` belegt die abweichenden Set-Standardwerte und die gemeinsame Kennung für Importe mit unterschiedlichen Keyword-Providern und Prompts. `6547f36` dokumentiert abgestimmte Standardwerte bei unabhängig konfigurierbarem Modell und Set sowie die durchgängige Benennung als `chunktext`. `3b0566d` grenzt die tatsächlichen Importparameter von den Parametern eines Evaluationsversuchs ab. [Historische Belege](#historische-belege-zu-kapitel-9)
+- **9.4 und 9.5.** `1ab3498` belegt den Abschluss nach Bereinigung des betroffenen Dokuments im Zielset und die Abwägung zu automatischen Sicherungen. `4fa2f85` dokumentiert die Abhängigkeit der Löschabfrage vom ID-Format und den Ausschlag zugunsten direkt lesbarer Chunk-IDs in Abfragen und Berichten. [Importabbrüche](#importabbrüche-als-akzeptiertes-risiko-dokumentiert) · [Chunk-ID-Format](#chunk-id-format-als-architekturentscheidung-dokumentiert)
+- **9.6 und 9.7.** `c97242e` belegt die mehrfach implementierten Verarbeitungsschritte und die auseinanderlaufenden Standardwerte. `2b348bf` und `3df8885` dokumentieren die Delegation, `6c68ccc` die historische Referenz, einheitliche Chunkobjekte und explizite Folgeanfragen. [TS-09-Umstellung](#ts-09-rag-orchestrierung-zentralisiert-und-cli-umgestellt) · [Schrittweise Evaluation](#schrittweise-evaluation-ueber-drei-rag-endpunkte)
+- **9.8 und 9.9.** `281a878` und `8bf4d79` belegen den lokalen Windows-/Podman-Aufbau und den vorgesehenen Betrieb mit lokaler Ollama-Installation. `cf2aca6` belegt die gemeinsame Ablage und die ursprüngliche Vektordimension und Distanzmetrik. Die ursprünglichen Auswahlgründe für Windows, PowerShell, Podman und PostgreSQL mit pgvector bleiben unbekannt. [Referenzumgebung](#referenzumgebung-in-kapitel-9-dokumentiert) · [Vektorspeicher](#randbedingungen-und-wahl-des-vektorspeichers-zugeordnet)
+
+Struktur, Querverweise, Git-Belege und Diff wurden geprüft. Unit- und Podman-Integrationstests entfielen bei dieser Dokumentationsänderung.
+
+### Konsequenzen aller neun Architekturentscheidungen präzisiert
+
+- **9.1 und 9.2.** `6547f36` belegt die koordinierte Schema- und API-Umstellung und die reine Spaltenumbenennung ohne erneute Embedding-Berechnung. Die späteren Schnittstellenänderungen belegen den verpflichtenden Set-Bezug und das Ende der Übergangsaliase. [Set-ID-Pflicht](#set-id-für-einzelabruf-und-suche-verpflichtend) · [Vector-Alias entfernt](#alten-set-id-alias-entfernt) · [RAG-Alias entfernt](#rag-set-id-alias-entfernt)
+- **9.3 bis 9.5.** `3b0566d` und das in `bf23f64` dokumentierte R-01 belegen den manuellen Herkunftsnachweis und die Folgen falscher Zuordnungen. `1ab3498` und R-03 belegen den sichtbaren Zwischenstand und die Wiederaufnahme. Die Dateistamm-Regel belegt Kollisionsbehandlung und den Umgang mit alten IDs. [Wiederaufnahme](#import-nach-abbruch-mit---start-fortsetzen) · [Dateistamm-Kollisionen](#dateistamm-regel-und-akzeptiertes-kollisionsrisiko-dokumentiert) · [Frühere ID-Umstellung](#ts-05-teilweise-umgesetzt-import3-verwendet-pathstem)
+- **9.6 und 9.7.** `2b348bf`, `6c68ccc` und `3df8885` belegen die Abhängigkeit der CLI von der RAG-API und die Verantwortung der Evaluationsaufrufer für die Abfolge und die Übergabe von Zwischenergebnissen. [TS-09-Umstellung](#ts-09-rag-orchestrierung-zentralisiert-und-cli-umgestellt) · [Schrittweise Evaluation](#schrittweise-evaluation-ueber-drei-rag-endpunkte)
+- **9.8 und 9.9.** `281a878` und die Verteilungssicht in `bf23f64` belegen die Voraussetzungen für Podman und den Zugriff auf Host-Ollama. Die Bausteinsicht in `bf23f64` beschreibt die Auswirkungen eines Dimensionswechsels. `47909ca` belegt die Versionsbindung für reproduzierbare Builds und Backup-Kompatibilität. [Laufzeit und Verteilung](#laufzeit--und-verteilungssicht-auf-den-aktuellen-stand-konsolidiert) · [Festgelegte Datenbankversionen](#ts-15--vorgefertigtes-postgresql-image-mit-pgvector)
+
+Struktur, Querverweise, Git-Belege und Diff wurden geprüft. Unit- und Podman-Integrationstests entfielen bei dieser Dokumentationsänderung.
+
+### Optionen in Kapitel 9.3 bis 9.5 präzisiert
+
+- **9.3.** Der ursprüngliche TS-04-Vorschlag in `c97242e` nennt die zu speichernden Parameter, neue Identitäten bei Konfigurationsänderungen und deren Referenzierung in Versuchsergebnissen. `3b0566d` dokumentiert den Beschluss zur manuellen Pflege.
+- **9.4.** Das Importkonzept in `5b84dec` nennt Staging mit aktiver Sicht als möglichen Freigabemechanismus. Der Changelog dokumentiert außerdem die atomare Freigabe eines vollständigen Chunk-Satzes und den späteren Wechsel zu Einzelwrites mit abschließender Bereinigung. `1ab3498` dokumentiert die Gründe gegen automatische Sicherungen. [Atomare Freigabe](#ts-05-für-die-importpipeline-abgeschlossen) · [Wechsel zu Einzelwrites](#ts-05-auf-einzelwrites-und-wiederaufnahme-am-chunk-umgestellt)
+- **9.5.** `5b84dec` dokumentiert die frühere Regel zum ersten Punkt und die Festlegung auf den Dateinamen ohne letzte Erweiterung. `4fa2f85` dokumentiert die Abwägung zur künstlichen ID. Der dort erhaltene TS-23-Vorschlag nennt getrennte Felder im Speicher- und Löschvertrag sowie die nötige Absicherung der Bestandsbereinigung. [Dateistamm-Regel](#dateistamm-regel-und-akzeptiertes-kollisionsrisiko-dokumentiert) · [Entscheidung zum Chunk-ID-Format](#chunk-id-format-als-architekturentscheidung-dokumentiert)
+
+Struktur, Querverweise und Diff wurden geprüft. Unit- und Podman-Integrationstests entfielen bei dieser Dokumentationsänderung.
+
+### Historische Belege zu Kapitel 9
+
+Entscheidungsdaten, Auswahlgründe und Optionen in [Kapitel 9](docs/9-architekturentscheidungen.md) mit Git-Historie und Changelog abgeglichen.
+
+- **9.1 und 9.2.** Commit `6547f36` dokumentiert die unabhängige Set-Kennung mit API-Aliasen für den Übergang sowie die direkte Umbenennung von `metadata` in `chunktext`. Weitere Entwürfe zur Set-Identität und eine Abwägung zum Chunktext-Alias sind unbekannt. [Frühere Änderungen aus der README](#frühere-änderungen-ohne-datumsangabe-in-der-readme)
+- **9.6 und 9.7.** Die Beschlüsse sind erstmals am 22.11.2026 in den Commits `2b348bf` und `6c68ccc` dokumentiert. Der frühere TS-09-Vorschlag in `c97242e` beschreibt gemeinsame Funktionen und Konfigurationsobjekte mit CLI und HTTP als Adaptern. `6c68ccc` begründet einheitliche Chunkobjekte gegenüber reinen Textlisten und beschreibt die historische SQL- und LangChain-Orchestrierung als fachliche Referenz. `analyze.py` wechselte am 26.11.2026 mit `3df8885` auf die Evaluationsendpunkte. [TS-09-Umstellung](#ts-09-rag-orchestrierung-zentralisiert-und-cli-umgestellt) · [Schrittweise Evaluation](#schrittweise-evaluation-ueber-drei-rag-endpunkte) · [Umstellung der Analyse](#analyse-auf-die-rag-evaluationsendpunkte-umgestellt)
+- **9.8.** Die README in `281a878` beschreibt am 12.11.2026 lokale Startbefehle für Windows, PowerShell und Podman und führt Ollama als Teil des Stacks. Der Commit `8bf4d79` vom 14.11.2026 nennt die lokale Ollama-Installation als ausreichend. Der Betriebsnachweis vom 15.11.2026 bestätigt die Nutzung der Windows-Ollama-Hintergrund-App. Das ursprüngliche Entscheidungsdatum und die Auswahlgründe für Windows, PowerShell und Podman bleiben unbekannt. [Historischer Betriebsnachweis](#2026-11-15)
+- **9.9.** Der Initialcommit `cf2aca6` vom 18.08.2025 enthält PostgreSQL mit pgvector in `Vector/Dockerfile` und `Vector/init.sql`. Das Schema enthält HNSW und eine auskommentierte IVFFlat-Indexdefinition. Entscheidungsdatum, Auswahlgründe und Alternativen zur Speichertechnologie bleiben unbekannt.
+
+Struktur, Querverweise und Diff wurden geprüft. Unit- und Podman-Integrationstests entfielen bei dieser Dokumentationsänderung.
+
+### Kapitel 9 in ein einheitliches Entscheidungsformat überführt
+
+Alle neun Architekturentscheidungen haben die Abschnitte Status, Kontext, Optionen, Entscheidung und Konsequenzen. Unbekannte Angaben sind gekennzeichnet. Struktur, Querverweise und Diff wurden geprüft. Unit- und Podman-Integrationstests entfielen bei dieser Dokumentationsänderung.
+
 ### Architekturentscheidungen auf Beschlüsse und Folgen konzentriert
 
 Kapitel 9 führt Entscheidungsstatus, Begründungen und Konsequenzen. Implementierungsdetails und Hinweise auf spätere Anwendungen wurden aus den Entscheidungsbeschreibungen entfernt. Überschriften, Querverweise und Diff wurden geprüft. Unit- und Podman-Integrationstests wurden für diese Textänderung nicht ausgeführt.
@@ -322,7 +447,7 @@ Prüfung: 321 Unit-Tests und 7 isolierte Podman-Tests bestanden. Die Tests prüf
 
 ### TS-13: Gemeinsamer Actuator-Health-Vertrag
 
-RAG-API, Vector-API und Reranker verwenden `/actuator/health`, `/actuator/health/liveness` und `/actuator/health/readiness`. Die bisherigen Health-Routen entfallen. Der Reranker initialisiert das Defaultmodell beim Prozessstart. Vector prüft Datenbank und Schema. RAG prüft die Provider für den Gesamtstatus, seine Readiness bleibt lokal. Das [Fehlerkonzept](docs/8-3-error-handling.md#gemeinsame-health--und-info-endpunkte-ts-13) beschreibt Statusformat, Komponentenausgabe und Zeitbudget.
+RAG-API, Vector-API und Reranker verwenden `/actuator/health`, `/actuator/health/liveness` und `/actuator/health/readiness`. Die bisherigen Health-Routen entfallen. Der Reranker initialisiert das Defaultmodell beim Prozessstart. Vector prüft Datenbank und Schema. RAG prüft die Provider für den Gesamtstatus, seine Readiness bleibt lokal. Die damalige Fassung des Fehlerkonzepts beschreibt Statusformat, Komponentenausgabe und Zeitbudget.
 
 Prüfung: 321 Unit-Tests und 7 isolierte Podman-Tests bestanden. Die Podman-Prüfung umfasste den Reranker-Neustart, den PostgreSQL-Wiederanlauf, die Readiness aller drei APIs und den fachlichen HTTP-Fehlervertrag. Ollama- und vollständige RAG-Ende-zu-Ende-Tests wurden für diese Änderung nicht aktiviert.
 

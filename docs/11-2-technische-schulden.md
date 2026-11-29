@@ -16,7 +16,7 @@ agent_instructions:
 
 # 11.2 Technische Schulden
 
-Das Register enthält den aktuellen Status. Historische Änderungen und Prüfnachweise stehen im [Changelog](../changelog.md). Akzeptierte Risiken stehen in [Kapitel 11.1](11-1-risiken.md).
+Das Register enthält den aktuellen Status. Die ursprünglichen Problembeschreibungen geben den Stand zum Zeitpunkt des Befunds wieder. Die regulären Einstiegspunkte und Schnittstellen stehen in der [Bausteinsicht](5-bausteinsicht.md), die Startbefehle im [README](../README.md). Historische Änderungen und Prüfnachweise stehen im [Changelog](../changelog.md). Akzeptierte Risiken stehen in [Kapitel 11.1](11-1-risiken.md).
 
 ## 11.2.1 Schweregrade
 
@@ -66,7 +66,7 @@ RAG-, Vector- und Reranker-API validierten JSON-Struktur, Feldtypen und Werteber
 
 **Problembeschreibung**
 
-Eine frei vergebene `embedding_set_id` belegt weder die Chunking- und Anreicherungsparameter noch Prompt, Modell oder Normalisierung. Ohne technische Prüfung können unterschiedliche Verarbeitungen im selben Set landen und Chunks überschreiben. Das verbleibende Risiko wird als [R-01](11-1-risiken.md#r-01--manuelle-zuordnung-von-importvarianten--akzeptiertes-risiko) geführt. Die Set-Zuordnung erfolgt manuell gemäß [Architekturentscheidung 9.3](9-architekturentscheidungen.md#93-set-konfiguration-manuell-dokumentieren-21112026).
+Eine frei vergebene `embedding_set_id` belegt weder die Chunking- und Anreicherungsparameter noch Prompt, Modell oder Normalisierung. Ohne technische Prüfung können unterschiedliche Verarbeitungen im selben Set landen und Chunks überschreiben. Das verbleibende Risiko wird als [R-01](11-1-risiken.md#r-01--manuelle-zuordnung-von-importvarianten--akzeptiertes-risiko) geführt. Die Set-Zuordnung erfolgt manuell gemäß [Architekturentscheidung 9.2](9-architekturentscheidungen.md#92-set-konfiguration-manuell-dokumentieren).
 
 ### TS-05 – Chunk-Identität und Importabschluss
 
@@ -77,7 +77,7 @@ Eine frei vergebene `embedding_set_id` belegt weder die Chunking- und Anreicheru
 
 **Problembeschreibung**
 
-[Import3](../Ingest/import3.py), `process_file`, erzeugt IDs aus `basename.split('.')[0]` und laufender Nummer. `rom.band1.txt` und `rom.band2.txt` kollidieren innerhalb derselben Variante. Kürzere Wiederholungsimporte entfernen keine alten überzähligen Chunks. Chunkfehler werden protokolliert; ein zusammenfassender Fehlerstatus fehlt. Quellen werden vermischt; veraltete und neue Inhalte bleiben gemeinsam abrufbar. Ein Teilimport kann als erfolgreicher Lauf erscheinen.
+Die Funktion `process_file` im damaligen Import3 erzeugt IDs aus `basename.split('.')[0]` und laufender Nummer. `rom.band1.txt` und `rom.band2.txt` kollidieren innerhalb derselben Variante. Kürzere Wiederholungsimporte entfernen keine alten überzähligen Chunks. Chunkfehler werden protokolliert; ein zusammenfassender Fehlerstatus fehlt. Quellen werden vermischt; veraltete und neue Inhalte bleiben gemeinsam abrufbar. Ein Teilimport kann als erfolgreicher Lauf erscheinen.
 
 [Importidentität und Abschluss](8-4-importkonzept.md#847-identitaet-wiederholung-und-abschluss) · [Wiederaufnahme](8-4-importkonzept.md#848-fehler-wiederaufnahme-und-metriken)
 
@@ -153,7 +153,7 @@ Einzelabruf, Text- und Vektorsuche verlangen eine Set-ID. Fehlt sie, melden dies
 
 **Problembeschreibung**
 
-[gateway.py](../Ingest/utils/gateway.py) gibt rohe `requests.Response`-Objekte zurück; [keywords.py](../Ingest/utils/keywords.py) kennt weiterhin die jeweiligen Providerformate. Der Gatewayparameter `chunk` wird nicht genutzt. Import3 verwirft die gelieferten Metriken und die Frage. In [RAG](../rag/app.py) definierte Ollama-Endpunktkonstanten steuern die echten Aufrufe nicht; diese verwenden den Resolver. Tests orientieren sich teilweise an den Konstanten. Auch `QUERY` und `NUM_RESULTS` sind dort ungenutzt. Die scheinbar gemeinsame Abstraktion kapselt Providerdetails nicht; Änderungen und Tests können sich auf wirkungslose Konfiguration beziehen.
+Das damalige `gateway.py` gibt rohe `requests.Response`-Objekte zurück; [keywords.py](../Ingest/utils/keywords.py) kennt weiterhin die jeweiligen Providerformate. Der Gatewayparameter `chunk` wird nicht genutzt. Import3 verwirft die gelieferten Metriken und die Frage. In [RAG](../rag/app.py) definierte Ollama-Endpunktkonstanten steuern die echten Aufrufe nicht; diese verwenden den Resolver. Tests orientieren sich teilweise an den Konstanten. Auch `QUERY` und `NUM_RESULTS` sind dort ungenutzt. Die scheinbar gemeinsame Abstraktion kapselt Providerdetails nicht; Änderungen und Tests können sich auf wirkungslose Konfiguration beziehen.
 
 **Lösungsvorschlag**
 
@@ -173,7 +173,7 @@ Der Reranker kann über `/health` das Defaultmodell laden oder auf laufende Mode
 
 **Lösungsvorschlag**
 
-RAG-API, Vector-API und Reranker verwenden die gemeinsamen [Actuator-Endpunkte für Health und Info](8-3-error-handling.md#gemeinsame-health--und-info-endpunkte-ts-13) mit `/actuator/health` für Status und Buildstand sowie `/actuator/info` für Laufzeitinformationen. Der Reranker lädt das Defaultmodell beim Dienststart und veröffentlicht das aktive Modell unabhängig von der Inferenzsperre.
+RAG-API, Vector-API und Reranker verwenden die gemeinsamen [Actuator-Endpunkte für Health und Info](8-3-error-handling.md#gemeinsame-health--und-info-endpunkte) mit `/actuator/health` für Status und Buildstand sowie `/actuator/info` für Laufzeitinformationen. Der Reranker lädt das Defaultmodell beim Dienststart und veröffentlicht das aktive Modell unabhängig von der Inferenzsperre.
 
 ### TS-14 – Fehlerhafte Analyse und unklare Alt-Einstiegspunkte
 
@@ -319,7 +319,7 @@ Die Bausteinsicht nennt noch `snowflake-arctic-embed2` als RAG-Standardfilter un
 
 Dokumentzugehörigkeit und Chunkreihenfolge als explizite Merkmale im Regelwerk für Speicherung und Löschung modellieren. Bei einer Umstellung vorhandene IDs und Set-Zuordnungen berücksichtigen und die Bereinigung für beide Datenstände absichern.
 
-Das bestehende Format ist eine bewusste [Architekturentscheidung](9-architekturentscheidungen.md#95-herkunft-und-reihenfolge-in-der-chunk-id-abbilden-27112026-ts-23).
+Das bestehende Format ist eine bewusste [Architekturentscheidung](9-architekturentscheidungen.md#94-herkunft-und-reihenfolge-in-der-chunk-id-abbilden).
 
 ### TS-24 – Treffer- und Kontextregeln in mehreren RAG-HTTP-Handlern
 

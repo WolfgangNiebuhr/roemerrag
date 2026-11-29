@@ -166,7 +166,7 @@ Gleiche Staemme wie rom.txt und rom.md fuehren innerhalb desselben Sets zu dense
 
 Der Import migriert oder entfernt keine alten Schlüssel, die aus der früheren Erste-Punkt-Regel stammen. Vor einem Wiederholungsimport sind betroffene Bestandsdaten zu prüfen und ihre Bereinigung zu planen.
 
-`Ingest.pipeline` reichert Chunks einzeln an, berechnet ihr Embedding und schreibt sie per `POST /vectors`. Bestätigte Chunks sind sofort abrufbar. Nach einem Abbruch kann der Datenstand neue, alte und überzählige Chunks enthalten. Dieser Zwischenstand ist im Sinne von Eventual Consistency akzeptiert. [Risiko R-03](11-1-risiken.md#r-03--vorübergehend-inkonsistenter-chunkbestand-bei-importabbrüchen), [Architekturentscheidung 9.4](9-architekturentscheidungen.md#94-eventual-consistency-beim-dokumentimport-25112026)
+`Ingest.pipeline` reichert Chunks einzeln an, berechnet ihr Embedding und schreibt sie per `POST /vectors`. Bestätigte Chunks sind sofort abrufbar. Nach einem Abbruch kann der Datenstand neue, alte und überzählige Chunks enthalten. Dieser Zwischenstand ist im Sinne von Eventual Consistency akzeptiert. [Risiko R-03](11-1-risiken.md#r-03--vorübergehend-inkonsistenter-chunkbestand-bei-importabbrüchen), [Architekturentscheidung 9.3](9-architekturentscheidungen.md#93-eventual-consistency-beim-dokumentimport)
 
 Nach dem letzten erfolgreichen Write entfernt `DELETE /chunks` mit `from` gleich Gesamtzahl plus eins überzählige kanonische IDs desselben Dateistamms und Sets. Die Grenze ist die Gesamtzahl der Chunks des aktuellen Inputs, unabhängig vom Startpunkt. Die Aufrufer koordinieren Läufe für dasselbe Dokument und Set.
 

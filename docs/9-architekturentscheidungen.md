@@ -4,75 +4,253 @@ purpose: "Gründe und Konsequenzen wesentlicher Architekturentscheidungen nachvo
 agent_instructions:
   - Dies ist Teil einer  Architekturdokumentation nach Arc42
   - "Nur weitreichende, schwer umkehrbare, riskante oder strittige Entscheidungen aufnehmen. Lokale Entscheidungen beim zuständigen Baustein oder Konzept dokumentieren."
-  - "Je Entscheidung möglichst Datum und Status, Kontext und Kriterien, erwogene Alternativen, Entscheidung und wesentliche Konsequenzen erfassen. Fehlende Informationen als unbekannt kennzeichnen. Abgelöste Entscheidungen als solche markieren und mit der Nachfolgeentscheidung verknüpfen."
-  - "Entscheidungsstatus und Entscheidungsdatum beim jeweiligen Eintrag führen. Konkrete Schnittstellenvorgaben, Abläufe und Bereitstellung in den zuständigen Sichten pflegen. Umsetzungsberichte sowie Änderungs-, Prüf- und Ausrollnachweise ausschließlich in ../changelog.md dokumentieren."
+  - "Jede Entscheidung erhält eine Markdown-Überschrift zweiter Ebene im Format `## 9.<laufende Nummer> <Titel der Architekturentscheidung>`. Bestehende Entscheidungsnummern beibehalten."
+  - "Je Entscheidung genau diese fünf Markdown-Überschriften dritter Ebene in dieser Reihenfolge verwenden: Status, Kontext, Optionen, Entscheidung, Konsequenzen."
+  - "Status: vorgeschlagen, angenommen, abgelehnt, veraltet oder durch eine andere Entscheidung ersetzt. Das belegte Entscheidungsdatum hier angeben. Ist nur die erste Dokumentation oder Nutzung datierbar, diese ausdrücklich so benennen. Ersetzte Entscheidungen mit der Nachfolgeentscheidung verknüpfen."
+  - "Kontext: Anlass, Problemstellung, Anforderungen und relevante Rahmenbedingungen beschreiben."
+  - "Optionen: Die gewählte Lösung und die belegten erwogenen Alternativen mit ihren jeweiligen Vor- und Nachteilen beschreiben. Frühere Umsetzungen und Entwürfe als solche kennzeichnen. Heutige Abwägungen hier aufnehmen und ausdrücklich als heutige Bewertung kennzeichnen."
+  - "Entscheidung: Ausschließlich die dauerhafte Festlegung und ihre belegte Begründung festhalten."
+  - "Konsequenzen: Wesentliche Vorteile, Nachteile, Risiken, Einschränkungen und Folgeaufwände beschreiben. Historische Umstellungsfolgen als solche kennzeichnen."
+  - "Historische Angaben anhand der Git-Historie und des Changelogs prüfen. Fehlende Informationen als unbekannt kennzeichnen. Bei Bedarf auf die Belege verweisen."
+  - "Konkrete Schnittstellenvorgaben, Abläufe und Bereitstellung in den zuständigen Sichten pflegen. Umsetzungsberichte sowie Änderungs-, Prüf- und Ausrollnachweise ausschließlich in ../changelog.md dokumentieren."
 
 -->
 
 # 9 Architekturentscheidungen
 
-## 9.1 Modell und Embedding-Set trennen (21.11.2026, TS-01)
+## 9.1 Set-ID unabhängig von Embeddingmodell und Importlauf vergeben
 
-**Status** · entschieden
+### Status
 
-`embedding_set_id` kennzeichnet Vektoren aus einer gemeinsamen Verarbeitungsvariante. Die Kennung ist unabhängig vom Modellnamen und vom einzelnen Ausführungslauf. Dadurch können Wiederholungsimporte dasselbe Set nutzen und unterschiedliche Verarbeitungsvarianten mit demselben Modell getrennt ausgewertet werden.
+Angenommen am 21.11.2026.
 
-Modell und Set müssen unabhängig konfigurierbar sein. Die APIs verwenden `embedding_set_id`, die CLI verwendet `--embedding-set-id`. Nur die Zeilenzählung kann ohne Set-ID alle Sets umfassen. Die RAG-API verwendet ohne Angabe das konfigurierte Standard-Set. Die Parameterzuordnung erfolgt gemäß Abschnitt 9.3.
+### Kontext
 
-## 9.2 Chunktext explizit benennen (21.11.2026)
+Für Vergleichsversuche müssen unterschiedliche Verarbeitungsvarianten mit demselben Embeddingmodell getrennt abrufbar sein. Zugleich soll ein Wiederholungsimport mit unveränderter Verarbeitung denselben Bestand aktualisieren können.
 
-**Status** · entschieden
+### Optionen
 
-Der zur Kontextbildung verwendete Text trägt durchgängig den Namen `chunktext`, damit SQL, Vector-API, Import, Retrieval, Reranking und Analyse dasselbe Feld eindeutig benennen. `/find` durchsucht dieses Feld mit `ILIKE`. Die Entscheidung sieht keinen Kompatibilitätsalias vor und erfordert deshalb eine koordinierte Anpassung externer API-Clients.
+Eine eigenständige Set-ID bleibt über Wiederholungsimporte hinweg verwendbar und erfordert eine separate Zuordnung zu den Verarbeitungsparametern.
 
-## 9.3 Set-Konfiguration manuell dokumentieren (21.11.2026)
+### Entscheidung
 
-**Status** · entschieden
+Das Embeddingmodell berechnet die Vektoren, die `embedding_set_id` kennzeichnet den Bestand einer Verarbeitungsvariante, und ein Importlauf bezeichnet einen einzelnen Verarbeitungsvorgang. Modell und Set sind unabhängig konfigurierbar.
 
-Die Zuordnung von Verarbeitungsparametern zu `embedding_set_id` wird ausschließlich im [Set-ID-Verzeichnis, Abschnitt 8.2](8-2-embedding-sets.md) gepflegt. Die Entscheidung ersetzt den Vorschlag aus TS-04 zur technischen Absicherung der Set-Zuordnung. Sie sieht keine zusätzliche technische Speicherung, Konfigurationsprüfung oder automatische Vergabe von Set-Identitäten vor.
+### Konsequenzen
 
-Vor neuen Imports werden Set-ID und tatsächliche Parameter manuell dokumentiert; bei geänderter Verarbeitung wird eine neue Kennung gewählt. Historisch unbekannte Angaben bleiben als unbekannt gekennzeichnet. Vorhandene Daten bleiben erhalten. Die Möglichkeit einer versehentlichen Vermischung oder Überschreibung bei falsch gewählter Kennung wird als [Risiko R-01](11-1-risiken.md#r-01--manuelle-zuordnung-von-importvarianten--akzeptiertes-risiko) bewusst akzeptiert. Die Dokumentation verhindert solche Fehler nicht technisch.
+Chunk-ID und Set-ID bilden gemeinsam den Speicherschlüssel. Dieselbe Chunk-ID kann in mehreren Sets vorkommen. Einzelabruf und Suche sind jeweils auf ein Set beschränkt. Das für die Suche verwendete Embeddingmodell muss zur Verarbeitung des gewählten Sets passen. Das Verfahren zur Zuordnung beschreibt [Entscheidung 9.2](#92-set-konfiguration-manuell-dokumentieren).
 
-## 9.4 Eventual Consistency beim Dokumentimport (25.11.2026)
+## 9.2 Set-Konfiguration manuell dokumentieren
 
-**Status** · entschieden
+### Status
 
-Der Import schreibt Chunks einzeln und macht bestätigte Chunks sofort abrufbar. Nach einem Abbruch bleiben diese Chunks erhalten. Der vorgesehene Datenstand wird erst mit dem erfolgreichen Abschluss einschließlich Bereinigung erreicht. Wiederaufnahme und Bereinigung sind im [Importkonzept](8-4-importkonzept.md#847-identitaet-wiederholung-und-abschluss) festgelegt.
+Angenommen am 21.11.2026.
 
-Eine automatische Sicherung der bisherigen Chunks vor jedem Wiederholungsimport ist fachlich nicht erforderlich. Für die Importversuche zählt der vollständig verarbeitete Zielstand. Der vorherige Stand lässt sich bei Bedarf aus der ursprünglichen Eingabe mit der zugehörigen Konfiguration erneut importieren. Automatische Sicherungen würden bei den häufigen Wiederholungen zusätzliche Lese- und Schreibvorgänge verursachen und die Laufzeit aus Projektsicht zu stark erhöhen. Der vorübergehend gemischte Datenstand wird daher bewusst akzeptiert. [Risiko R-03](11-1-risiken.md#r-03--vorübergehend-inkonsistenter-chunkbestand-bei-importabbrüchen)
+### Kontext
 
-## 9.5 Herkunft und Reihenfolge in der Chunk-ID abbilden (27.11.2026, TS-23)
+Für reproduzierbare Vergleiche muss nachvollziehbar sein, mit welchen Parametern die Chunks und Vektoren eines Sets erzeugt wurden. Aus der frei vergebenen Set-ID lassen sich diese Parameter allein nicht ableiten.
 
-**Status** · entschieden
+### Optionen
 
-Bei der Auswertung muss jederzeit direkt an der Chunk-ID erkennbar sein, aus welchem Dokument ein Treffer stammt und wo er ungefähr im Dokument liegt. Die ID behält deshalb das Format `<Dateistamm>-<Chunknummer>`. Der Dateistamm bezeichnet den Dateinamen ohne die letzte Erweiterung. Die bei 1 beginnende Chunknummer gibt die Reihenfolge im Dokument für den jeweiligen Import an. Beispielsweise bezeichnet `rom.band1-17` den 17. Chunk aus `rom.band1.txt`. [Importkonzept 8.4](8-4-importkonzept.md#847-identitaet-wiederholung-und-abschluss)
+- Die Zuordnung manuell dokumentieren. Das spart zusätzliche Speicherung und Prüfmechanismen, erfordert aber sorgfältige Pflege.
+- Die Konfiguration technisch speichern und Änderungen über neue Identitäten abbilden. Das macht Varianten technisch unterscheidbar und erfordert zusätzliche Speicherung und Zuordnungslogik.
 
-Eine künstliche ID mit separat gespeicherter Dokumentkennung und Chunknummer wurde erwogen. Für diese Anwendung müssten viele Abfragen und Reports dann zusätzliche Felder abrufen und ausgeben, um die Herkunft und ungefähre Position eines Treffers sichtbar zu machen.
+### Entscheidung
 
-Import und Löschabfrage verwenden das Format gemeinsam. Eine spätere Formatänderung muss deshalb beide Bausteine und bestehende IDs berücksichtigen. Der Dateistamm muss innerhalb eines Embedding-Sets eindeutig sein. [TS-23](11-2-technische-schulden.md#ts-23--dokumentzugehörigkeit-an-das-format-der-chunk-id-gekoppelt) · [Risiko R-02](11-1-risiken.md#r-02-dateistamm-als-dokumentidentitaet)
+Vor dem Import werden die Set-ID und die tatsächlich verwendeten Verarbeitungsparameter ausschließlich im Set-ID-Verzeichnis manuell zugeordnet. Geänderte Verarbeitung erhält eine neue Set-ID. Suchmetrik, Trefferzahl, Reranker und Antwortmodell gehören zum jeweiligen Evaluationsversuch. [Set-ID-Verzeichnis](8-2-embedding-sets.md)
 
-## 9.6 RAG-Orchestrierung als einziger CLI-Verarbeitungspfad (TS-09)
+### Konsequenzen
 
-**Status** · entschieden
+Evaluationen nennen die verwendete Set-ID. Unbekannte Parameter bleiben als solche gekennzeichnet. Eine falsche Zuordnung kann Vergleiche schwer reproduzierbar machen, Varianten vermischen oder Chunks überschreiben. Dieses Risiko wird akzeptiert. [Risiko R-01](11-1-risiken.md#r-01--manuelle-zuordnung-von-importvarianten--akzeptiertes-risiko)
 
-Die RAG-API ist der gemeinsame Verarbeitungspfad, damit CLI und HTTP-Aufrufer dieselbe fachliche Verarbeitung nutzen. `interact.py` delegiert an `/process` und bleibt für Argumentprüfung, Darstellung und Dateiexport zuständig. `analyze.py` delegiert Retrieval, Distanzdiagnostik und Generierung an die Evaluationsendpunkte derselben API.
+## 9.3 Eventual Consistency beim Dokumentimport
 
-Reranking und Modellwahl sind explizite API-Optionen. Ohne Reranking-Option bleibt Reranking für `/process` deaktiviert. Ursprüngliche und ausgewählte Treffer stehen in getrennten Antwortfeldern. Antwortmodell und weitere Schnittstellenvorgaben sind in der [Bausteinsicht](5-bausteinsicht.md#532-rag-api) festgelegt. Der synchrone Aufruf bietet kein Fortschrittsstreaming. Bei späteren Providerfehlern entfällt der CLI-Export.
+### Status
 
-## 9.7 Stateless Evaluationsendpunkte
+Angenommen am 25.11.2026.
 
-**Status** · entschieden
+### Kontext
 
-Die drei `/evaluate`-Endpunkte sind zustandslose RAG-HTTP-Adapter. Einheitliche Chunkobjekte erhalten Identität, Distanzen und Scores über die Schritte hinweg. `next_request` übergibt Frage, Ergebnisse und Folgeparameter explizit, damit gespeicherte Zwischenergebnisse für getrennte Versuchsreihen ausreichen. Die Adapter verwenden gemeinsame Providerfunktionen, um einen zweiten fachlichen Verarbeitungskern zu vermeiden. Die frühere SQL- und LangChain-Orchestrierung war eine verworfene Alternative.
+Ein Wiederholungsimport soll den Chunkbestand eines Dokuments im gewählten Set vollständig aktualisieren. Liefert er weniger Chunks, müssen die überzähligen alten Chunks entfernt werden. Bei einem Abbruch soll sich der Import fortsetzen lassen, ohne bereits bestätigte Chunks erneut zu verarbeiten.
 
-## 9.8 Lokale Referenzumgebung
+### Optionen
 
-**Status** · entschieden. Entscheidungsdatum, Auswahlgründe und erwogene Alternativen sind nicht dokumentiert.
+- Einzelwrites mit abschließender Bereinigung machen bestätigte Chunks sofort abrufbar. Nach einem Abbruch kann der Bestand vorübergehend gemischt sein.
+- Eine atomare Freigabe hält den bisherigen vollständigen Bestand bis zur Freigabe abrufbar und erfordert Unterstützung im Datenbankschema.
+- Einzelwrites um eine automatische Sicherung ergänzen. Das ermöglicht die Wiederherstellung des vorherigen Bestands und verlängert den Import durch zusätzliche Lese- und Schreibvorgänge.
 
-Windows mit PowerShell ist die dokumentierte Referenz für Einrichtung und Start. Podman betreibt die lokalen Container und die isolierten Integrationsumgebungen. Ollama stellt die lokalen Modelle bereit und läuft in der Referenzumgebung außerhalb der Container. Für weitere Plattformen sind der Betrieb gesondert nachzuweisen und die Startanleitungen anzupassen. [Randbedingungen](2-randbedingungen.md) · [Verteilungssicht](7-verteilungssicht.md)
+### Entscheidung
 
-## 9.9 PostgreSQL mit pgvector als Vektorspeicher
+Der Import schreibt Chunks einzeln und entfernt nach Bestätigung aller Schreibvorgänge überzählige Chunks desselben Dokuments im selben Set. Mit der Bereinigung ist der Import abgeschlossen. Vorübergehend gemischte Bestände werden akzeptiert. Eine automatische Sicherung pro Wiederholungsimport entfällt, da sich der vorherige Stand bei Bedarf aus der ursprünglichen Eingabe und Konfiguration erneut importieren lässt.
 
-**Status** · entschieden. Entscheidungsdatum, Auswahlgründe und erwogene Alternativen sind nicht dokumentiert.
+### Konsequenzen
 
-PostgreSQL mit pgvector ist der Vektorspeicher für Chunktexte, Set-Kennungen und Embeddings. Die Wahl bindet Speicherung und Ähnlichkeitssuche an den Vektortyp, die Distanzoperatoren und die Indizes von pgvector. Bei einem Wechsel der Speichertechnologie sind bestehende Daten zu erhalten und die Suchsemantik zu berücksichtigen. [Regeln für Speicherung und Suche](5-bausteinsicht.md#regeln-für-speicherung-und-suche)
+Nach einem Abbruch bleiben bestätigte Chunks erhalten. Mit derselben Eingabe, Konfiguration und Set-ID lässt sich der Import an der gemeldeten Chunknummer fortsetzen oder die Bereinigung separat nachholen. Vergleichsmessungen für den betroffenen Bestand erfolgen erst nach erfolgreichem Abschluss. [Importkonzept](8-4-importkonzept.md#847-identitaet-wiederholung-und-abschluss) · [Risiko R-03](11-1-risiken.md#r-03--vorübergehend-inkonsistenter-chunkbestand-bei-importabbrüchen)
+
+## 9.4 Herkunft und Reihenfolge in der Chunk-ID abbilden
+
+### Status
+
+Angenommen am 27.11.2026.
+
+### Kontext
+
+Bei der Auswertung von Treffern müssen das Ursprungsdokument und die ungefähre Position darin direkt aus der Chunk-ID erkennbar sein.
+
+### Optionen
+
+- Dateistamm und Chunknummer in der ID führen. Abfragen und Berichte können daraus Herkunft und Reihenfolge ablesen. Import und Löschabfrage sind an das Format gebunden.
+- Eine künstliche ID verwenden und Dokumentkennung sowie Chunknummer separat speichern. Die Löschabfrage kann dann die separaten Felder verwenden. Abfragen und Berichte müssen diese zusätzlich abrufen und anzeigen.
+
+### Entscheidung
+
+Die Chunk-ID hat das Format `<Dateistamm>-<Chunknummer>`. Der Dateistamm ist der Dateiname ohne die letzte Erweiterung. Die Nummer gibt die Reihenfolge im Import an und beginnt bei 1. So bezeichnet `rom.band1-17` den 17. Chunk aus `rom.band1.txt`. [Importkonzept](8-4-importkonzept.md#847-identitaet-wiederholung-und-abschluss)
+
+### Konsequenzen
+
+Der Dateistamm muss innerhalb eines Embedding-Sets eindeutig sein. Dateien mit demselben Stamm können im selben Set Chunks gegenseitig überschreiben oder gemischte Restbestände hinterlassen. Kollidierende Quellen werden umbenannt oder getrennten Sets zugeordnet. [Risiko R-02](11-1-risiken.md#r-02-dateistamm-als-dokumentidentitaet)
+
+Wiederholungsimporte können dieselben Chunk-IDs verwenden. Eine Formatänderung muss den Import, die Löschabfrage und bestehende IDs berücksichtigen.
+
+## 9.5 RAG-Orchestrierung als einziger CLI-Verarbeitungspfad
+
+### Status
+
+Angenommen. Erstmals dokumentiert am 22.11.2026.
+
+### Kontext
+
+RAG-Versuche über CLI und HTTP müssen bei gleicher wirksamer Konfiguration fachlich vergleichbar sein. Abweichende Standardwerte oder Verarbeitungsregeln würden den Einfluss einzelner Versuchsparameter verschleiern.
+
+### Optionen
+
+- Getrennte Verarbeitungspfade ermöglichen unabhängige Abläufe und erfordern die Pflege gemeinsamer Regeln an mehreren Stellen.
+- Gemeinsame Funktionen und Konfigurationsobjekte vereinheitlichen einzelne Schritte. Die Aufrufwege müssen den Ablauf weiterhin selbst koordinieren.
+- Die gemeinsame Orchestrierung über die RAG-API bündelt Ablauf und Standardwerte. Die CLI benötigt dafür eine erreichbare RAG-API.
+
+### Entscheidung
+
+Die RAG-API orchestriert Embedding, Retrieval, optionales Reranking und Generierung für alle Aufrufer. `interact.py` nutzt `/process`, `analyze.py` die Evaluationsendpunkte aus [Entscheidung 9.6](#96-zustandslose-evaluationsendpunkte). Versuchsparameter werden explizit übergeben.
+
+### Konsequenzen
+
+`interact.py` prüft Argumente, stellt Ergebnisse dar und exportiert sie. Änderungen an der fachlichen Verarbeitung gelten für alle Aufrufer der RAG-API. Der synchrone CLI-Aufruf bietet kein Fortschrittsstreaming. Bei einem Providerfehler während der Verarbeitung entfällt der Export. [Bausteinsicht](5-bausteinsicht.md#532-rag-api)
+
+## 9.6 Zustandslose Evaluationsendpunkte
+
+### Status
+
+Angenommen. Erstmals dokumentiert am 22.11.2026.
+
+### Kontext
+
+Retrieval, Reranking und Generierung müssen sich einzeln untersuchen und messen lassen. Experimente sollen denselben Schritt mit gespeicherten Zwischenergebnissen wiederholen können, um den Einfluss einzelner Parameter zu beurteilen.
+
+### Optionen
+
+- Die gesamte RAG-Pipeline pro Versuch ausführen. Das eignet sich für Ende-zu-Ende-Messungen. Bei Messungen einzelner Schritte kosten die übrigen Schritte zusätzliche Laufzeit und können bei tokenbasierter Abrechnung zusätzliche Kosten verursachen.
+- Zustandslose Endpunkte für einzelne Schritte bieten isolierte Messungen ohne erneute Ausführung der übrigen Schritte.
+
+### Entscheidung
+
+Retrieval, Reranking und Generierung sind über eigene zustandslose Evaluationsendpunkte aufrufbar. Sie nutzen die gemeinsame RAG-Verarbeitung. Jede Anfrage enthält die Eingaben für ihren Schritt, sodass der Server keinen Sitzungszustand speichern muss.
+
+### Konsequenzen
+
+Aufrufer steuern die Abfolge und verwalten die Zwischenergebnisse. Einheitliche Chunkobjekte erhalten dabei die Chunk-ID, Distanzen und vorhandene Scores.
+
+## 9.7 Lokale Referenzumgebung
+
+### Status
+
+Angenommen.
+
+### Kontext
+
+Einrichtung, Betrieb und isolierte Integrationstests brauchen einen einheitlichen lokalen Referenzaufbau. Dazu gehören die Ausführung der Projektcontainer und ein erreichbarer Modelldienst für Embedding und Textgenerierung. Windows ist als Host vorgegeben. [Technische Randbedingungen in Kapitel 2](2-randbedingungen.md#21-technische-randbedingungen)
+
+### Optionen
+
+**Container-Laufzeit**
+
+| Option | Vorteile | Nachteile |
+|---|---|---|
+| Podman mit WSL2 (gewählt) | Der gemeinsame Pod ermöglicht interne Aufrufe über `127.0.0.1`. Startanleitung und isolierte Integrationstests sind auf diesen Aufbau abgestimmt. | Eine Podman-Machine ist erforderlich. Der Zugriff auf Host-Ollama muss über die Windows-/WSL-Grenze eingerichtet werden. [Verteilungssicht](7-verteilungssicht.md) |
+| Docker Desktop mit WSL2 und Compose | Compose beschreibt Dienste, Netze und Volumes gemeinsam. Host-Ollama ist aus Containern über `host.docker.internal` adressierbar. | Ein üblicher Compose-Aufbau verwendet Dienstnamen für interne Aufrufe. Der gemeinsame Pod, die Start- und Testabläufe sowie Portbindungen und der Umgang mit Bestandsvolumes müssten angepasst werden. [Compose-Netzwerk](https://docs.docker.com/compose/how-tos/networking) · [Docker Desktop-Hostzugriff](https://docs.docker.com/desktop/features/networking/networking-how-tos/) |
+| Docker Engine mit Compose in einer eigenen WSL2-Distribution | Linux-naher Containerbetrieb ohne Docker Desktop. Dienste, Netze und Volumes lassen sich in Compose beschreiben. | Distribution und Engine müssen eigenständig gepflegt werden. Zusätzlich zur Compose-Umstellung wären Windows-Portfreigaben und der Zugriff auf Host-Ollama zu prüfen. [Docker Engine](https://docs.docker.com/engine/install/) · [WSL-Integration](https://learn.microsoft.com/en-us/windows/dev-environment/wsl-interop) |
+
+Podman dokumentiert WSL2 für alle Windows-Editionen einschließlich Home, sofern die Systemvoraussetzungen erfüllt sind. Docker Desktop nennt Home für Linux-Container, führt Home in der WSL2-Systemanforderungsliste jedoch nicht ausdrücklich auf. Für Windows-Container verlangt Docker Desktop Pro oder Enterprise. Römer-RAG benötigt Linux-Container. [Podman-Voraussetzungen](https://podman-desktop.io/docs/installation/windows-install) · [Docker Desktop-Voraussetzungen](https://docs.docker.com/desktop/setup/install/windows-install/) · [Microsoft WSL-FAQ](https://learn.microsoft.com/en-us/windows/wsl/faq)
+
+Für dieses Projekt wiegt der geprüfte Pod-Betrieb mit wiederverwendbaren Testabläufen schwerer als der Gewinn durch eine deklarative Compose-Konfiguration.
+
+**Start- und Betriebsautomation**
+
+Die Automation umfasst Einrichtung, Start und Statusprüfungen ebenso wie Dateiimporte und reproduzierbare Experimente. Bewertet wird der Aufwand, vom interaktiven Einzelaufruf zu einem Skript zu gelangen, das mehrere Dateien oder Parameter verarbeitet, Ergebnisse ablegt und auf Fehler reagiert.
+
+| Option | Vorteile | Nachteile |
+|---|---|---|
+| PowerShell auf Windows (gewählt) | Geringer Aufwand für interaktive Aufrufe, Windows-Dateien und Host-Dienste. Schleifen, Objekt-Pipelines und HTTP-/JSON-Funktionen halten Skripte für Dateiimporte, Versuchsreihen und Ergebnisexport kompakt. | Bei Aufrufen externer Programme erfordern Argumentübergabe und Fehlerprüfung besondere Aufmerksamkeit. Bedingte Ketten mit `&&` setzen PowerShell 7 voraus. [PowerShell-Pipelines](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_pipelines) · [Bedingte Befehlsketten](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_pipeline_chain_operators) |
+| Windows-CMD (`cmd.exe`) | Geringer Aufwand für Einzelaufrufe und kurze Ketten mit Umleitung oder `&&`. Windows-Programme und Dateien sind direkt erreichbar. | Batch-Schleifen, Variablenexpansion, Quoting und Fehlerbehandlung werden bei mehreren Dateien oder Parameterkombinationen aufwendiger. Strukturierte Ergebnisse wie JSON erfordern typischerweise zusätzliche Werkzeuge. |
+| Bash in WSL2 | Kurze Befehlsfolgen, Text-Pipelines und Schleifen über Dateien oder Parameter lassen sich kompakt schreiben. Linux-Werkzeuge eignen sich für die Verarbeitung von Versuchsergebnissen. | Windows-Pfade, Host-Dienste und Aufrufe von Windows-Programmen erfordern an der WSL-Grenze zusätzliche Arbeit. Für strukturierte Daten braucht Bash üblicherweise Werkzeuge wie `jq`. [WSL-Integration](https://learn.microsoft.com/en-us/windows/dev-environment/wsl-interop) |
+| Python | Für wiederholbare Import- und Versuchsreihen lassen sich Dateizugriffe, Parameterkombinationen, JSON/CSV, Protokollierung und Fehlerbehandlung strukturiert umsetzen und testen. | Für kurze ad-hoc-Befehlsfolgen ist der Aufwand höher. Ein Skript muss externe Prozesse, Argumente, Ausgaben und Fehler explizit behandeln. Windows-spezifische Betriebsaufrufe bleiben erforderlich. |
+
+Für die Mischung aus interaktiven Aufrufen, Dateiimporten und automatisierten Versuchsreihen bietet PowerShell auf dem Windows-Host den geringsten Zusatzaufwand.
+
+**Modelldienst**
+
+Der lokale Modelldienst muss Embeddings für Import und Suche sowie Text für Anreicherung und Antwortgenerierung liefern. Für Versuchsreihen müssen sich die verwendeten Modelle gezielt auswählen lassen.
+
+| Option | Vorteile | Nachteile |
+|---|---|---|
+| Ollama auf Windows (gewählt) | Native Windows-Installation mit Modellverwaltung und HTTP-API für Embeddings, Chat und Textgenerierung. Eine lokale Instanz deckt die Modellaufrufe von Import und RAG ab. | Import und RAG sind an Ollamas Anfrage- und Antwortformate gebunden. Der Dienst und seine Modelle müssen auf dem Host verfügbar sein. [Ollama für Windows](https://docs.ollama.com/windows) · [Ollama-API](https://docs.ollama.com/api/introduction) |
+| LM Studio | Lokaler Betrieb auf Windows mit grafischer Modellverwaltung sowie CLI und Headless-Betrieb. Die OpenAI-kompatible API bietet Chat und Embeddings. | Für die Ollama-spezifischen Aufrufe in Import und RAG wäre eine Anbindung an die andere API nötig. Modellverfügbarkeit und Vergleichbarkeit der Messwerte müssten geprüft werden. [LM Studio Developer Docs](https://lmstudio.ai/docs/developer) |
+| `llama-server` aus llama.cpp | Windows-Builds und ein per Kommandozeile konfigurierbarer Server für lokale GGUF-Modelle. OpenAI-kompatible Endpunkte für Chat und Embeddings eignen sich für skriptgesteuerte Versuche. | Auswahl der Modellartefakte und Konfiguration der Serverprozesse liegen beim Betreiber. Für Embedding- und Generierungsmodelle kann eine getrennte Serverkonfiguration nötig sein. Die Ollama-spezifischen Aufrufe müssten angepasst werden. [llama.cpp-Installation](https://github.com/ggml-org/llama.cpp/blob/master/docs/install.md) · [Server-Dokumentation](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md) |
+
+Bei einem Wechsel des Modelldienstes ist zu prüfen, ob Suchvektoren mit den gespeicherten Embeddings kompatibel bleiben. Eine übereinstimmende Vektordimension allein belegt diese Kompatibilität nicht. Ändert sich die Verarbeitung, gilt die Regel zur neuen Set-ID aus [Entscheidung 9.2](#92-set-konfiguration-manuell-dokumentieren).
+
+Der Nutzen eines Serverwechsels rechtfertigt für dieses Projekt den Aufwand für API-Anbindung und Kompatibilitätsprüfung derzeit nicht.
+
+**Betriebsort von Ollama**
+
+- Ollama auf dem Host betreiben. Importwerkzeuge und RAG-Container können dieselbe Instanz nutzen. Der Projektstack lässt sich unabhängig vom Modelldienst neu starten. Ollama muss aus den Projektcontainern erreichbar sein.
+- Ollama als Teil des Container-Stacks betreiben. Das bündelt den Start der Dienste und erfordert einen zusätzlichen Container.
+
+Im lokalen Einzelplatzbetrieb ist der unabhängige Neustart des Projektstacks wichtiger als ein gemeinsamer Start mit dem Modelldienst.
+
+### Entscheidung
+
+PowerShell dient auf dem Windows-Host als Referenz für Einrichtung, Betrieb und Versuche. Podman betreibt die Projektcontainer und die isolierten Testumgebungen. Ollama läuft als Modelldienst auf dem Windows-Host.
+
+### Konsequenzen
+
+Der Referenzaufbau setzt eine Podman-Machine unter WSL2 voraus. Ollama und die Modelle werden auf dem Host verwaltet. Isolierte Integrationstests verwenden eigene Podman-Ressourcen und greifen bei aktivierter Ollama-Integration auf den Modelldienst am Host zu. Weitere Plattformen erfordern einen eigenen Betriebsnachweis und angepasste Startanleitungen. [Verteilungssicht](7-verteilungssicht.md)
+
+## 9.8 PostgreSQL mit pgvector als Vektorspeicher
+
+### Status
+
+Angenommen.
+
+### Kontext
+
+Die Vector-API muss Chunktexte und Embeddings dauerhaft je Chunk und Set zuordnen. Für Experimente soll sich die Ähnlichkeitssuche auf das gewählte Set und bei Bedarf auf Metadaten einzelner Chunks einschränken lassen, etwa auf Quelle, Abschnitt oder Schlagwörter. Die Distanzwerte müssen vergleichbar bleiben. Wiederholungsimporte müssen Chunks gezielt aktualisieren und überzählige Einträge entfernen können.
+
+### Optionen
+
+**Heutige Bewertung**
+
+| Option | Vorteile | Nachteile |
+|---|---|---|
+| PostgreSQL mit pgvector (gewählt) | SQL kombiniert Set- und Chunk-Metadatenfilter mit Teilstringsuche und Vektordistanzen. Zusammengesetzte Schlüssel und Transaktionen unterstützen die Bestandspflege. Exakte und approximative Vektorsuche sind möglich. | PostgreSQL und die Erweiterung müssen betrieben und bei Updates aufeinander abgestimmt werden. Approximative Suche mit selektiven Filtern kann zusätzliche Index- oder Sucheinstellungen erfordern. [pgvector](https://github.com/pgvector/pgvector) |
+| Qdrant | Spezialisierter Vektordienst. Chunktext, Set-Zuordnung und Chunk-Metadaten lassen sich als Payload am Vektor speichern. Payload-Filter und -Indizes unterstützen kombinierte Filter nach Set und Metadaten. | Ein eigener Dienst ist erforderlich. Zusammengesetzte Chunk-/Set-Identität, Teilstringsuche und Bereinigung müssten mit der Qdrant-API abgebildet werden. Distanzwerte und Trefferreihenfolge wären mit den bisherigen Messungen abzugleichen. [Qdrant-Filter](https://qdrant.tech/documentation/search/filtering/) |
+| SQLite mit sqlite-vec | Eingebettete Datenbankdatei für den lokalen Betrieb. Die Erweiterung unterstützt Vektoren sowie Metadaten und Partitionsschlüssel für die Suche. | Die Erweiterung ist vor Version 1. Filteroperatoren in der Vektorsuche sind eingeschränkt. Die Kombination aus Set-Filter, Distanzberechnung und Bestandsbereinigung müsste für den Projektbestand geprüft werden. [sqlite-vec](https://github.com/asg017/sqlite-vec) · [Architektur der Erweiterung](https://github.com/asg017/sqlite-vec/blob/main/ARCHITECTURE.md) |
+
+Für dieses Projekt wiegt die Kombination aus flexiblen Chunk-Metadatenfiltern, Text- und Vektorsuche sowie transaktioneller Bestandspflege schwerer als die Spezialisierung von Qdrant oder der geringere Betriebsaufwand von SQLite.
+
+### Entscheidung
+
+Die Vector-API verwendet PostgreSQL mit pgvector als gemeinsamen Speicher für Chunktexte, Set-Zuordnungen und Embeddings. [Regeln für Speicherung und Suche](5-bausteinsicht.md#regeln-für-speicherung-und-suche)
+
+### Konsequenzen
+
+Neuaufbau und Wiederherstellung benötigen kompatible PostgreSQL- und pgvector-Versionen. Ein Dimensionswechsel betrifft Schema, Indizes, Validierung und vorhandene Embeddings. Bei einem Technologiewechsel sind der Bestand zu übernehmen und Suchsemantik sowie Distanzwerte für Vergleichsmessungen zu prüfen.

@@ -11,13 +11,13 @@ agent_instructions:
 
 # 8.2 Zuordnung von Embedding-Sets und Verarbeitungsparametern
 
-Stand: 21.11.2026. Dieses manuell gepflegte Verzeichnis ordnet `embedding_set_id` den Parametern der Datenaufbereitung zu. Die Entscheidung zur manuellen Pflege steht in [Abschnitt 9.3](9-architekturentscheidungen.md#93-set-konfiguration-manuell-dokumentieren-21112026); das bewusst verbleibende Risiko beschreibt [R-01](11-1-risiken.md#r-01--manuelle-zuordnung-von-importvarianten--akzeptiertes-risiko).
+Stand: 21.11.2026. Dieses manuell gepflegte Verzeichnis ordnet `embedding_set_id` den Parametern der Datenaufbereitung zu. Die Entscheidung zur manuellen Pflege steht in [Abschnitt 9.2](9-architekturentscheidungen.md#92-set-konfiguration-manuell-dokumentieren); das bewusst verbleibende Risiko beschreibt [R-01](11-1-risiken.md#r-01--manuelle-zuordnung-von-importvarianten--akzeptiertes-risiko).
 
 ## Pflege und Aussagekraft
 
 Vor einem Import die tatsächlich verwendeten Parameter und die Set-ID hier eintragen. Ändern sich Chunking, Anreicherung, Prompts, Embeddingmodell oder Normalisierung, manuell eine neue Set-ID vergeben und einen neuen Eintrag anlegen. Bestehende Zuordnungen nicht nachträglich auf eine andere Konfiguration umdeuten. Wiederholungsimporte mit gleicher Verarbeitung dürfen dieselbe Kennung verwenden.
 
-Umgebungsvariablen können die Defaults für Modell und Set überschreiben. Maßgeblich für einen Eintrag sind die beim Import tatsächlich verwendeten Werte. Es gibt keine technische Prüfung, automatische Identitätsbildung oder Speicherung dieser Konfiguration in der Datenbank. Bei Evaluationen die verwendete Set-ID festhalten; Retrieval- und Generierungsparameter wie Suchmetrik, Trefferzahl, Reranker und Antwortmodell gehören zum jeweiligen Versuch.
+Die Importpipeline liest Embeddingmodell und Set-ID aus der Versuchskonfiguration. `EMBEDDING_MODEL` konfiguriert das Embeddingmodell der RAG-API. `EMBEDDING_SET_ID` setzt die Standard-Set-ID der RAG-API und von `interact.py`. Maßgeblich für einen Verzeichniseintrag sind die beim Import tatsächlich verwendeten Parameter. Es gibt keine technische Prüfung, automatische Identitätsbildung oder Speicherung dieser Konfiguration in der Datenbank. Bei Evaluationen die verwendete Set-ID festhalten. Retrieval- und Generierungsparameter wie Suchmetrik, Trefferzahl, Reranker und Antwortmodell gehören zum jeweiligen Versuch.
 
 Ein aktueller Codezustand belegt nicht die historische Herkunft bereits gespeicherter Vektoren. Fehlende Angaben bleiben ausdrücklich unbekannt. Die Pflege dieses Verzeichnisses erfordert weder eine Datenmigration noch ein erneutes Embedding.
 
@@ -49,7 +49,7 @@ Ein aktueller Codezustand belegt nicht die historische Herkunft bereits gespeich
 | Gespeicherter Text | `chunktext` enthält denselben angereicherten Text, der eingebettet wird |
 | Modell- und Softwarestände | Exakte Modellrevisionen und historische Bibliotheksstände unbekannt; siehe auch TS-15 |
 
-Die Konfiguration folgt den Code-Defaults. Eine abweichende Belegung von `EMBEDDING_MODEL` oder `EMBEDDING_SET_ID` ist hier als eigene tatsächliche Zuordnung zu dokumentieren.
+Die Tabelle hält die dokumentierte Verarbeitung für dieses Set fest. Für neu importierte Varianten sind die tatsächlich verwendete Versuchskonfiguration und Set-ID maßgeblich.
 
 ### Vorlage für weitere Sets
 
