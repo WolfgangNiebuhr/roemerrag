@@ -17,6 +17,10 @@ Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge fo
 
 ## 2026-11-29
 
+### Befunde zur Retrievalzeit und Fehlerprotokollierung erfasst
+
+Das [Schuldenregister](docs/11-2-technische-schulden.md) enthält TS-35 zur fehlenden Textfilterung in der Retrieval-Zeitmessung und TS-36 zur unvollständigen Korrelation von Fehler- und Retryereignissen. Soll-Vorgaben, Codepfade und Diff wurden statisch geprüft. Unit- und Podman-Integrationstests entfielen bei dieser Dokumentationsänderung.
+
 ### Veraltete Modul-, API- und Startverweise in der Dokumentation bereinigt
 
 Die Vector-Kurzanleitung verweist für Build, Start und Update auf das [Projekt-README](README.md#lokalen-stack-starten). Das README verweist beim Containerwechsel auf das Update-Skript und beschreibt Importabschluss und Evaluation anhand der aktuellen Einstiegspunkte. Das Set-Verzeichnis unterscheidet die Versuchskonfiguration des Imports von den Defaults der RAG-Aufrufer. Das Schuldenregister kennzeichnet die ursprünglichen Befunde als damaligen Stand. Einstiegspunkte, Routen, Querverweise und Diff wurden statisch geprüft. Anwendungstests entfielen bei dieser Dokumentationsänderung.

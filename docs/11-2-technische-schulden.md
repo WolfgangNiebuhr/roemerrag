@@ -494,3 +494,31 @@ Die Keyword-Promptfunktionen liefern einen dritten Tupelwert, den `keywords()` v
 Die internen Vorgaben für Rückgabewerte auf die tatsächlich benötigten Werte reduzieren und die verbleibenden Aufrufer und Tests daran anpassen.
 
 [Vorgaben für Importstrategien](8-4-importkonzept.md#vorgaben-für-importstrategien) · [Grenzfallprüfungen für Importstrategien](8-1-testkonzept.md#grenzfälle-für-importstrategien) · [Eingaben und Ausgaben der RAG-Endpunkte](5-bausteinsicht.md#eingaben-und-ausgaben-der-rag-endpunkte)
+
+### TS-35 – Retrieval-Zeitmessung endet vor der Textfilterung
+
+**Status** · offen
+
+**Schweregrad** · P1
+
+**Problembeschreibung**
+
+`POST /process` erfasst `timings.retrieval_duration` direkt nach `retrieve_hits()`. Erst danach entfernt `select_hits()` leere Treffertexte. Die Laufzeitsicht zählt diese Filterung zur Retrievalzeit. Bei Laufzeitvergleichen fehlt damit ein Teil der vorgesehenen Messstrecke. [Laufzeitmessung](6-laufzeitsicht.md#laufzeitmessung) · [RAG-Handler](../rag/app.py) · [Trefferauswahl](../rag/reranking.py)
+
+**Lösungsvorschlag**
+
+Die Retrievalzeit bis zum Abschluss der Textfilterung messen. Die Messgrenze über `/process` für leere und nutzbare Treffer prüfen. Optionales Reranking bleibt außerhalb der Retrievalzeit.
+
+### TS-36 – Fehler und Wiederholungen sind in Dienstlogs nur teilweise korrelierbar
+
+**Status** · offen
+
+**Schweregrad** · P2
+
+**Problembeschreibung**
+
+Der RAG-Providertransport erhält die Request-ID für den ausgehenden Aufruf, protokolliert beim Retry aber nur den Verarbeitungsschritt und die Versuchsnummer. Der gemeinsame HTTP-Fehlerhandler erzeugt für erwartete Problemantworten kein entsprechendes Diagnoseereignis. Bei parallelen Anfragen lassen sich Wiederholungen und erwartete Abhängigkeitsfehler daher nur teilweise einem konkreten Aufruf zuordnen. [Diagnosevorgaben](8-3-error-handling.md#837-diagnose-und-betriebszustand) · [Providertransport](../rag/transport.py) · [HTTP-Fehlerhandler](../rag_common/http_errors.py)
+
+**Lösungsvorschlag**
+
+Retry- und Fehlerereignisse an der jeweils verantwortlichen Grenze mit den vorgesehenen Diagnosefeldern protokollieren. Die Korrelation eines Retries und eines erwarteten Abhängigkeitsfehlers über die Request-ID prüfen und doppelte Protokollierung vermeiden.
