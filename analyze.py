@@ -3,8 +3,10 @@ import argparse
 import json
 import os
 import sys
+from urllib.parse import quote
 
-from rag_common.cli_http import REQUEST_TIMEOUT, post_json
+from rag.embedding_config import EMBEDDING_SET_ID
+from rag_common.cli_http import REQUEST_TIMEOUT, get_json, post_json
 
 
 GOLDCHUNK = (
@@ -40,7 +42,10 @@ def main(argv=None):
     parser.add_argument("--num_results", type=int, default=5, help="Anzahl der Suchtreffer (1–100).")
     parser.add_argument("--embedding-set-id", help="Zu durchsuchendes Embedding-Set.")
     parser.add_argument("--answer-model", help="Modell für die Antwortgenerierung.")
-    parser.add_argument("--compare-gold", action="store_true", help="Die Frage mit dem hinterlegten Gold-Chunk vergleichen.")
+    parser.add_argument(
+        "--compare-gold", nargs="?", const=True, metavar="CHUNK_ID",
+        help="Mit dem hinterlegten Gold-Chunk oder mit dem Chunk dieser ID vergleichen.",
+    )
     args = parser.parse_args(argv)
     if not 1 <= args.num_results <= 100:
         parser.error("--num_results erwartet eine ganze Zahl zwischen 1 und 100.")
@@ -55,10 +60,25 @@ def main(argv=None):
         payload["embedding_set_id"] = args.embedding_set_id
     if args.answer_model is not None:
         payload["answer_model"] = args.answer_model
-    if args.compare_gold:
-        payload["reference_text"] = GOLDCHUNK
+    gold_chunk_id = args.compare_gold if isinstance(args.compare_gold, str) else None
+    if gold_chunk_id is not None and not gold_chunk_id.strip():
+        parser.error("--compare-gold erwartet eine nichtleere Chunk-ID.")
 
     try:
+        if gold_chunk_id is not None:
+            embedding_set_id = payload.setdefault("embedding_set_id", EMBEDDING_SET_ID)
+            vector_url = os.getenv("VECTOR_API_BASE_URL", "http://127.0.0.1:5500").rstrip("/")
+            chunk = get_json(
+                f"{vector_url}/chunks/{quote(gold_chunk_id, safe='')}",
+                {"embedding_set_id": embedding_set_id}, f"Gold-Chunk {gold_chunk_id}", REQUEST_TIMEOUT,
+            )
+            chunktext = chunk.get("chunktext") if isinstance(chunk, dict) and chunk.get("chunk_id") == gold_chunk_id else None
+            if not isinstance(chunktext, str) or not chunktext.strip():
+                raise RuntimeError(f"Gold-Chunk {gold_chunk_id}: Ungültige Chunk-Antwort.")
+            payload["reference_text"] = chunktext
+        elif args.compare_gold:
+            payload["reference_text"] = GOLDCHUNK
+
         retrieved = post_json(f"{base_url}/evaluate/retrieve", payload, "Retrieval", REQUEST_TIMEOUT)
         diagnostics = retrieved["diagnostics"]
         next_request = retrieved["next_request"]
@@ -67,7 +87,7 @@ def main(argv=None):
 
         print("Frage:", args.query)
         if args.compare_gold:
-            print("\nGold-Chunk:")
+            print(f"\nGold-Chunk ({gold_chunk_id}):" if gold_chunk_id is not None else "\nGold-Chunk:")
             print_distances(diagnostics["reference"])
         print(f"\nSuchtreffer nach {args.metric}:")
         for index, hit in enumerate(diagnostics["hits"], 1):

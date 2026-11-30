@@ -25,6 +25,8 @@ Fehler werden an ihrer Ursache eingeordnet, mit ihrem Verarbeitungsschritt verse
 - Zentrale Flask-Handler erzeugen die HTTP-Fehlerantworten. Ein letzter Auffanghandler protokolliert unerwartete Exceptions und liefert einen neutralen internen Fehler. Bestehende HTTP-Statuscodes und erforderliche Header, etwa `Allow` bei 405, bleiben erhalten.
 - Ein kleines gemeinsames Python-Paket enthält Fehlerklassen, Problemtypregister, Serialisierung und Logging-Konventionen. Die Container-Builds müssen dieses Paket explizit bereitstellen.
 
+Für Suchanfragen sind die Metriken `euclidean` und `cosine` zulässig. Eine angegebene Trefferzahl muss eine JSON-Ganzzahl von 1 bis 100 sein. Booleans und Zahlenstrings sind ungültig. Das Eingabefeld `vector` verlangt eine JSON-Zahlenliste mit genau 1024 endlichen Zahlen. Als String übergebene Listen sind ungültig. Bei `cosine` sind Nullvektoren ungültig. Der Reranker erwartet für `documents` eine Liste nichtleerer Strings und akzeptiert eine leere Liste. Bei `POST /vectors` muss `chunktext` ein String mit mindestens einem Zeichen außerhalb von Leerzeichen, LF und CR sein. PostgreSQL erzwingt dieselbe Regel.
+
 ## 8.3.2 HTTP-Fehlerantworten nach RFC 9457
 
 HTTP-Fehlerantworten außerhalb der [Health-Statusmeldungen](#gemeinsame-health--und-info-endpunkte) verwenden [RFC 9457 – Problem Details for HTTP APIs](https://www.rfc-editor.org/rfc/rfc9457.html), insbesondere Abschnitte 3 bis 5. Das Problemobjekt steht direkt im Body, ohne umschließendes `error`-Objekt. Der Medientyp ist `application/problem+json`.
@@ -36,7 +38,7 @@ Das Projektprofil verlangt bei anwendungsspezifischen Fehlern folgende Felder; d
 | `type` | Absolute, stabile URI als primäre maschinenlesbare Identität des Problemtyps. |
 | `title` | Kurze Bezeichnung des Typs; außer bei Übersetzung für denselben Typ konstant. |
 | `status` | Numerischer HTTP-Status; muss dem tatsächlich gesendeten Status entsprechen. |
-| `detail` | Sichere, verständliche Beschreibung dieses konkreten Fehlers. Keine maschinelle Auswertung des Textes. |
+| `detail` | Sichere, verständliche Beschreibung dieses konkreten Fehlers zur Anzeige. Interne Exceptiontexte bleiben im Dienst. Keine maschinelle Auswertung des Textes. |
 | `instance` | URI des konkreten Fehlerereignisses, beispielsweise eine eindeutige `urn:uuid:`-URI. Sie setzt keinen abrufbaren Diagnoseendpunkt voraus. |
 | `request_id` | Projekterweiterung: Korrelationskennung für den gesamten eingehenden Aufruf und seine Dienstaufrufe. |
 | `stage` | Projekterweiterung: betroffener Verarbeitungsschritt. |
@@ -145,7 +147,7 @@ Die Importpipeline liefert `0` bei erfolgreicher Bereinigung, `1` bei Abbruch un
 
 ## 8.3.7 Diagnose und Betriebszustand
 
-Der HTTP-Eingang übernimmt eine in Format und Länge geprüfte `X-Request-ID` oder erzeugt eine neue Kennung. Diese wird an Abhängigkeiten weitergereicht und in der Antwort zurückgegeben. Pro Dienstfehler entsteht eine eindeutige `instance`.
+Der HTTP-Eingang übernimmt eine gültige `X-Request-ID` oder erzeugt eine neue Kennung. Client-Kennungen bestehen aus 1 bis 128 Zeichen aus `A–Z`, `a–z`, `0–9`, Punkt, Unterstrich und Bindestrich. Die Kennung wird an Abhängigkeiten weitergereicht. Der Antwortheader `X-Request-ID` und das Problemfeld `request_id` enthalten dieselbe Kennung. Pro Dienstfehler entsteht eine eindeutige `instance`.
 
 Strukturierte Logs enthalten Dienst, Request-/Lauf-ID, Fehlerereignis, Verarbeitungsschritt, Problemtyp, Laufzeit und Retryversuch. Stacktraces und Ursachen werden an der verantwortlichen Grenze einmal protokolliert. Zugangsdaten, rohe Upstreamantworten, vollständige Fragen und Dokumenttexte gehören nicht in öffentliche Problemantworten und werden standardmäßig auch nicht geloggt.
 

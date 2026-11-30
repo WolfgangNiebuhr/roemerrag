@@ -28,6 +28,8 @@ Angenommen am 21.11.2026.
 
 Für Vergleichsversuche müssen unterschiedliche Verarbeitungsvarianten mit demselben Embeddingmodell getrennt abrufbar sein. Zugleich soll ein Wiederholungsimport mit unveränderter Verarbeitung denselben Bestand aktualisieren können.
 
+Getrennte Set-IDs setzen die Strategie zur Trennung von Verarbeitungsvarianten um. [Lösungsstrategie Erweiterbarkeit](4-loesungsstrategie.md#erweiterbarkeit)
+
 ### Optionen
 
 Eine eigenständige Set-ID bleibt über Wiederholungsimporte hinweg verwendbar und erfordert eine separate Zuordnung zu den Verarbeitungsparametern.
@@ -49,6 +51,8 @@ Angenommen am 21.11.2026.
 ### Kontext
 
 Für reproduzierbare Vergleiche muss nachvollziehbar sein, mit welchen Parametern die Chunks und Vektoren eines Sets erzeugt wurden. Aus der frei vergebenen Set-ID lassen sich diese Parameter allein nicht ableiten.
+
+Die dokumentierte Zuordnung macht getrennte Verarbeitungsvarianten für spätere Vergleiche nachvollziehbar. [Lösungsstrategie Erweiterbarkeit](4-loesungsstrategie.md#erweiterbarkeit)
 
 ### Optionen
 
@@ -73,6 +77,8 @@ Angenommen am 25.11.2026.
 
 Ein Wiederholungsimport soll den Chunkbestand eines Dokuments im gewählten Set vollständig aktualisieren. Liefert er weniger Chunks, müssen die überzähligen alten Chunks entfernt werden. Bei einem Abbruch soll sich der Import fortsetzen lassen, ohne bereits bestätigte Chunks erneut zu verarbeiten.
 
+Die Wiederaufnahme nutzt bereits bestätigte Importergebnisse und spart die erneute Verarbeitung dieser Chunks. [Lösungsstrategie Kosteneffizienz](4-loesungsstrategie.md#kosteneffizienz)
+
 ### Optionen
 
 - Einzelwrites mit abschließender Bereinigung machen bestätigte Chunks sofort abrufbar. Nach einem Abbruch kann der Bestand vorübergehend gemischt sein.
@@ -96,6 +102,8 @@ Angenommen am 27.11.2026.
 ### Kontext
 
 Bei der Auswertung von Treffern müssen das Ursprungsdokument und die ungefähre Position darin direkt aus der Chunk-ID erkennbar sein.
+
+Dateistamm und Chunknummer machen Herkunft und Reihenfolge bei der Prüfung von Suchtreffern nachvollziehbar. Das unterstützt das Qualitätsziel Testbarkeit. [Qualitätsziele in Kapitel 1.2](1-einfuehrung-und-ziele.md#12-qualitätsziele)
 
 ### Optionen
 
@@ -122,6 +130,8 @@ Angenommen. Erstmals dokumentiert am 22.11.2026.
 
 RAG-Versuche über CLI und HTTP müssen bei gleicher wirksamer Konfiguration fachlich vergleichbar sein. Abweichende Standardwerte oder Verarbeitungsregeln würden den Einfluss einzelner Versuchsparameter verschleiern.
 
+Die gemeinsame Orchestrierung bündelt Änderungen an Verarbeitungsschritten für CLI- und HTTP-Aufrufer an derselben Stelle. [Lösungsstrategie Erweiterbarkeit](4-loesungsstrategie.md#erweiterbarkeit)
+
 ### Optionen
 
 - Getrennte Verarbeitungspfade ermöglichen unabhängige Abläufe und erfordern die Pflege gemeinsamer Regeln an mehreren Stellen.
@@ -146,6 +156,8 @@ Angenommen. Erstmals dokumentiert am 22.11.2026.
 
 Retrieval, Reranking und Generierung müssen sich einzeln untersuchen und messen lassen. Experimente sollen denselben Schritt mit gespeicherten Zwischenergebnissen wiederholen können, um den Einfluss einzelner Parameter zu beurteilen.
 
+Die getrennten Endpunkte machen einzelne Verarbeitungsschritte mit kontrollierten Eingaben prüfbar und erlauben Versuche mit gespeicherten Zwischenergebnissen. [Lösungsstrategie Testbarkeit](4-loesungsstrategie.md#testbarkeit) · [Lösungsstrategie Erweiterbarkeit](4-loesungsstrategie.md#erweiterbarkeit)
+
 ### Optionen
 
 - Die gesamte RAG-Pipeline pro Versuch ausführen. Das eignet sich für Ende-zu-Ende-Messungen. Bei Messungen einzelner Schritte kosten die übrigen Schritte zusätzliche Laufzeit und können bei tokenbasierter Abrechnung zusätzliche Kosten verursachen.
@@ -169,19 +181,21 @@ Angenommen.
 
 Einrichtung, Betrieb und isolierte Integrationstests brauchen einen einheitlichen lokalen Referenzaufbau. Dazu gehören die Ausführung der Projektcontainer und ein erreichbarer Modelldienst für Embedding und Textgenerierung. Windows ist als Host vorgegeben. [Technische Randbedingungen in Kapitel 2](2-randbedingungen.md#21-technische-randbedingungen)
 
+Die Referenzumgebung bündelt plattformabhängige Einrichtung und Dienstanbindung in der Bereitstellung. [Lösungsstrategie Kompatibilität](4-loesungsstrategie.md#kompatibilität)
+
 ### Optionen
 
 **Container-Laufzeit**
 
 | Option | Vorteile | Nachteile |
 |---|---|---|
-| Podman mit WSL2 (gewählt) | Der gemeinsame Pod ermöglicht interne Aufrufe über `127.0.0.1`. Startanleitung und isolierte Integrationstests sind auf diesen Aufbau abgestimmt. | Eine Podman-Machine ist erforderlich. Der Zugriff auf Host-Ollama muss über die Windows-/WSL-Grenze eingerichtet werden. [Verteilungssicht](7-verteilungssicht.md) |
+| Podman mit WSL2 (gewählt) | Startanleitung und isolierte Integrationstests sind auf diese Container-Laufzeit abgestimmt. | Eine Podman-Machine ist erforderlich. Der Zugriff auf Host-Ollama muss über die Windows-/WSL-Grenze eingerichtet werden. [Verteilungssicht](7-verteilungssicht.md) |
 | Docker Desktop mit WSL2 und Compose | Compose beschreibt Dienste, Netze und Volumes gemeinsam. Host-Ollama ist aus Containern über `host.docker.internal` adressierbar. | Ein üblicher Compose-Aufbau verwendet Dienstnamen für interne Aufrufe. Der gemeinsame Pod, die Start- und Testabläufe sowie Portbindungen und der Umgang mit Bestandsvolumes müssten angepasst werden. [Compose-Netzwerk](https://docs.docker.com/compose/how-tos/networking) · [Docker Desktop-Hostzugriff](https://docs.docker.com/desktop/features/networking/networking-how-tos/) |
 | Docker Engine mit Compose in einer eigenen WSL2-Distribution | Linux-naher Containerbetrieb ohne Docker Desktop. Dienste, Netze und Volumes lassen sich in Compose beschreiben. | Distribution und Engine müssen eigenständig gepflegt werden. Zusätzlich zur Compose-Umstellung wären Windows-Portfreigaben und der Zugriff auf Host-Ollama zu prüfen. [Docker Engine](https://docs.docker.com/engine/install/) · [WSL-Integration](https://learn.microsoft.com/en-us/windows/dev-environment/wsl-interop) |
 
 Podman dokumentiert WSL2 für alle Windows-Editionen einschließlich Home, sofern die Systemvoraussetzungen erfüllt sind. Docker Desktop nennt Home für Linux-Container, führt Home in der WSL2-Systemanforderungsliste jedoch nicht ausdrücklich auf. Für Windows-Container verlangt Docker Desktop Pro oder Enterprise. Römer-RAG benötigt Linux-Container. [Podman-Voraussetzungen](https://podman-desktop.io/docs/installation/windows-install) · [Docker Desktop-Voraussetzungen](https://docs.docker.com/desktop/setup/install/windows-install/) · [Microsoft WSL-FAQ](https://learn.microsoft.com/en-us/windows/wsl/faq)
 
-Für dieses Projekt wiegt der geprüfte Pod-Betrieb mit wiederverwendbaren Testabläufen schwerer als der Gewinn durch eine deklarative Compose-Konfiguration.
+Für dieses Projekt wiegen die erprobten Betriebs- und Testabläufe mit Podman schwerer als der Gewinn durch eine deklarative Compose-Konfiguration.
 
 **Start- und Betriebsautomation**
 
@@ -219,7 +233,7 @@ Im lokalen Einzelplatzbetrieb ist der unabhängige Neustart des Projektstacks wi
 
 ### Entscheidung
 
-PowerShell dient auf dem Windows-Host als Referenz für Einrichtung, Betrieb und Versuche. Podman betreibt die Projektcontainer und die isolierten Testumgebungen. Ollama läuft als Modelldienst auf dem Windows-Host.
+PowerShell dient auf dem Windows-Host als Referenz für Einrichtung, Betrieb und Versuche. Podman betreibt die Projektcontainer und die isolierten Testumgebungen. Ollama läuft als Modelldienst auf dem Windows-Host. Die Pod-Topologie legt [Entscheidung 9.9](#99-gemeinsamer-pod-für-den-lokalen-betrieb) fest.
 
 ### Konsequenzen
 
@@ -234,6 +248,8 @@ Angenommen.
 ### Kontext
 
 Die Vector-API muss Chunktexte und Embeddings dauerhaft je Chunk und Set zuordnen. Für Experimente soll sich die Ähnlichkeitssuche auf das gewählte Set und bei Bedarf auf Metadaten einzelner Chunks einschränken lassen, etwa auf Quelle, Abschnitt oder Schlagwörter. Die Distanzwerte müssen vergleichbar bleiben. Wiederholungsimporte müssen Chunks gezielt aktualisieren und überzählige Einträge entfernen können.
+
+Die Vector-API kapselt die Datenhaltung. Set- und Metadatenfilter erlauben zusätzliche Suchvarianten innerhalb des dafür zuständigen Bausteins. [Lösungsstrategie Erweiterbarkeit](4-loesungsstrategie.md#erweiterbarkeit)
 
 ### Optionen
 
@@ -254,3 +270,34 @@ Die Vector-API verwendet PostgreSQL mit pgvector als gemeinsamen Speicher für C
 ### Konsequenzen
 
 Neuaufbau und Wiederherstellung benötigen kompatible PostgreSQL- und pgvector-Versionen. Ein Dimensionswechsel betrifft Schema, Indizes, Validierung und vorhandene Embeddings. Bei einem Technologiewechsel sind der Bestand zu übernehmen und Suchsemantik sowie Distanzwerte für Vergleichsmessungen zu prüfen.
+
+## 9.9 Gemeinsamer Pod für den lokalen Betrieb
+
+### Status
+
+Angenommen. Die Zusammenführung des vollständigen lokalen Stacks ist für den 28.11.2026 dokumentiert. Das ursprüngliche Entscheidungsdatum ist unbekannt. [Changelog](../changelog.md#lokalen-stack-in-vectorpod-zusammengeführt)
+
+### Kontext
+
+Der Windows-/WSL-Einzelplatzbetrieb soll sich mit wenig Netzwerk- und Startkonfiguration einrichten und wieder aufnehmen lassen. Die Vector-API benötigt PostgreSQL. Die RAG-API greift auf die Vector-API und bei aktiviertem Reranking auf den Reranker zu. Import- und Abfragewerkzeuge laufen auf dem Windows-Host. [Verteilungssicht](7-verteilungssicht.md#71-infrastruktur-und-gemeinsamer-pod)
+
+Die Pod-Topologie legt Dienstadressen und Portbindungen für die lokale Referenzumgebung auf Bereitstellungsebene fest. [Lösungsstrategie Kompatibilität](4-loesungsstrategie.md#kompatibilität)
+
+### Optionen
+
+**Heutige Bewertung**
+
+| Option | Vorteile | Nachteile |
+|---|---|---|
+| Gemeinsamer Pod | Feste interne Loopback-Adressen, ein gemeinsamer Start und eine zentrale Stelle für Host-Portzuordnungen. | Gemeinsamer Portbereich, keine Netzwerkgrenze zwischen den Diensten und gemeinsame Auswirkungen bei einem Pod-Stopp. |
+| Getrennte Pods oder Container in konfigurierten Netzen | Dienste lassen sich auf Netzwerkebene gezielter voneinander abschirmen. Interne Ports und Lebenszyklen sind pro Einheit unabhängig. | Dienstadressen, Netzwerkzugehörigkeiten und Startabläufe müssen separat konfiguriert werden. |
+
+### Entscheidung
+
+PostgreSQL/pgvector, Vector-API, RAG-API und der optionale Reranker laufen als einzelne Container im gemeinsamen Pod `vectorpod`. Für den lokalen Einzelplatzbetrieb haben feste Loopback-Adressen und ein gemeinsamer Start Vorrang vor separaten Netzwerkgrenzen und unabhängigen Pod-Lebenszyklen.
+
+### Konsequenzen
+
+- Die Container erreichen interne Dienste über `127.0.0.1`. Veröffentlichte Hostports sind an Windows-Loopback gebunden. Innerhalb des Pods sind die geöffneten Dienstports für alle enthaltenen Container erreichbar. Die Zugangskontrollen der Dienste gelten weiterhin.
+- Jeder Dienst braucht im Pod einen eigenen Port. Geänderte Host-Portzuordnungen erfordern einen Neuaufbau des Pods.
+- Ein Pod-Stopp unterbricht alle enthaltenen Dienste. Einzelne API-Container lassen sich separat ersetzen. PostgreSQL-Daten liegen in einem Named Volume, das bei einem Pod-Neuaufbau wieder eingebunden wird. [Verteilungssicht](7-verteilungssicht.md#73-ports-und-netzwerkgrenzen)

@@ -30,17 +30,16 @@ Die folgenden vier Qualitäten sind gefordert. Kapitel 10 konkretisiert sie mit 
 
 | Qualität | Bedeutung für den Experimentator | Prüfszenario |
 |---|---|---|
-| Erweiterbarkeit | Neue Ideen, Verarbeitungsstrategien und Experimente können mit überschaubaren, lokal begrenzten Änderungen ergänzt werden. | [QS-01](10-qualitaetsanforderungen.md#qs-01-erweiterbarkeit) |
-| Testbarkeit | Änderungen für neue Experimente lassen sich prüfen, damit bestehende Funktionen und Experimente weiterhin funktionieren. | [QS-02](10-qualitaetsanforderungen.md#qs-02-testbarkeit) |
-| Kompatibilität | Das System soll auf verschiedenen Plattformen lauffähig sein. Plattformabhängige Einrichtung soll sich auf dokumentierte Konfiguration und Startschritte begrenzen. | [QS-03](10-qualitaetsanforderungen.md#qs-03-kompatibilität) |
-| Kosteneffizienz | Der Experimentator soll typische Versuchsreihen lokal mit vorhandener Hardware und ohne verpflichtende Lizenz-, Abonnement- oder nutzungsabhängige Gebühren durchführen können. | [QS-04](10-qualitaetsanforderungen.md#qs-04-kosteneffizienz) |
+| Erweiterbarkeit | Neue Ideen, Verarbeitungsstrategien und Experimente können mit überschaubaren, lokal begrenzten Änderungen ergänzt werden. | [ERW-01](10-qualitaetsanforderungen.md#erw-01-strategie-ergänzen), [ERW-02](10-qualitaetsanforderungen.md#erw-02-experimente-vergleichen) |
+| Testbarkeit | Änderungen für neue Experimente lassen sich prüfen, damit bestehende Funktionen und Experimente weiterhin funktionieren. | [TST-01](10-qualitaetsanforderungen.md#tst-01-verarbeitungswege-absichern), [TST-02](10-qualitaetsanforderungen.md#tst-02-lokalen-bestand-bei-prüfungen-schützen), [TST-03](10-qualitaetsanforderungen.md#tst-03-störung-einem-verarbeitungsschritt-zuordnen) |
+| Kompatibilität | Das System soll auf verschiedenen Plattformen lauffähig sein. Plattformabhängige Einrichtung soll sich auf dokumentierte Konfiguration und Startschritte begrenzen. | [KOM-01](10-qualitaetsanforderungen.md#kom-01-zusätzliche-zielplattform-betreiben) |
+| Kosteneffizienz | Der Experimentator soll typische Versuchsreihen lokal mit vorhandener Hardware und ohne verpflichtende Lizenz-, Abonnement- oder nutzungsabhängige Gebühren durchführen können. | [KOS-01](10-qualitaetsanforderungen.md#kos-01-varianten-lokal-vergleichen), [KOS-02](10-qualitaetsanforderungen.md#kos-02-rechenaufwand-bei-der-importwiederaufnahme-begrenzen) |
 
 Das [Testkonzept](8-1-testkonzept.md) beschreibt die vorhandenen Teststufen und ihre Grenzen. Offene Verbesserungen stehen im [Schuldenregister](11-2-technische-schulden.md); sie gelten nur bei ausdrücklicher Markierung als Risiken im [Risikoregister](11-1-risiken.md).
 
 ## 1.3 Stakeholder
 
-| Stakeholder | Rolle | Interesse und Erwartungen |
-|---|---|---|
-| Projektinhaber (du) | Experimentator | Neue Ideen selbstständig umsetzen, Parameter und Strategien vergleichen, Auswirkungen anhand von Quellen und Metriken beurteilen und bestehende Experimente durch Tests erhalten. Die Umgebung soll auf verschiedenen Plattformen nutzbar sein und typische Versuchsreihen ohne laufende Anbietergebühren ermöglichen. |
-
-Es gibt genau einen Stakeholder. Import, Abfragen, Analyse, Entwicklung und lokaler Betrieb sind Tätigkeiten desselben Experimentators und begründen keine weiteren Stakeholderrollen.
+| Stakeholder | Interesse und Erwartungen |
+|---|---|
+| Experimentator | Neue Parameter-Ideen selbstständig umsetzen, Parameter und Strategien vergleichen, Auswirkungen anhand von Quellen und Metriken beurteilen und bestehende Experimente durch Tests erhalten. Die Umgebung soll auf verschiedenen Plattformen nutzbar sein und typische Versuchsreihen ohne laufende Anbietergebühren ermöglichen. |
+| Entwickler | Neue Strategien implementieren |

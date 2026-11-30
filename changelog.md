@@ -17,13 +17,57 @@ Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge fo
 
 ## 2026-11-30
 
+### Qualitätsszenarien als Tabellen dargestellt
+
+Kapitel 10 führt die acht Szenarien je Qualitätsziel in einer Tabelle mit Stimulus, Reaktion und Reaktionsmaß. Die bisherigen Linkziele wurden geprüft. Anwendungstests entfielen bei dieser Formatänderung.
+
+### Qualitätsszenarien den vier Qualitätszielen zugeordnet
+
+Kapitel 10 gruppiert alle acht Szenarien nach den Qualitätszielen aus Kapitel 1. Die Fehlerdiagnose wird als TST-03 geprüft. KOS-02 beschreibt den vermiedenen Rechenaufwand bei der Importwiederaufnahme. Verweise und Diff wurden geprüft. Anwendungstests entfielen bei dieser Dokumentationsänderung.
+
+### Qualitätsszenarien nach Qualitätszielen gegliedert
+
+Kapitel 10 enthält acht Szenarien mit Stimulus, Reaktion und Reaktionsmaß. Die Kennungen werden je Qualitätsziel nummeriert. Die vier bisherigen Szenarien heißen ERW-01, TST-01, KOM-01 und KOS-01. Verweise, Szenarioformat und Diff wurden geprüft. Anwendungstests entfielen bei dieser Dokumentationsänderung.
+
+### Architekturentscheidungen mit Lösungsstrategien verknüpft
+
+Alle neun Entscheidungen in Kapitel 9 verweisen auf eine Lösungsstrategie oder auf das geförderte Qualitätsziel. Vollständigkeit, Zielanker und Diff wurden geprüft. Anwendungstests entfielen bei dieser Dokumentationsänderung.
+
+### Pod-Entscheidung aus der lokalen Referenzumgebung verlinkt
+
+Abschnitt 9.7 verweist auf Entscheidung 9.9. Die Begründung zur internen Erreichbarkeit im gemeinsamen Pod steht in 9.9. Zielanker und Diff wurden geprüft. Anwendungstests entfielen bei dieser Dokumentationsänderung.
+
+### Architekturentscheidung zur Pod-Topologie verlinkt
+
+Abschnitt 7.1 der Verteilungssicht verweist auf Entscheidung 9.9. Zielanker und Diff wurden geprüft. Anwendungstests entfielen bei dieser Dokumentationsänderung.
+
+### Gemeinsamen Pod als Architekturentscheidung dokumentiert
+
+[Entscheidung 9.9](docs/9-architekturentscheidungen.md#99-gemeinsamer-pod-für-den-lokalen-betrieb) begründet die lokale Topologie und hält die Abwägung zu Netzwerkisolation, Ports und Lebenszyklen fest. Verweise und Diff wurden geprüft. Anwendungstests entfielen bei dieser Dokumentationsänderung.
+
+### README-Verweise auf Vector-API und pytest eingeordnet
+
+Die doppelten Beschreibungen zu Vector-Upserts, Verbindungspool und pytest-Importen entfallen im CLI-Abschnitt. Die Start- und Testabschnitte verweisen auf die vorhandenen Fachabschnitte. Abschnittsanker und Diff wurden geprüft. Anwendungstests entfielen bei dieser Dokumentationsänderung.
+
+### HTTP-Fehlervertrag in Kapitel 8.3 gebündelt
+
+Die bisher im README verteilten Regeln zum HTTP-Fehlervertrag stehen in Kapitel 8.3. Die Betriebshinweise zu Image-Build, pytest-Tempbereich und Importwiederaufnahme stehen bei den jeweiligen Anleitungen. Abschnittsanker und Diff wurden geprüft. Anwendungstests entfielen bei dieser Dokumentationsänderung.
+
+### Gespeicherten Gold-Chunk für die Analyse wählen
+
+`analyze.py --compare-gold CHUNK_ID` lädt den Referenztext aus der Vector-API und verwendet für den Abruf dasselbe Embedding-Set wie für das Retrieval. Alle 334 Unit-Tests bestanden. Ein CLI-Live-Lauf mit `pg3060-479` im Set `snowflake-arctic-embed2-v2` lieferte Referenzdistanzen, einen Retrievaltreffer und eine Modellantwort. Die separate Podman-Suite wurde für diese CLI-Änderung nach Unit- und Live-Prüfung nicht zusätzlich ausgeführt.
+
+### Textsuche in der interaktiven CLI
+
+`interact.py --find` sucht über die Vector-API nach einem wörtlichen Teilstring und gibt bis zu zehn Chunk-IDs mit ihren Texten aus. `--query` und `--find` schließen sich aus. Alle 331 Unit-Tests bestanden, einschließlich der CLI-Prüfungen für Treffergrenze und Argumentvalidierung. Podman-Integrationstests entfielen, da der Zugriff auf die Podman-Identitätsdatei verweigert wurde.
+
 ### QS-04 im lokalen Betrieb geprüft
 
 Der Ende-zu-Ende-Grundfall importierte den kleinen Rom-Korpus in einen isolierten Podman-Teststack. Der Prüflauf verglich euklidische Distanz und Kosinusdistanz jeweils mit Gemma 4 E4B und Phi-3 Mini. Alle vier Anfragen lieferten Treffer und Antworten. Ollama führte die vorhandenen Modelle lokal aus, sodass der Versuch keine kostenpflichtigen Inferenzdienste benötigte. Die Lizenzen der verwendeten Modelle und direkt eingebundenen Bibliotheken wurden anhand der Projektangaben, lokaler Modellmetadaten und Herstellerquellen geprüft. Gemma 3 für die Keyword-Anreicherung unterliegt den Gemma-Nutzungsbedingungen. Der Test bestand, Test-Pod und Testvolume wurden entfernt. Der optionale Reranker und die übrigen Testgruppen waren außerhalb dieses Prüflaufs.
 
 ### Kosteneffizienz als Qualitätsziel ergänzt
 
-[Kapitel 1](docs/1-einfuehrung-und-ziele.md#12-qualitätsziele) nennt kosteneffiziente lokale Versuche als Qualitätsziel. [Kapitel 4](docs/4-loesungsstrategie.md#kosteneffizienz) beschreibt frei verfügbare Modelle, Open-Source-Bibliotheken und die Wiederverwendung von Zwischenergebnissen als Lösungsansatz. [QS-04](docs/10-qualitaetsanforderungen.md#qs-04-kosteneffizienz) konkretisiert das Ziel anhand eines lokalen Variantenvergleichs. Querverweise und Diff wurden geprüft. Unit- und Podman-Integrationstests entfielen bei dieser Dokumentationsänderung.
+[Kapitel 1](docs/1-einfuehrung-und-ziele.md#12-qualitätsziele) nennt kosteneffiziente lokale Versuche als Qualitätsziel. [Kapitel 4](docs/4-loesungsstrategie.md#kosteneffizienz) beschreibt frei verfügbare Modelle, Open-Source-Bibliotheken und die Wiederverwendung von Zwischenergebnissen als Lösungsansatz. [QS-04](docs/10-qualitaetsanforderungen.md#kos-01-varianten-lokal-vergleichen) konkretisiert das Ziel anhand eines lokalen Variantenvergleichs. Querverweise und Diff wurden geprüft. Unit- und Podman-Integrationstests entfielen bei dieser Dokumentationsänderung.
 
 ### Lösungsstrategie nach Qualitätszielen gegliedert
 

@@ -8,8 +8,16 @@ REQUEST_TIMEOUT = float(os.getenv("RAG_CLI_TIMEOUT", "1800"))
 
 
 def post_json(url, payload, operation, timeout):
+    return _request_json(requests.post, url, operation, timeout, json=payload)
+
+
+def get_json(url, params, operation, timeout):
+    return _request_json(requests.get, url, operation, timeout, params=params)
+
+
+def _request_json(request, url, operation, timeout, **kwargs):
     try:
-        response = requests.post(url, json=payload, timeout=(CONNECT_TIMEOUT, timeout))
+        response = request(url, timeout=(CONNECT_TIMEOUT, timeout), **kwargs)
     except requests.Timeout as error:
         raise RuntimeError(operation + ": Zeitlimit ueberschritten.") from error
     except requests.ConnectionError as error:

@@ -57,7 +57,7 @@ flowchart LR
 | Vektorspeicher | Chunks, Varianten und Vektoren persistent speichern | [init.sql](../Vector/init.sql), [Dockerfile](../Vector/Dockerfile) |
 | Ollama | Embedding-, Antwort- und Keyword-Modelle ausführen | Externer Modelldienst, siehe [Verteilungssicht](7-verteilungssicht.md) |
 | Reranker | Frage-Dokument-Paare bewerten und sortieren | [app.py](../reranker/app.py), [Dockerfile](../reranker/Dockerfile) |
-| Lokale Werkzeuge | Abfragen und Analysen über die RAG-API | [interact.py](../interact.py), [analyze.py](../analyze.py) |
+| Lokale Werkzeuge | Abfragen und Analysen über die RAG-API, Textsuche über die Vector-API | [interact.py](../interact.py), [analyze.py](../analyze.py) |
 
 Die Endpunkte validieren und dekodieren ihre Eingaben vor Datenbank- oder Modellzugriffen. Die Vector-API und der RAG-Retrievalschritt verwenden gemeinsame Prüfungen für die [Vorgaben der Vector-Suche](../rag_common/vector_contract.py). Die Ergebnisvalidierung und die Zugriffe auf Provider, Datenbank und Modelle melden Fehler über Python-Ausnahmen ihrer jeweiligen Schicht. Die Flask-Apps ordnen ihnen an der HTTP-Grenze Problemtypen zu. [rag_common/http_errors.py](../rag_common/http_errors.py) erzeugt daraus RFC-9457-Problemantworten mit stabiler Typ-URI und Request-ID. Das [Fehlerkonzept](8-3-error-handling.md) beschreibt die Regeln für Fehlerantworten im Detail.
 
@@ -107,6 +107,10 @@ Für zusätzliche Felder gilt je Endpunkt eine dokumentierte Regel. Jeder zugesi
 Der Retrieval-Adapter übersetzt Vector-Suchtreffer in RAG-Treffer. Die Identität besteht aus Set-ID und Chunk-ID. Zum Treffer gehören der Text und die für den Ausgabeweg vereinbarten Diagnosefelder. Der Adapter prüft erforderliche Felder, etwa eine endliche numerische Rankingdistanz für die Distanzdiagnostik. Zeilen-IDs und zusätzliche Providerfelder werden nur übernommen, wenn sie ausdrücklich als Teil der öffentlichen Ausgabe vorgesehen sind. Der Reranking-Adapter liefert die Trefferfelder und Scores, die sein Aufrufer zur Auswahl und Diagnose verwendet.
 
 #### Konfiguration der CLI-Werkzeuge
+
+Mit `--find` verwendet `interact.py` die Textsuche `GET /find` der Vector-API und lädt die Texte der ersten zehn gelieferten Chunk-IDs mit `GET /chunks/<chunk_id>`. Beide Aufrufe verwenden dieselbe Embedding-Set-ID. Die Basisadresse für diese Aufrufe lässt sich über `VECTOR_API_BASE_URL` konfigurieren.
+
+Mit `--compare-gold CHUNK_ID` lädt `analyze.py` den Referenztext über denselben Chunk-Endpunkt und dieselbe Vector-API-Basisadresse. Für den Abruf und `/evaluate/retrieve` übergibt es dieselbe Set-ID. Wenn keine Set-ID angegeben ist, verwendet dieser Modus den lokalen `EMBEDDING_SET_ID`-Standard.
 
 Beide CLI-Werkzeuge müssen über dieselbe Basisadresse konfigurierbar sein. Sie berücksichtigen bestehende Adressvariablen als Kompatibilitätseingaben nach einer dokumentierten Vorrangregel. Ohne explizite Set- oder Modellwahl bestimmt der RAG-Dienst die Werte. Bewusst von der CLI gesetzte Versuchsparameter wie Suchmetrik und Reranking-Tiefe werden als solche dokumentiert.
 

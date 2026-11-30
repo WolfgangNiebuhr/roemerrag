@@ -1,11 +1,13 @@
 import sys
 from rag_common.rag_results import validate_results
-from rag_common.cli_http import REQUEST_TIMEOUT, post_json
+from rag_common.cli_http import REQUEST_TIMEOUT, get_json, post_json
 import argparse
 import json
 import os
+from urllib.parse import quote
 from rag.embedding_config import EMBEDDING_SET_ID, ANSWER_MODEL
 RAG_API_URL = os.getenv("RAG_API_URL", "http://127.0.0.1:5600/process")
+VECTOR_API_BASE_URL = os.getenv("VECTOR_API_BASE_URL", "http://127.0.0.1:5500").rstrip("/")
 ANSWER_MODEL_NAME = ANSWER_MODEL
 
 
@@ -32,9 +34,12 @@ class GermanArgumentParser(argparse.ArgumentParser):
     def error(self, message):
         translations = (
             ("the following arguments are required: ", "Folgende Pflichtparameter fehlen: "),
+            ("one of the arguments ", "Pflichtparameter fehlen. Verwende genau einen dieser Parameter: "),
+            (" is required", ""),
             ("unrecognized arguments: ", "Unbekannte Argumente: "),
             ("expected one argument", "ein Wert muss angegeben werden"),
             ("ignored explicit argument", "diese Option akzeptiert keinen Wert"),
+            ("not allowed with argument ", "nicht kombinierbar mit Parameter "),
             ("argument ", "Parameter "),
         )
         for original, translated in translations:
@@ -64,12 +69,35 @@ def seconds(value):
     return "nicht verfuegbar" if value is None else f"{value:.2f} s"
 
 
+def print_matching_chunks(search_text, embedding_set_id):
+    set_params = {"embedding_set_id": embedding_set_id}
+    literal = search_text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    matches = get_json(f"{VECTOR_API_BASE_URL}/find", {
+        **set_params, "query": f"%{literal}%",
+    }, "Vector-API", REQUEST_TIMEOUT)
+    chunk_ids = matches.get("chunk_ids") if isinstance(matches, dict) else None
+    if not isinstance(chunk_ids, list) or any(not isinstance(chunk_id, str) or not chunk_id for chunk_id in chunk_ids):
+        raise RuntimeError("Vector-API: Ungültige Trefferliste.")
+    if not chunk_ids:
+        print("Keine Treffer.")
+    for chunk_id in chunk_ids[:10]:
+        chunk = get_json(f"{VECTOR_API_BASE_URL}/chunks/{quote(chunk_id, safe='')}",
+                         set_params, "Vector-API", REQUEST_TIMEOUT)
+        if not isinstance(chunk, dict) or chunk.get("chunk_id") != chunk_id or not isinstance(chunk.get("chunktext"), str):
+            raise RuntimeError("Vector-API: Ungültige Chunk-Antwort.")
+        print(chunk_id)
+        print(chunk["chunktext"])
+        print()
+
+
 def main():
     parser = GermanArgumentParser(allow_abbrev=False, description="Interaktives KI-Tool für Embedding, Suche und Antwortgenerierung.")
     parser.add_argument("--metric", type=metric_value, metavar="{cosine,euclidean}", default="cosine", help="Die zu verwendende Metrik (z.B. 'euclidean', 'cosine').")
     parser.add_argument("--embedding-set-id", type=str, default=EMBEDDING_SET_ID, help="Die Kennung der zu verwendenden Embeddings.")
     parser.add_argument("--num_results", type=german_integer, default=5, help="Anzahl der zu suchenden Vektoren.")
-    parser.add_argument("--query", type=str, required=True, help="Die Query, die verarbeitet werden soll.")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--query", type=str, help="Die Query, die verarbeitet werden soll.")
+    mode.add_argument("--find", metavar="SUCHTEXT", help="Bis zu zehn Chunks mit diesem Text suchen.")
     parser.add_argument("--top_k", type=german_integer, default=6, help="Anzahl der Top-Rerank-Ergebnisse.")
     parser.add_argument("--reranker", type=str, default="cross-encoder/ms-marco-MiniLM-L6-v2", help="Zu verwendendes Reranker-Modell")
     parser.add_argument("--answer-model", default=ANSWER_MODEL_NAME, help="Antwortmodell")
@@ -80,11 +108,15 @@ def main():
         parser.error(f"--num_results: {args.num_results!r} ist ungültig; erlaubt sind ganze Zahlen von 1 bis 100.")
     if args.top_k < 0:
         parser.error(f"--top_k: {args.top_k!r} ist ungültig; erwartet wird eine ganze Zahl >= 0 (0 deaktiviert Reranking).")
-    for option, value in (("--answer-model", args.answer_model), ("--query", args.query), ("--embedding-set-id", args.embedding_set_id), ("--reranker", args.reranker)):
+    search_option = ("--find", args.find) if args.find is not None else ("--query", args.query)
+    for option, value in (("--answer-model", args.answer_model), search_option, ("--embedding-set-id", args.embedding_set_id), ("--reranker", args.reranker)):
         if not value.strip():
             parser.error(f"{option}: erwartet wird ein nichtleerer Text.")
 
     try:
+        if args.find is not None:
+            print_matching_chunks(args.find, args.embedding_set_id)
+            return 0
         body = post_json(RAG_API_URL, {
             "query": args.query, "embedding_set_id": args.embedding_set_id,
             "metric": args.metric, "num_results": args.num_results,

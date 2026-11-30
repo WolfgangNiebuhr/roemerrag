@@ -10,6 +10,46 @@ def arguments(monkeypatch, *extra):
     monkeypatch.setattr(sys, 'argv', ['interact.py', '--query', 'Rome?', *extra])
 
 
+def test_find_prints_first_ten_chunks(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["interact.py", "--find", "Rom_100%", "--embedding-set-id", "set"])
+    monkeypatch.setattr(cli, "VECTOR_API_BASE_URL", "http://vector")
+    post = Mock()
+    monkeypatch.setattr(cli, "post_json", post)
+    chunk_ids = [f"chunk-{number}" for number in range(12)]
+
+    def get(url, *, params, timeout):
+        assert params["embedding_set_id"] == "set"
+        response = Mock(status_code=200)
+        if url == "http://vector/find":
+            assert params["query"] == r"%Rom\_100\%%"
+            response.json.return_value = {"chunk_ids": chunk_ids}
+        else:
+            chunk_id = url.rsplit("/", 1)[1]
+            assert url == f"http://vector/chunks/{chunk_id}"
+            response.json.return_value = {"chunk_id": chunk_id, "chunktext": f"Text {chunk_id}"}
+        return response
+
+    http_get = Mock(side_effect=get)
+    monkeypatch.setattr(requests, "get", http_get)
+    assert cli.main() == 0
+    assert capsys.readouterr().out == "".join(
+        f"{chunk_id}\nText {chunk_id}\n\n" for chunk_id in chunk_ids[:10]
+    )
+    assert http_get.call_count == 11
+    post.assert_not_called()
+
+
+@pytest.mark.parametrize("options", [["--find", " "], ["--find", "Rom", "--query", "Was ist Rom?"]])
+def test_invalid_find_exits_before_http(monkeypatch, options):
+    monkeypatch.setattr(sys, "argv", ["interact.py", *options])
+    http_get = Mock()
+    monkeypatch.setattr(requests, "get", http_get)
+    with pytest.raises(SystemExit) as caught:
+        cli.main()
+    assert caught.value.code == 2
+    http_get.assert_not_called()
+
+
 def test_problem_details_are_readable(monkeypatch):
     response = Mock(status_code=503)
     response.json.return_value = {'type':'urn:rag:problem:model-unavailable','title':'Modell fehlt','detail':'Bitte bereitstellen','request_id':'abc'}

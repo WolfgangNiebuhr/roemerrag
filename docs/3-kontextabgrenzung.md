@@ -26,7 +26,7 @@ flowchart LR
 
 | Kommunikationspartner / Quelle | Eingang in das System | Ausgang / Zweck |
 |---|---|---|
-| Experimentator, einziger Stakeholder | Fragen, Importaufträge, Modell- und Set-Auswahl, Such- und Experimentparameter | Antworten mit Quell-Chunk-IDs, Treffer, Metriken und Protokolle zur Bewertung der Experimente |
+| Experimentator | Fragen, Importaufträge, Modell- und Set-Auswahl, Such- und Experimentparameter | Antworten mit Quell-Chunk-IDs, Treffer, Metriken und Protokolle zur Bewertung der Experimente |
 | Textkorpus | UTF-8-Dateien mit historischen Texten | Grundlage für Chunking, Anreicherung, Embeddings und Retrieval |
 | Ollama | Modellantworten und Embeddingvektoren | Erhält Texte beziehungsweise Prompts und Modellkennungen für Embedding, Keyword-Anreicherung und Generierung |
 

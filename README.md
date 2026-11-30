@@ -58,6 +58,8 @@ python scripts/build_image.py rag-api --tag rag-api:local
 python scripts/build_image.py reranker --tag reranker:local
 ```
 
+Die API-Images werden mit `scripts/build_image.py` aus einem temporären Build-Kontext gebaut. Das Skript kopiert die pro Dienst aufgelisteten Quelldateien und die benötigten Dateien aus `rag_common`. Neue Laufzeitdateien müssen in der Eingabeliste des Skripts ergänzt werden. Der temporäre Kontext wird auch bei Buildfehlern entfernt. Für den laufenden Stack gilt der [Update-Ablauf](#laufende-api-images-aktualisieren).
+
 ### Laufende API-Images aktualisieren
 
 ```powershell
@@ -76,6 +78,8 @@ Jeder erfolgreiche Testlauf speichert die vollständigen Image-IDs unter `artifa
 `-DeployTested` verwendet die lokal vorhandenen Images der Freigabe ohne Neubau oder erneuten Integrationstest. Die Freigabe muss dieselben API-Dienste umfassen, die beim Rollout laufen. Beide Rollout-Wege prüfen den Dienststatus, die Chunk-Anzahl und Embedding-Sets sowie bei laufenden Diensten Reranking und eine RAG-Anfrage mit `phi3:mini` gegen `snowflake-arctic-embed2-v2`. Die Prüfungen verwenden die Standardports 5500, 5600 und 5000. Bei einem Fehler stellt das Skript die bisherigen API-Container wieder her.
 
 ### Vector-Datenbank und API starten
+
+Details zu Upserts, Verbindungspool und Transaktionen stehen unter [Datenbank und Ressourcenbereinigung](docs/8-3-error-handling.md#835-datenbank-und-ressourcenbereinigung).
 
 ```powershell
 podman pod create --name vectorpod -p 127.0.0.1:5432:5432 -p 127.0.0.1:5500:5500 -p 127.0.0.1:5600:5600 -p 127.0.0.1:5000:5000
@@ -169,8 +173,12 @@ Die [Vector-Kurzanleitung](Vector/README.txt) beschreibt den direkten Datenbankz
 
 ### Automatisierte Tests: Unit und Podman-Integration
 
+Den Importmodus und die Suchpfade für Testmodule beschreibt die [pytest-Konfiguration im Testkonzept](docs/8-1-testkonzept.md#pytest-konfiguration-und-temporäre-dateien).
+
 Die Testarten sind getrennt: containerfreie Unit-Tests liegen in `tests/unit`; Podman- und externe Dienst-Integrationstests liegen in `tests/podman`. `tests/conftest.py` stellt gemeinsame pytest-Optionen bereit. `tests/podman/conftest.py` baut den isolierten Containerstack auf und räumt ihn anschließend ab.
 Die pytest-Konfiguration deaktiviert den Cache-Provider (`-p no:cacheprovider`), damit kein Zugriff auf `.pytest_cache` erforderlich ist. Die Chunking-Tests legen eindeutige UTF-8-Testdateien direkt in `tests/unit` an und löschen sie selbst. Diese Chunking-Tests benötigen keine temporären Verzeichnisse. Pytest-Tempverzeichnisse (`tmp_path`/`tmpdir`) liegen durch `tests/conftest.py` immer außerhalb des Checkouts in einem eindeutigen Unterverzeichnis des System-/Benutzer-Tempbereichs. Ein explizites `--basetemp` innerhalb des Projekts wird vor Testbeginn zurückgewiesen; auch ein Tempbereich aus Umgebungsvariablen darf nicht im Projekt liegen. `PYTEST_DEBUG_TEMPROOT` kann die Fixture-Verzeichnisse nicht ins Projekt umleiten. Private Windows-ACLs solcher Verzeichnisse bleiben damit außerhalb des Projekts.
+
+Auch bei pytest-Aufrufen aus tests, tests/unit und tests/podman greift die gemeinsame Temp-/Cache-Absicherung. Ein ausdrücklich aktivierter Cache-Provider wird vor seiner Initialisierung in den externen Tempbereich (rag-pytest-cache) umgeleitet, selbst bei überschriebenem addopts/cache_dir. Grenzen (insbesondere --noconftest/--confcutdir) siehe [Testkonzept](docs/8-1-testkonzept.md); historische Prüfnachweise stehen im [Changelog](changelog.md).
 
 Voraussetzungen für Unit-Tests sind Python und die Testabhängigkeiten. Podman-Integration benötigt zusätzlich eine gestartete Podman-Machine. Ollama-Tests setzen eine Host-Instanz auf `localhost:11434` und das Modell `snowflake-arctic-embed2` voraus.
 Bei Exitcode 125 zuerst `podman info` aus derselben Ausfuehrungsumgebung pruefen. Meldet Podman beim Lesen seiner SSH-Identitaet unter `%USERPROFILE%\.local\share\containers\podman\machine` einen Zugriffsfehler, benoetigt der Testprozess Zugriff auf diese Datei. In einer eingeschraenkten Agent-Sandbox die isolierten Tests mit genehmigtem Zugriff ausserhalb der Sandbox ausfuehren; Schluessel und Dateirechte unveraendert lassen.
@@ -250,16 +258,6 @@ Der Import-Integrationstest verwendet die Importpipeline mit echter Keyword-Anre
 python -m pytest -c tests/pytest.ini tests/podman/test_import_pipeline_integration.py --include-ollama
 ```
 
-## HTTP-Fehlervertrag (TS-03)
-
-RAG-, Vector- und Reranker-API liefern fachliche API-Fehler als RFC-9457-Problemobjekte direkt im Body mit `Content-Type: application/problem+json`. Das bisherige Feld `error` entfaellt. Clients verwenden `type` und den HTTP-Status; `detail` dient der Anzeige. Unbekannte Erweiterungen ignorieren. `instance` identifiziert das Fehlerereignis, `request_id` korreliert Aufrufe und entspricht dem Antwortheader `X-Request-ID`. Eigene Kennungen sind auf 1 bis 128 Zeichen aus Buchstaben, Zahlen, Punkt, Unterstrich und Bindestrich begrenzt. Interne Exceptiontexte werden nicht ausgegeben.
-
-Vor Dienstzugriffen werden JSON-Objekte, nichtleere Textfelder, Set-Kennungen, Metriken (`euclidean`, `cosine`) und Trefferzahlen (ganze Zahl 1 bis 100, keine Booleans oder Zahlenstrings) validiert. Reranker-Dokumente sind nichtleere Strings; eine leere Liste bleibt erlaubt. Das Eingabefeld `vector` erwartet eine JSON-Zahlenliste mit genau 1024 endlichen Zahlen. Ein Listenstring ergibt HTTP 400. Cosine verbietet Nullvektoren. `POST /vectors` verlangt einen String in `chunktext` mit mindestens einem Zeichen außerhalb von Leerzeichen, LF und CR. PostgreSQL erzwingt dieselbe Regel. Ungueltige Eingaben liefern 400 vor Modell-/DB-Arbeit, fehlende Chunks 404, nicht verfuegbare Datenbanken oder Rerankermodelle 503 und unerwartete Fehler neutrale 500-Antworten. HTTP-Fehler wie 405 behalten erforderliche Header.
-
-Die API-Images werden mit `scripts/build_image.py` aus einem temporären Build-Kontext gebaut. Das Skript kopiert die pro Dienst aufgelisteten Quelldateien und die benötigten Dateien aus `rag_common`. Neue Laufzeitdateien müssen in der Eingabeliste des Skripts ergänzt werden. Der temporäre Kontext wird auch bei Buildfehlern entfernt. Für den laufenden Stack gilt der [Update-Ablauf](#laufende-api-images-aktualisieren). Den Importabschluss und die Wiederaufnahme beschreibt die [Importanleitung](Ingest/README.md#abbruch-wiederaufnahme-und-teilimport).
-
-Auch bei pytest-Aufrufen aus tests, tests/unit und tests/podman greift die gemeinsame Temp-/Cache-Absicherung. Ein ausdrücklich aktivierter Cache-Provider wird vor seiner Initialisierung in den externen Tempbereich (rag-pytest-cache) umgeleitet, selbst bei überschriebenem addopts/cache_dir. Grenzen (insbesondere --noconftest/--confcutdir) siehe [Testkonzept](docs/8-1-testkonzept.md); historische Prüfnachweise stehen im [Changelog](changelog.md).
-
 ## RAG-Antworten und Metriken
 
 `/process` liefert bei leerem Retrievalkontext HTTP 200 mit status no_context, chunks [] und metrics null; es wird kein Antwortmodell aufgerufen. Fehlerhafte Retrievalantworten liefern HTTP 502 Problem Details. Bei normalen Antworten sind fehlende/ungültige Einzelmetriken null; answer_rate ist bei fehlender oder nullwertiger eval_duration null. Clients müssen null-Werte unterstützen. Nach Codeänderungen Images neu bauen und Container neu erstellen.
@@ -280,13 +278,15 @@ CLI-Validierung: --metric erlaubt ausschließlich cosine und euclidean (euklidis
 
 CLI-Validierungsfehler werden auf Deutsch ausgegeben, einschließlich fehlender Pflichtparameter/Werte, unbekannter Optionen und ungültiger Ganzzahlen. Beispiel: Parameter --metric: 'L2' ist ungültig; erlaubt sind cosine und euclidean (L2-Distanz). Parameterabkürzungen sind deaktiviert, damit Tippfehler nicht unbemerkt als andere Option interpretiert werden. Exitcode bleibt 2.
 
-Die Vector-API schreibt atomar auf dem Schl?ssel `(chunk_id, embedding_set_id)` und erh?lt dabei die interne ID. Ihr threadsicherer Pool umfasst maximal zehn Verbindungen; bei Ersch?pfung antwortet sie mit HTTP 503. Alle Datenbankzugriffe schlie?en ihre Transaktion ab oder rollen sie bei Fehlern zur?ck.
-
-Pytest verwendet `--import-mode=importlib`, damit gleichnamige Unit- und Integrationstestmodule im gemeinsamen Lauf getrennt geladen werden. Die Testverzeichnisse sind fuer bestehende Helper-Imports im Python-Suchpfad eingetragen (`tests/pytest.ini`).
-
 Antwortmodell pro CLI-Aufruf: `python interact.py --query "Was ist Rom?" --answer-model phi3:mini`. Ohne Option gilt `ANSWER_MODEL` aus der Umgebung, sonst `gemma4:e4b`. Direkter API-Aufruf: `POST /process` mit `{"query":"Was ist Rom?","answer_model":"phi3:mini"}`. Das gewaehlte Modell muss in Ollama installiert sein; fuer den Standard `ollama pull gemma4:e4b` verwenden. Die E2E-Tests waehlen weiterhin explizit phi3:mini.
 
 Die CLI-Ausgabe gliedert sich durch Leerzeilen in Retrieval (Treffer und Export), Reranking (Modell, Laufzeit und ausgewaehlte Chunks) und Antwortgenerierung (Antwort, Laufzeiten und Tokenmetriken). Laufzeiten erscheinen einheitlich in Sekunden mit zwei Nachkommastellen; fehlende Werte als nicht verfuegbar. Deaktiviertes oder mangels Kontext ausgelassenes Reranking wird entsprechend angezeigt.
+
+```powershell
+python interact.py --find "westliches Mittelmeer" --embedding-set-id snowflake-arctic-embed-v2
+```
+
+`--find` und `--query` schließen sich aus. `--find` sucht direkt über die Vector-API im gewählten Embedding-Set nach dem wörtlichen Teilstring und ignoriert die Groß- und Kleinschreibung. Die CLI gibt `chunk_id` und `chunktext` für bis zu zehn Treffer in der gelieferten Reihenfolge aus. Die Vector-API garantiert dabei keine Sortierung. Die Basisadresse für diesen Modus ist standardmäßig `http://127.0.0.1:5500` und lässt sich über `VECTOR_API_BASE_URL` setzen.
 
 `POST /process` liefert zusaetzlich `timings` mit `embedding_duration`, `retrieval_duration` und `pipeline_duration`, jeweils Sekunden aus einer monotonen Uhr. Embedding umfasst Endpunktaufloesung, Provideraufruf, Normalisierung und moegliche Retries; Retrieval umfasst Suche, Validierung und Entfernen leerer Texte. Die Pipelinezeit reicht vom Eintritt in die Verarbeitung nach Requestvalidierung bis unmittelbar vor Aufbau der JSON-Antwort und umfasst Reranking, Kontextbildung und Generierung. HTTP-Transport zum Client, Antwortserialisierung und lokaler Export sind nicht enthalten. Auch no_context liefert timings; Generierungsmetriken bleiben dann null. Fehlerantworten erhalten keine Teillaufzeiten.
 
@@ -299,6 +299,8 @@ An den Evaluationsendpunkten kann `analyze.py` Distanzdiagnostik abrufen und aus
 ```powershell
 python analyze.py --query "Was ist Rom?" --metric cosine --compare-gold
 ```
+
+Mit `--compare-gold CHUNK_ID` lädt `analyze.py` den gespeicherten `chunktext` aus der Vector-API und verwendet ihn als Referenztext. Chunk-Abruf und Retrieval verwenden dasselbe Embedding-Set. Ohne `--embedding-set-id` verwendet dieser Modus den lokalen Standard (`EMBEDDING_SET_ID`, sonst `snowflake-arctic-embed2-v2`). `VECTOR_API_BASE_URL` konfiguriert die Vector-API und hat den Standardwert `http://127.0.0.1:5500`. Fehlt der Chunk im gewählten Set, endet die Analyse mit einer Fehlermeldung.
 
 Die RAG-API bietet drei POST-Endpunkte für getrennte Evaluationsschritte. Sie nutzen dieselbe fachliche Verarbeitung wie `/process` und führen jeweils einen Schritt aus. Das Analysewerkzeug kann Treffer mit dem hinterlegten Gold-Chunk vergleichen. Eine automatisierte Bewertung der generierten Antworten ist nicht Teil dieser Endpunkte.
 
@@ -344,3 +346,5 @@ Die Importpipeline bildet Chunk-IDs aus dem Dateistamm und der Chunknummer ab 1.
 ## Dokumentimport
 
 Aufrufe, Versuchskonfigurationen und Zwischenartefakte beschreibt die [Anleitung zum Dokumentimport](Ingest/README.md).
+
+Den Importabschluss und die Wiederaufnahme beschreibt die [Importanleitung](Ingest/README.md#abbruch-wiederaufnahme-und-teilimport).

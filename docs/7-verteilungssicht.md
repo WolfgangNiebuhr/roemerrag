@@ -17,6 +17,8 @@ Diese Sicht legt die Soll-Topologie für den lokalen Windows-/WSL-Einzelplatzbet
 
 ## 7.1 Infrastruktur und gemeinsamer Pod
 
+Die Wahl des gemeinsamen Pods ist in [Entscheidung 9.9](9-architekturentscheidungen.md#99-gemeinsamer-pod-für-den-lokalen-betrieb) dokumentiert.
+
 ```mermaid
 flowchart TB
     subgraph windows["Windows-Host"]
