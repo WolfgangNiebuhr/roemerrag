@@ -15,24 +15,20 @@ agent_instructions:
 
 Die Strategie richtet sich an den [Qualitätszielen aus Kapitel 1](1-einfuehrung-und-ziele.md#12-qualitätsziele) aus.
 
-## Verantwortlichkeiten und Abhängigkeiten
+## Erweiterbarkeit
 
-Der Dienstschnitt orientiert sich an Domain-Driven Design (DDD) und folgt den fachlichen Zuständigkeiten. Nach dem Prinzip der **Single Responsibility** liegt jede Regel bei dem Baustein, der für sie verantwortlich ist. Das unterstützt die **Erweiterbarkeit**, weil Änderungen lokal bleiben können. [Bausteinsicht](5-bausteinsicht.md#52-ebene-1--whitebox)
+Der Systemzuschnitt folgt den fachlichen Zuständigkeiten für Dokumentimport, Speicherung und Suche, Neubewertung von Treffern und Fragebeantwortung. Innerhalb der Bausteine sind Verarbeitungsschritte, Ablaufsteuerung und die Anbindung externer Systeme durch definierte Schnittstellen getrennt. Dadurch lassen sich neue Strategien dort ergänzen, wo sich die fachliche Verarbeitung ändert. Anpassungen an externen Formaten bleiben an der jeweiligen Anbindung. [Bausteinsicht](5-bausteinsicht.md#52-ebene-1--whitebox)
 
-**Separation of Concerns** gilt zwischen Diensten und innerhalb der Bausteine. Belange, die sich unabhängig voneinander ändern, werden getrennt und über klar definierte Schnittstellen verbunden. Das gilt auch für neue Funktionen und Strategien, etwa wenn ein Verarbeitungsschritt unabhängig von seiner Orchestrierung oder seinem Daten- und Modellzugriff geändert werden soll. Die Übersetzung interner Fehler an der HTTP-Grenze ist ein Anwendungsbeispiel. [Importkonzept](8-4-importkonzept.md#841-ziel-und-leitentscheidung) · [Fehlerkonzept](8-3-error-handling.md#831-ziele-und-verantwortlichkeiten)
-
-HTTP-Handler übersetzen HTTP-Anfragen in Aufrufe fachlicher Operationen und deren Ergebnisse in HTTP-Antworten. Die zuständigen Persistenz- und Provideradapter übersetzen zwischen ihren jeweiligen Formaten und den von ihren Aufrufern erwarteten Datenformaten. So bleiben Änderungen an Transport-, Speicher- und Providerformaten auf die jeweilige Schnittstelle begrenzt. [Bausteinsicht](5-bausteinsicht.md#53-ebene-2--zentrale-bausteine)
-
-Schnittstellen bieten optionale Modi und Rückgabewerte an, wenn konkrete Aufrufer im aktiven Projekt sie auswählen oder verwenden. Das hält die Schnittstellen überschaubar und erleichtert Änderungen, weil die Abhängigkeiten nachvollziehbar bleiben.
-
-## Vergleichbare Experimente
-
-Austauschbare Importstrategien, wiederverwendbare Zwischenartefakte und getrennte Embedding-Sets unterstützen die **Erweiterbarkeit**, weil bestehende Varianten für Vergleiche verfügbar bleiben. Zustandslose Evaluationsendpunkte nutzen dieselben Providerfunktionen wie der reguläre RAG-Ablauf und erlauben es, einzelne Schritte gezielt zu variieren und zu wiederholen. [Importkonzept](8-4-importkonzept.md#841-ziel-und-leitentscheidung) · [Embedding-Sets](8-2-embedding-sets.md#pflege-und-aussagekraft)
+Der Experimentator kann Verarbeitungsvarianten gezielt auswählen und ihre Datenbestände getrennt halten. Die Evaluation verwendet dieselben Verarbeitungsschritte wie der reguläre RAG-Ablauf und kann mit vorhandenen Zwischenergebnissen einzelne Schritte wiederholen. So bleiben frühere Varianten für Vergleiche verfügbar, und der Einfluss einer Änderung lässt sich gezielt untersuchen. [Importkonzept](8-4-importkonzept.md#841-ziel-und-leitentscheidung) · [Embedding-Sets](8-2-embedding-sets.md#pflege-und-aussagekraft) · [Architekturentscheidung zur Evaluation](9-architekturentscheidungen.md#96-zustandslose-evaluationsendpunkte)
 
 ## Testbarkeit
 
-Containerfreie Unit- und Schnittstellentests prüfen Änderungen an Experimenten schnell. Isolierte Integrationstests prüfen das Zusammenspiel der betroffenen Dienste mit eigenen Testdaten. [Testkonzept](8-1-testkonzept.md#teststufen-und-ausführung)
+Die Trennung von Verarbeitung, Ablaufsteuerung und externen Abhängigkeiten macht einzelne Schritte mit kontrollierten Eingaben und ersetzten Abhängigkeiten prüfbar. Definierte Schnittstellen erlauben zusätzlich, das Zusammenspiel über die regulären Einstiegspunkte mit getrennten Testdaten zu prüfen. Dadurch lassen sich neue Verarbeitungswege und ihre Fehlerfälle gezielt absichern und bestehende Abläufe auf Regressionen prüfen. [Testkonzept](8-1-testkonzept.md)
 
-## Plattformkompatibilität
+## Kompatibilität
 
-Containerisierte Dienste und konfigurierbare Dienstadressen halten plattformabhängige Anpassungen möglichst in der Bereitstellung. Der Betrieb auf weiteren Plattformen ist gesondert nachzuweisen. [Verteilungssicht](7-verteilungssicht.md#73-ports-und-netzwerkgrenzen)
+Plattformabhängige Einrichtung und Anbindung werden in der Bereitstellung und Betriebskonfiguration gebündelt. Adressen und Pfade werden für die jeweilige Umgebung konfiguriert. So kann derselbe fachliche Ablauf für Import und Fragebeantwortung auf weiteren Plattformen mit angepasster Einrichtung und angepassten Startschritten ausgeführt werden. [Verteilungssicht](7-verteilungssicht.md) · [Architekturentscheidung zur Referenzumgebung](9-architekturentscheidungen.md#97-lokale-referenzumgebung) · [Qualitätsszenario QS-03](10-qualitaetsanforderungen.md#qs-03-kompatibilität)
+
+## Kosteneffizienz
+
+Für typische Versuche bevorzugt das Projekt frei verfügbare, lokal ausführbare Modelle und Open-Source-Bibliotheken, deren Lizenzen die vorgesehene Nutzung erlauben. Die Modellauswahl berücksichtigt die für den Versuch benötigte Qualität und den Rechenbedarf auf der vorhandenen Hardware. Lokale Ausführung vermeidet nutzungsabhängige Dienstgebühren. Gespeicherte Zwischenergebnisse lassen sich für Variantenvergleiche wiederverwenden. Dadurch müssen unveränderte Schritte seltener erneut ausgeführt werden. [Qualitätsszenario QS-04](10-qualitaetsanforderungen.md#qs-04-kosteneffizienz)

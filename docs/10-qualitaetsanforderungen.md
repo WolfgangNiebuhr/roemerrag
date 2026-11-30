@@ -27,3 +27,7 @@ Vor der Ergänzung eines Experiments müssen Tests die betroffenen Schnittstelle
 ### QS-03 Kompatibilität
 
 Für jede zusätzliche Zielplattform muss sich der reguläre Ablauf ohne plattformspezifische Änderungen an der fachlichen Verarbeitung ausführen lassen. Der Nachweis umfasst den Image-Build, den Start der Dienste, den Import eines kleinen Korpus und eine erfolgreiche RAG-Anfrage. Plattformabhängige Netzwerkadressen und Pfade sind zu dokumentieren. Das Erfolgskriterium bezieht sich auf den Ablauf und erlaubt Unterschiede in den Modellantworten bei unterschiedlicher Hardware. Die [Verteilungssicht](7-verteilungssicht.md) beschreibt die Referenzumgebung.
+
+### QS-04 Kosteneffizienz
+
+Wenn der Experimentator auf der vorhandenen Referenzhardware einen kleinen Korpus importiert und zwei Retrievalvarianten mit anschließender Antwortgenerierung vergleicht, muss der vollständige Versuch lokal ausführbar sein. Das Szenario ist erfüllt, wenn beide Varianten Ergebnisse liefern, die Lizenzen der dafür benötigten Modelle und Bibliotheken die vorgesehene Nutzung erlauben und für den Versuch keine Lizenz-, Abonnement- oder nutzungsabhängigen Gebühren anfallen.

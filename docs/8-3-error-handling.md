@@ -15,7 +15,7 @@ Dieses Querschnittskonzept legt die Regeln für Fehlerbehandlung und Diagnose in
 
 ## 8.3.1 Ziele und Verantwortlichkeiten
 
-Die [Lösungsstrategie](4-loesungsstrategie.md#verantwortlichkeiten-und-abhängigkeiten) beschreibt die Trennung zwischen Fehlerursachen in den Diensten und ihrer Übersetzung an der HTTP-Grenze.
+Die [Lösungsstrategie](4-loesungsstrategie.md#erweiterbarkeit) begründet die Trennung der Zuständigkeiten, auf der die Fehlerübersetzung an den Dienst- und Werkzeuggrenzen beruht.
 
 Fehler werden an ihrer Ursache eingeordnet, mit ihrem Verarbeitungsschritt versehen und an HTTP- beziehungsweise CLI-Grenzen einheitlich ausgegeben. Technische Ausfälle müssen von fachlichen Ergebnissen unterscheidbar bleiben, damit Evaluationen keine fehlgeschlagenen Verarbeitungsschritte als erfolgreiche Versuche werten.
 

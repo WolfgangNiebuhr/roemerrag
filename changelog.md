@@ -15,6 +15,20 @@ agent_instructions:
 
 Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge folgen der umgekehrten Reihenfolge der dortigen Nachträge. Nicht datierbare Einträge stehen am Ende. Anleitungen: [README](README.md). Fachkonzepte: [Testkonzept](docs/8-1-testkonzept.md) und [Error-Handling](docs/8-3-error-handling.md).
 
+## 2026-11-30
+
+### QS-04 im lokalen Betrieb geprüft
+
+Der Ende-zu-Ende-Grundfall importierte den kleinen Rom-Korpus in einen isolierten Podman-Teststack. Der Prüflauf verglich euklidische Distanz und Kosinusdistanz jeweils mit Gemma 4 E4B und Phi-3 Mini. Alle vier Anfragen lieferten Treffer und Antworten. Ollama führte die vorhandenen Modelle lokal aus, sodass der Versuch keine kostenpflichtigen Inferenzdienste benötigte. Die Lizenzen der verwendeten Modelle und direkt eingebundenen Bibliotheken wurden anhand der Projektangaben, lokaler Modellmetadaten und Herstellerquellen geprüft. Gemma 3 für die Keyword-Anreicherung unterliegt den Gemma-Nutzungsbedingungen. Der Test bestand, Test-Pod und Testvolume wurden entfernt. Der optionale Reranker und die übrigen Testgruppen waren außerhalb dieses Prüflaufs.
+
+### Kosteneffizienz als Qualitätsziel ergänzt
+
+[Kapitel 1](docs/1-einfuehrung-und-ziele.md#12-qualitätsziele) nennt kosteneffiziente lokale Versuche als Qualitätsziel. [Kapitel 4](docs/4-loesungsstrategie.md#kosteneffizienz) beschreibt frei verfügbare Modelle, Open-Source-Bibliotheken und die Wiederverwendung von Zwischenergebnissen als Lösungsansatz. [QS-04](docs/10-qualitaetsanforderungen.md#qs-04-kosteneffizienz) konkretisiert das Ziel anhand eines lokalen Variantenvergleichs. Querverweise und Diff wurden geprüft. Unit- und Podman-Integrationstests entfielen bei dieser Dokumentationsänderung.
+
+### Lösungsstrategie nach Qualitätszielen gegliedert
+
+[Kapitel 4](docs/4-loesungsstrategie.md) erläutert die grundlegenden Ansätze für Erweiterbarkeit, Testbarkeit und Kompatibilität. Die Regel für optionale Schnittstellenmerkmale steht in der Bausteinsicht. Die technischen Festlegungen zur Evaluation und zur Referenzumgebung sind in Kapitel 9 dokumentiert. Überschriften, Querverweise und Diff wurden geprüft. Unit- und Podman-Integrationstests entfielen bei dieser Dokumentationsänderung.
+
 ## 2026-11-29
 
 ### Befunde zur Retrievalzeit und Fehlerprotokollierung erfasst
