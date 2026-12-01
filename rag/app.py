@@ -16,7 +16,7 @@ from rag_common.http_errors import (
     boolean_field, install, invalid_request, json_object, problem_response, text_field, validating_request,
 )
 from rag_common.rag_results import InvalidResults, validate_results
-from rag_common.vector_contract import VectorInputError, parse_search_options, parse_vector
+from rag_common.vector_contract import VECTOR_DIMENSIONS, VectorInputError, parse_search_options, parse_vector
 
 app = Flask(__name__)
 install(app, default_stage="processing")
@@ -110,7 +110,9 @@ def evaluate_retrieve():
             if reference_text is not None:
                 invalid_request("reference_text erfordert ein vom Dienst erzeugtes Frageembedding.", "reference_text")
             try:
-                supplied_vector = parse_vector(data["vector"], data.get("metric"))
+                supplied_vector = parse_vector(
+                    data["vector"], dimensions=VECTOR_DIMENSIONS, require_nonzero=data.get("metric") == "cosine",
+                )
             except VectorInputError as error:
                 invalid_request(str(error), error.field)
         validate_evaluation_prompts(data)

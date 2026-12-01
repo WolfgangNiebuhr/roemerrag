@@ -269,7 +269,7 @@ Die Vector-API verwendet PostgreSQL mit pgvector als gemeinsamen Speicher für C
 
 ### Konsequenzen
 
-Neuaufbau und Wiederherstellung benötigen kompatible PostgreSQL- und pgvector-Versionen. Ein Dimensionswechsel betrifft Schema, Indizes, Validierung und vorhandene Embeddings. Bei einem Technologiewechsel sind der Bestand zu übernehmen und Suchsemantik sowie Distanzwerte für Vergleichsmessungen zu prüfen.
+Neuaufbau und Wiederherstellung benötigen kompatible PostgreSQL- und pgvector-Versionen. Eine weitere Embedding-Dimension erfordert eine eigene Vektortabelle, passende Indizes und eine Zuordnung zum Speicherpfad. Die vorhandenen Embeddings behalten ihre Dimension. Bei einem Technologiewechsel sind der Bestand zu übernehmen und Suchsemantik sowie Distanzwerte für Vergleichsmessungen zu prüfen.
 
 ## 9.9 Gemeinsamer Pod für den lokalen Betrieb
 

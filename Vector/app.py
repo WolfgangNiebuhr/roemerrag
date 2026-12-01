@@ -4,7 +4,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from rag_common.http_errors import (
     Problem, boolean_field, install, invalid_request, json_object, problem_response, text_field, validating_request,
 )
-from rag_common.vector_contract import VectorInputError, parse_search_options, parse_vector
+from rag_common.vector_contract import VECTOR_DIMENSIONS, VectorInputError, parse_search_options, parse_vector
 from rag_common.health import install_actuator
 from flask import Flask, request, jsonify
 import os
@@ -127,9 +127,9 @@ def resolve_set_id(data, *, required=False, query_parameter=False):
     )
 
 
-def validated_vector(raw_vector, metric):
+def validated_vector(raw_vector, *, require_nonzero):
     try:
-        return parse_vector(raw_vector, metric)
+        return parse_vector(raw_vector, dimensions=VECTOR_DIMENSIONS, require_nonzero=require_nonzero)
     except VectorInputError as error:
         invalid_request(str(error), error.field)
 
@@ -185,7 +185,7 @@ def get_chunk(chunk_id):
 def upsert_chunk():
     """
     Body (JSON): {chunk_id, embedding_set_id, vector, chunktext}
-    - vector: JSON-Zahlenliste mit 1024 endlichen Zahlen
+    - vector: JSON-Zahlenliste im Speicherformat mit positiver Norm
     """
     with validating_request():
         data = json_object()
@@ -194,7 +194,7 @@ def upsert_chunk():
         chunktext = data.get("chunktext")
         if not isinstance(chunktext, str) or not chunktext.strip(" \n\r"):
             invalid_request("chunktext muss ein nichtleerer String sein.", "chunktext")
-        vector = validated_vector(data.get("vector"), data.get("metric"))
+        vector = validated_vector(data.get("vector"), require_nonzero=True)
 
     with transaction() as conn:
         with conn.cursor() as cur:
@@ -237,7 +237,7 @@ def delete_chunks():
 def search_vectors():
     """
     Body (JSON): {vector, num_results?, metric?, embedding_set_id, include_vector?}
-    - vector: JSON-Zahlenliste mit 1024 endlichen Zahlen
+    - vector: JSON-Zahlenliste im Speicherformat, bei Cosinus mit positiver Norm
     """
     with validating_request():
         data = json_object()
@@ -247,7 +247,7 @@ def search_vectors():
             metric, num_results = parse_search_options(data, default_count=10)
         except VectorInputError as error:
             invalid_request(str(error), error.field)
-        query_vector = validated_vector(data.get("vector"), metric)
+        query_vector = validated_vector(data.get("vector"), require_nonzero=metric == "cosine")
 
     hits = search_vector_hits(
         query_vector, embedding_set_id=embedding_filter, metric=metric,

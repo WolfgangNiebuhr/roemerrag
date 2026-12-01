@@ -38,7 +38,7 @@ def retrieval_distances(embedding, results):
     distances = []
     for row in results:
         try:
-            vector = parse_vector(row.get("vector"), None)
+            vector = parse_vector(row.get("vector"), dimensions=len(embedding))
         except VectorInputError as error:
             raise InvalidProviderResponse("Retrieval returned an invalid stored vector.") from error
         distances.append({

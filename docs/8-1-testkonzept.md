@@ -67,7 +67,7 @@ Für die Backup-Prüfung ist ein Schema-Dump in einer separaten Testdatenbank wi
 
 #### Grenzfälle für Speicherung und Suche
 
-- **Vektorwerte und Cosinus-Norm (Schnittstellentest und Podman-Standardintegration).** Eine Komponente von `1e100` ergibt beim Schreiben und Suchen HTTP 400 vor Datenbankzugriff. Eine gültige Liste funktioniert in pgvector. Ein Nullvektor und ein Vektor, der bei Konvertierung zum Nullvektor wird, ergeben bei Cosinus-Suche HTTP 400.
+- **Vektorlänge, Werte und Norm (Schnittstellentest und Podman-Standardintegration).** Eine falsche Länge oder eine Komponente von `1e100` ergibt beim Schreiben und Suchen HTTP 400 vor dem Datenbankzugriff. Ein Nullvektor und ein Vektor, der nach `float32`-Konvertierung nur Nullen enthält, ergeben beim Schreiben und bei der Cosinus-Suche HTTP 400. Eine gültige Liste lässt sich in pgvector speichern und mit einem euklidischen Nullvektor suchen.
 - **Leertext und Kontext (Schnittstellentest und Podman-Standardintegration mit Prüfung der RAG-Kontextaufbereitung).** Reine Tabulatoren und gemischter Whitespace werden an den Schreibgrenzen zurückgewiesen. Text mit sichtbaren Zeichen und umgebendem Whitespace bleibt nach Schreiben und Retrieval als Kontext nutzbar. Ein direkter Schreibversuch in einer isolierten Datenbank prüft das Schema.
 - **Einzelabruf und Transaktion (Vector-Schnittstellentest und bei SQL-Änderungen Podman-Standardintegration).** Einzelabruf mit und ohne vorhandenen Datensatz liefert über HTTP das vereinbarte Trefferformat beziehungsweise HTTP 404. Die Persistenzoperation liefert das fachliche Ergebnis und schließt die Transaktion wie vereinbart ab.
 

@@ -3,7 +3,7 @@ import math
 import numpy as np
 
 from rag_common.rag_results import generation_metrics
-from rag_common.vector_contract import embedding_norm
+from rag_common.vector_contract import VECTOR_DIMENSIONS, embedding_norm
 
 from .embedding_config import EMBEDDING_MODEL as EMBEDDING_MODEL_NAME
 from .ollama_endpoint import resolve_ollama_base_url
@@ -21,7 +21,7 @@ def generate_embedding(query, with_metrics=False, *, post=upstream_post):
         try:
             body = response.json()
             vector = body.get("embedding") if isinstance(body, dict) else None
-            norm = embedding_norm(vector)
+            norm = embedding_norm(vector, dimensions=VECTOR_DIMENSIONS)
             normalized = np.array(vector, dtype=float) / norm
             if with_metrics:
                 available = generation_metrics(body)

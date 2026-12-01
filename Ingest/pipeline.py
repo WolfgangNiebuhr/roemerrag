@@ -13,6 +13,7 @@ from tempfile import NamedTemporaryFile
 from time import monotonic
 
 import requests
+from rag_common.vector_contract import VECTOR_DIMENSIONS, VectorInputError, embedding_norm, parse_vector
 
 from .utils.chunking import split_recursive
 from .utils.keywords import keyword_messages
@@ -136,10 +137,10 @@ def resolve_config(config, *, chunk_only=False, enrichment_only=False):
     require(nonempty(config.get("name")) and nonempty(config.get("embedding_set_id")),
             "Expected a name and embedding_set_id")
     embedding = fields(config.get("embedding"), "model normalize dimensions")
-    embedding = {"normalize": True, "dimensions": 1024, **embedding}
+    embedding = {"normalize": True, "dimensions": VECTOR_DIMENSIONS, **embedding}
     require(nonempty(embedding.get("model")) and type(embedding["normalize"]) is bool
-            and type(embedding["dimensions"]) is int and embedding["dimensions"] == 1024,
-            "Expected an embedding model, boolean normalize and 1024 dimensions")
+            and type(embedding["dimensions"]) is int and embedding["dimensions"] == VECTOR_DIMENSIONS,
+            f"Expected an embedding model, boolean normalize and {VECTOR_DIMENSIONS} dimensions")
     return {**result, "name": config["name"], "embedding_set_id": config["embedding_set_id"],
             "embedding": embedding}
 
@@ -221,12 +222,13 @@ def embed(text, config, ollama, timeout):
     data = request_json(requests.post, ollama + "/api/embeddings",
                 {"model": config["model"], "prompt": text}, timeout, 200)
     vector = data.get("embedding") if isinstance(data, dict) else None
-    require(isinstance(vector, list) and len(vector) == config["dimensions"]
-            and all(type(x) in (int, float) and math.isfinite(x) for x in vector),
-            "Invalid embedding values or dimensions")
-    norm = math.hypot(*vector)
-    require(math.isfinite(norm) and norm > 0, "Invalid embedding norm")
-    return [x / norm for x in vector] if config["normalize"] else vector
+    try:
+        norm = embedding_norm(vector, dimensions=config["dimensions"])
+        if config["normalize"]:
+            vector = [x / norm for x in vector]
+        return parse_vector(vector, dimensions=config["dimensions"], require_nonzero=True)
+    except VectorInputError as error:
+        raise ValueError(f"Invalid embedding: {error}") from error
 
 
 def read_json(path):

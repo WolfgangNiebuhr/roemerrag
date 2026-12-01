@@ -121,6 +121,38 @@ def test_search_rejects_unsupported_metric_without_database_call(database):
     assert response.status_code == 400
     pool.getconn.assert_not_called()
 
+
+@pytest.mark.parametrize("path, metric, vector", [
+    ("/vectors", None, [0.0] * 1024),
+    ("/vectors", "euclidean", [0.0] * 1024),
+    ("/vectors", None, [1e-100] * 1024),
+    ("/vectors", None, [1e100] + [0.0] * 1023),
+    ("/vectors", None, [1.0] * 1023),
+    ("/search", "cosine", [0.0] * 1024),
+    ("/search", "cosine", [1e-100] * 1024),
+    ("/search", "euclidean", [1e100] + [0.0] * 1023),
+    ("/search", "euclidean", [1.0] * 1023),
+])
+def test_invalid_vectors_are_rejected_before_sql(database, path, metric, vector):
+    module, pool, _, _ = database
+    data = {"embedding_set_id": "set", "chunk_id": "c", "chunktext": "Rom", "vector": vector}
+    if metric is not None:
+        data["metric"] = metric
+
+    response = module.app.test_client().post(path, json=data)
+
+    assert response.status_code == 400
+    assert response.json["errors"][0]["pointer"] == "/vector"
+    pool.getconn.assert_not_called()
+
+
+def test_vector_length_validation_can_use_other_dimensions():
+    from rag_common.vector_contract import VectorInputError, parse_vector
+
+    assert parse_vector([1.0, 1e-100], dimensions=2, require_nonzero=True) == [1.0, 0.0]
+    with pytest.raises(VectorInputError, match="genau 3"):
+        parse_vector([1.0, 0.0], dimensions=3)
+
 def test_find_chunks_uses_parameterized_ilike_query(database):
     vector_app, pool, connection, cursor = database
     cursor.fetchall.return_value = [("chunk-1",), ("chunk-2",)]

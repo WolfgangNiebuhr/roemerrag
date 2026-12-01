@@ -15,6 +15,18 @@ agent_instructions:
 
 Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge folgen der umgekehrten Reihenfolge der dortigen Nachträge. Nicht datierbare Einträge stehen am Ende. Anleitungen: [README](README.md). Fachkonzepte: [Testkonzept](docs/8-1-testkonzept.md) und [Error-Handling](docs/8-3-error-handling.md).
 
+## 2026-12-01
+
+### TS-27 – pgvector-Integration nachgeholt
+
+Der Podman-Socket war erreichbar. `test_storage_and_search_vector_limits` bestand in 18,38 Sekunden mit eigener Vector-API und eigenem PostgreSQL/pgvector-Bestand im Test-Pod. Geprüft wurden falsche Vektorlängen, float32-Überlauf, Nullvektoren beim Schreiben und bei der Cosinus-Suche sowie eine gültige Speicherung mit anschließender euklidischer Nullvektorsuche. Der laufende Stack und sein Datenbestand blieben unangetastet.
+
+### TS-27 – Vektorlänge, float32-Darstellung und Nullvektoren validiert
+
+Die gemeinsame Vektorprüfung erhält ihre erwartete Länge vom Aufrufer. Die heutige Tabelle verwendet weiterhin `VECTOR(1024)`. Vector-API und RAG-Retrieval prüfen eingereichte Vektoren auf endliche float32-Darstellung. Die Vector-API weist beim Schreiben und bei der Cosinus-Suche auch Vektoren zurück, deren Komponenten bei der Konvertierung sämtlich zu null werden. Der Import prüft die konfigurierte Länge der Modellausgabe und die Speicherregeln nach optionaler Normalisierung.
+
+Alle 344 Unit-Tests und der separate Ollama-Embedding-Test bestanden. Die Podman-Integration scheiterte beim Aufbau der Testumgebung am nicht erreichbaren Podman-Socket. Der neue Test gegen pgvector blieb dadurch ungeprüft. Der Datenbestand wurde nicht geprüft oder geändert.
+
 ## 2026-11-30
 
 ### Qualitätsszenarien als Tabellen dargestellt

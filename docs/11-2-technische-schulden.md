@@ -369,7 +369,7 @@ Speicherzugriff, Artefaktausgabe und CLI-Darstellung über eigene Schnittstellen
 
 ### TS-27 – Schreibregeln lassen für die Suche ungeeignete Vektoren zu
 
-**Status** · offen
+**Status** · behoben
 
 **Schweregrad** · P1
 
@@ -379,7 +379,7 @@ Speicherzugriff, Artefaktausgabe und CLI-Darstellung über eigene Schnittstellen
 
 **Lösungsvorschlag**
 
-Die Repräsentierbarkeit im Speicherformat für Schreib- und Suchvektoren vor dem Datenbankzugriff prüfen. Festlegen, ob alle gespeicherten Vektoren eine positive Norm haben müssen, und vorhandene Daten vor einer Verschärfung der Schreibregeln prüfen.
+Die gemeinsame Validierung erhält die erwartete Länge als Parameter und prüft Schreib- und Suchvektoren vor dem Datenbankzugriff auf endliche `float32`-Darstellung. Die aktuelle Tabelle verwendet `VECTOR(1024)`. Beim Schreiben und bei der Cosinus-Suche muss nach der Konvertierung mindestens eine Komponente ungleich null sein. Euklidische Suchanfragen dürfen Nullvektoren verwenden. Die Regel greift bei neuen API-Anfragen.
 
 [Regeln für Speicherung und Suche](5-bausteinsicht.md#regeln-für-speicherung-und-suche) · [Grenzfallprüfungen für Speicherung und Suche](8-1-testkonzept.md#grenzfälle-für-speicherung-und-suche)
 

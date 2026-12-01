@@ -9,6 +9,30 @@ def vector(first):
 
 
 @pytest.mark.podman
+def test_storage_and_search_vector_limits(vector_url, test_id):
+    chunk = {"embedding_set_id": test_id, "chunk_id": f"{test_id}-1", "chunktext": "Rom"}
+    query = {"embedding_set_id": test_id, "metric": "cosine"}
+    for path, data in (("/vectors", chunk), ("/search", query)):
+        for invalid in (vector(1e100), vector(0), vector(1e-100), [1.0] * 1023):
+            problem = request(vector_url, path, "POST", {**data, "vector": invalid}, 400)
+            assert problem["errors"][0]["pointer"] == "/vector"
+
+    try:
+        mixed = [1.0, 1e-100] + [0.0] * 1022
+        request(vector_url, "/vectors", "POST", {**chunk, "vector": mixed}, 201)
+        hits = request(vector_url, "/search", "POST", {
+            **query, "metric": "euclidean", "vector": vector(0), "include_vector": True,
+        })
+        assert [(hit["chunk_id"], hit["distance"], hit["vector"]) for hit in hits] == [
+            (chunk["chunk_id"], 1.0, vector(1.0)),
+        ]
+    finally:
+        request(vector_url, "/chunks", "DELETE", {
+            "embedding_set_id": test_id, "document_id": test_id, "from": 1,
+        })
+
+
+@pytest.mark.podman
 def test_vector_api(vector_url, test_id):
     embedding_a = "podman-test-a-" + test_id
     embedding_b = "podman-test-b-" + test_id
