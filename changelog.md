@@ -17,6 +17,16 @@ Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge fo
 
 ## 2026-12-01
 
+### TS-35 – Textfilterung als Teil des Retrievals
+
+`retrieve_hits()` validiert die Treffer und entfernt leere Treffertexte. Damit enthält `retrieval_duration` bei `/process` und `/evaluate/retrieve` die Filterzeit. Trefferliste, Folgeaufruf und Distanzdiagnostik der Retrieval-Evaluation beziehen sich auf dieselben gefilterten Treffer.
+
+`/evaluate/rerank` übergibt die gelieferten Texte unverändert an den konfigurierten Reranker. Bei deaktiviertem Reranking gibt der Endpunkt die Eingabeliste direkt zurück. Der mitgelieferte Reranker weist leere Dokumenttexte an seiner Schnittstelle zurück.
+
+Alle 356 Unit-Tests bestanden. Die neuen HTTP-Regressionen prüfen die Messgrenze mit kontrollierter Uhr, ausschließlich leere und gemischte Treffer sowie Textübergabe und Indexzuordnung beim Reranking.
+
+Alle 19 isolierten Podman-Integrationstests mit `--include-rag --include-reranker --include-ollama` bestanden.
+
 ### TS-28 – Bestandsdatenbank migriert und APIs ausgerollt
 
 Vor der Migration ergab die wiederholte lesende Prüfung 0 leere Chunks unter 21.616 Chunks in fünf Embedding-Sets. PostgreSQL hat den neuen Constraint `vectors_chunktext_nonblank` validiert. Nach dem Rollout bestätigte eine weitere lesende Prüfung dieselben Bestandszahlen.

@@ -165,7 +165,7 @@ def evaluate_rerank():
     g.stage = "reranking"
     model = data.get("reranker", reranking.RERANKER_MODEL)
     top_k = data["top_k"]
-    _, selected, _ = reranking.select_hits(data["query"], data["results"], model, top_k, post=upstream_post)
+    selected, _ = reranking.select_hits(data["query"], data["results"], model, top_k, post=upstream_post)
     return jsonify(query=data["query"], results=selected, reranker=model, top_k=top_k,
                    status="ok" if selected else "no_context",
                    metrics={"input_count": len(data["results"]), "selected_count": len(selected)},
@@ -206,13 +206,13 @@ def process_request():
     timings["embedding_duration"] = time.monotonic() - started
     g.stage = "retrieval"
     started = time.monotonic()
-    results = retrieval.retrieve_hits(
+    retrieved = retrieval.retrieve_hits(
         query_vector, embedding_set, data["metric"], data["num_results"], post=upstream_post,
     )
     timings["retrieval_duration"] = time.monotonic() - started
     g.stage = "reranking"
-    retrieved, selected, reranking_info = reranking.select_hits(
-        query, results, data.get("reranker", reranking.RERANKER_MODEL), data["top_k"], post=upstream_post,
+    selected, reranking_info = reranking.select_hits(
+        query, retrieved, data.get("reranker", reranking.RERANKER_MODEL), data["top_k"], post=upstream_post,
     )
     g.stage = "generation"
     generated = generation.generate_from_hits(

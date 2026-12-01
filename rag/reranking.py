@@ -2,8 +2,6 @@ import math
 import os
 import time
 
-from rag_common.rag_results import usable_hits
-
 from .transport import InvalidProviderResponse, ProviderUnavailable, upstream_post
 
 RERANKER_URL = os.getenv("RERANKER_URL", "http://host.containers.internal:5000/rerank")
@@ -46,9 +44,8 @@ def rerank_results(query, results, model, top_k, with_scores=False, *, post=upst
 
 
 def select_hits(query, results, model, top_k, *, post=upstream_post):
-    candidates = usable_hits(results)
-    if not candidates or top_k == 0:
-        return candidates, candidates, None
+    if not results or top_k == 0:
+        return results, None
     started = time.monotonic()
-    selected = rerank_results(query, candidates, model, top_k, with_scores=True, post=post)
-    return candidates, selected, {"model": model, "duration": time.monotonic() - started}
+    selected = rerank_results(query, results, model, top_k, with_scores=True, post=post)
+    return selected, {"model": model, "duration": time.monotonic() - started}

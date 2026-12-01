@@ -198,8 +198,10 @@ def test_invalid_retrieval_is_502_without_generation(monkeypatch, results, endpo
 
 @pytest.mark.parametrize('results', [[], [{'chunk_id': 'c', 'chunktext': '  '}]])
 def test_no_context_skips_generation(monkeypatch, results):
-    monkeypatch.setattr(embedding, 'generate_embedding', Mock(return_value=[1]))
-    monkeypatch.setattr(retrieval, 'retrieve_hits', Mock(return_value=results))
+    monkeypatch.setattr(embedding, 'generate_embedding', Mock(return_value=np.array([1.0])))
+    found = Mock(status_code=200)
+    found.json.return_value = results
+    monkeypatch.setattr(rag_app, 'upstream_post', Mock(return_value=found))
     generate = Mock()
     monkeypatch.setattr(generation, 'generate_answer', generate)
     response = rag_app.app.test_client().post('/process', json={'query': 'q'})
@@ -601,7 +603,7 @@ def test_process_and_evaluation_share_business_steps(
 
     retrieved = client.post("/evaluate/retrieve", json=payload)
     assert retrieved.status_code == 200
-    assert retrieved.json["results"] == rows
+    assert retrieved.json["results"] == rows[1:]
     selected = client.post("/evaluate/rerank", json=retrieved.json["next_request"])
     assert selected.status_code == 200
     generated = client.post("/evaluate/generate", json=selected.json["next_request"])
@@ -631,6 +633,79 @@ def test_process_and_evaluation_share_business_steps(
     else:
         assert process.json["status"] == "no_context"
         generator.assert_not_called()
+
+
+@pytest.mark.parametrize("endpoint", ["/process", "/evaluate/retrieve"])
+@pytest.mark.parametrize("only_blank", [False, True])
+def test_retrieval_timing_includes_text_filter(monkeypatch, endpoint, only_blank):
+    from types import SimpleNamespace
+
+    elapsed = 0
+    monkeypatch.setattr(rag_app, "time", SimpleNamespace(monotonic=lambda: elapsed))
+    monkeypatch.setattr(embedding, "embed_query", Mock(return_value=(np.array([1.0]), {})))
+    monkeypatch.setattr(generation, "generate_answer", Mock(return_value=("answer", {})))
+    usable = {"chunk_id": "text", "chunktext": " Text ", "distance": 0.2}
+    rows = [{"chunk_id": "blank", "chunktext": "\t\u2003"}]
+    if not only_blank:
+        rows.append({**usable, "vector": [1]})
+    original_filter = retrieval.usable_hits
+
+    def filter_hits(results):
+        nonlocal elapsed
+        elapsed += 3
+        return original_filter(results)
+
+    def post(url, payload, stage):
+        nonlocal elapsed
+        if stage == "retrieval":
+            elapsed += 2
+            return Mock(status_code=200, json=Mock(return_value=rows))
+        assert stage == "reranking"
+        assert not only_blank
+        assert payload["documents"] == [" Text "]
+        elapsed += 7
+        return Mock(status_code=200, json=Mock(return_value={
+            "ranked_documents": [{"original_index": 0, "score": 0.9}],
+        }))
+
+    monkeypatch.setattr(retrieval, "usable_hits", filter_hits)
+    monkeypatch.setattr(rag_app, "upstream_post", post)
+    payload = {"query": "q", "top_k": 1}
+    if endpoint == "/evaluate/retrieve":
+        payload["include_distances"] = True
+    response = rag_app.app.test_client().post(endpoint, json=payload)
+
+    assert response.status_code == 200
+    body = response.json
+    assert body["timings"]["retrieval_duration"] == 5
+    if endpoint == "/process":
+        assert body["status"] == ("no_context" if only_blank else "ok")
+        assert body["retrieved_results"] == ([] if only_blank else [{"chunk_id": "text", "chunktext": " Text "}])
+        assert body["timings"]["pipeline_duration"] == (5 if only_blank else 12)
+    else:
+        assert [row["chunk_id"] for row in body["diagnostics"]["hits"]] == ([] if only_blank else ["text"])
+        assert body["results"] == ([] if only_blank else [usable])
+        assert body["next_request"]["results"] == body["results"]
+
+
+@pytest.mark.parametrize("top_k", [0, 1])
+def test_evaluate_rerank_preserves_caller_supplied_texts(monkeypatch, top_k):
+    rows = [{"chunk_id": "blank", "chunktext": "\t\u2003"}, {"chunk_id": "text", "chunktext": " Text "}]
+    ranked = Mock(status_code=200, json=Mock(return_value={
+        "ranked_documents": [{"original_index": 1, "score": 0.9}],
+    }))
+    post = Mock(return_value=ranked)
+    monkeypatch.setattr(rag_app, "upstream_post", post)
+    response = rag_app.app.test_client().post("/evaluate/rerank", json={"query": "q", "results": rows, "top_k": top_k})
+
+    assert response.status_code == 200
+    assert response.json["metrics"]["input_count"] == 2
+    if top_k:
+        assert post.call_args.args[1]["documents"] == ["\t\u2003", " Text "]
+        assert response.json["results"] == [{**rows[1], "original_index": 1, "rerank_score": 0.9}]
+    else:
+        post.assert_not_called()
+        assert response.json["results"] == rows
 
 
 def test_retrieve_accepts_cached_vector(monkeypatch):

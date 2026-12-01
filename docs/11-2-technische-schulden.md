@@ -497,7 +497,7 @@ Die internen Vorgaben für Rückgabewerte auf die tatsächlich benötigten Werte
 
 ### TS-35 – Retrieval-Zeitmessung endet vor der Textfilterung
 
-**Status** · offen
+**Status** · behoben
 
 **Schweregrad** · P1
 
