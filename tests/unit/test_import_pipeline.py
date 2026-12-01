@@ -22,6 +22,27 @@ def experiment(tmp_path):
     return source, config
 
 
+@pytest.mark.parametrize("blank", ["\t", " \t\r\n\v\f", "\u00a0\u2003\u3000"])
+def test_import_excludes_blank_chunks_and_rejects_them_in_artifacts(
+    experiment, tmp_path, monkeypatch, capsys, blank,
+):
+    source, config = experiment
+    valid = "\t\u00a0Rom\n"
+    monkeypatch.setitem(pipeline.CHUNKERS, "recursive", lambda *args, **kwargs: [blank, valid])
+    artifact = tmp_path / "chunks.json"
+    chunk.main(["--file", str(source), "--config", str(config), "--output", str(artifact)])
+    data = pipeline.read_json(artifact)
+    assert data["chunks"] == [{"chunk_id": f"{source.stem}-1", "source_text": valid}]
+    data["chunks"][0]["source_text"] = blank
+    pipeline.write_json(artifact, data)
+    with pytest.raises(SystemExit) as error:
+        pipeline.main(["--from", "chunks", "--input", str(artifact),
+                       "--config", str(config), "--output-dir", str(tmp_path / "output")])
+    assert error.value.code == 2
+    assert "Invalid artifact chunk" in capsys.readouterr().err
+    assert not (tmp_path / "output").exists()
+
+
 def test_chunk_only_and_reuse_with_no_keywords(experiment, tmp_path, monkeypatch):
     source, config = experiment
     monkeypatch.delenv("IMPORT_VECTOR_URL", raising=False)
@@ -133,7 +154,7 @@ def test_make_chunks_filters_empty_output_before_numbering(experiment, monkeypat
 
     assert artifact["chunks"] == [
         {"chunk_id": f"{source.stem}-{index}", "source_text": text}
-        for index, text in enumerate((" \r\nRom  ", "\t", "Karthago"), 1)
+        for index, text in enumerate((" \r\nRom  ", "Karthago"), 1)
     ]
     pipeline.validate_artifact(artifact, "chunks", config)
 

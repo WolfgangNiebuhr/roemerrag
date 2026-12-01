@@ -212,7 +212,9 @@ def test_write_uses_set_id_database_column(database):
 
 
 @pytest.mark.parametrize("fields", [{}, {"chunktext": None}, {"chunktext": ""}, {"chunktext": "   "},
-                                    {"chunktext": " \n\r "}, {"chunktext": 1}])
+                                    {"chunktext": " \n\r "}, {"chunktext": 1},
+                                    {"chunktext": "\t"}, {"chunktext": " \t\r\n\v\f"},
+                                    {"chunktext": "\u00a0\u2003\u3000"}])
 def test_invalid_chunktext_rejected_before_sql(database, fields):
     module, pool, _, _ = database
     response = module.app.test_client().post("/vectors", json={

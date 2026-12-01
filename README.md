@@ -139,6 +139,14 @@ Der zweite Befehl soll eine Basisadresse und Status `200` ausgeben. Er startet e
 
 [Vector/init.sql](Vector/init.sql) definiert das aktuelle Schema und wird beim ersten Start mit einem leeren Datenverzeichnis ausgeführt. Eine vorhandene Datenbank behält ihr Schema beim Containerwechsel.
 
+Chunktext muss nach der Leertextregel von Python (`str.strip()`) mindestens ein Zeichen enthalten. Die Vector-API beantwortet reinen Whitespace mit HTTP 400. Bei einer vorhandenen Datenbank mit dem älteren Chunktext-Constraint zuerst in einer lesenden Transaktion nach Zeilen suchen, für die die neue `CHECK`-Bedingung in [der Migration](Vector/migrate_chunktext_nonblank.sql) falsch ist. Betroffene `embedding_set_id` und `chunk_id` vor der Migration prüfen. Bei einem Reimport können sich die IDs nachfolgender Chunks desselben Dokuments verschieben.
+
+Sobald die Bestandsprüfung keine betroffenen Chunks mehr ergibt, den Constraint vom Projektstamm aus aktualisieren. PostgreSQL validiert dabei alle vorhandenen Zeilen und verwirft die Schemaänderung bei einem Verstoß.
+
+```powershell
+Get-Content -Raw Vector/migrate_chunktext_nonblank.sql | podman exec -i vectordb psql -X -v ON_ERROR_STOP=1 -U admin -d vector_db
+```
+
 Für eine vollständige Wiederherstellung ein aktuelles Backup im PostgreSQL-Custom-Format (`pg_dump -Fc`) mit `podman cp` in den Datenbankcontainer kopieren und dort `pg_restore --exit-on-error -U admin -d <leere-zieldatenbank> <dump-pfad>` ausführen. Die Zieldatenbank muss leer sein, damit der Dump Schema und Daten gemeinsam wiederherstellen kann. Das Bestandsvolume erhalten.
 
 ### Optionalen Reranker starten

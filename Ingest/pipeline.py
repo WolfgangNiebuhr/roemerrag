@@ -13,6 +13,7 @@ from tempfile import NamedTemporaryFile
 from time import monotonic
 
 import requests
+from rag_common.chunk_text import has_chunk_text
 from rag_common.vector_contract import VECTOR_DIMENSIONS, VectorInputError, embedding_norm, parse_vector
 
 from .utils.chunking import split_recursive
@@ -143,10 +144,6 @@ def resolve_config(config, *, chunk_only=False, enrichment_only=False):
             f"Expected an embedding model, boolean normalize and {VECTOR_DIMENSIONS} dimensions")
     return {**result, "name": config["name"], "embedding_set_id": config["embedding_set_id"],
             "embedding": embedding}
-
-
-def has_chunk_text(value):
-    return isinstance(value, str) and bool(value.strip(" \n\r"))
 
 
 # Zerlegt eine UTF-8-Quelle in Chunks und versieht sie mit stabilen IDs.

@@ -385,7 +385,7 @@ Die gemeinsame Validierung erhält die erwartete Länge als Parameter und prüft
 
 ### TS-28 – Unterschiedliche Leertextregeln beim Schreiben und bei der Kontextbildung
 
-**Status** · offen
+**Status** · behoben
 
 **Schweregrad** · P1
 

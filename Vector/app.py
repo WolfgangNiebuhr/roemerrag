@@ -1,6 +1,7 @@
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from rag_common.chunk_text import has_chunk_text
 from rag_common.http_errors import (
     Problem, boolean_field, install, invalid_request, json_object, problem_response, text_field, validating_request,
 )
@@ -192,7 +193,7 @@ def upsert_chunk():
         embedding_set_id = resolve_set_id(data, required=True)
         chunk_id = text_field(data, "chunk_id")
         chunktext = data.get("chunktext")
-        if not isinstance(chunktext, str) or not chunktext.strip(" \n\r"):
+        if not has_chunk_text(chunktext):
             invalid_request("chunktext muss ein nichtleerer String sein.", "chunktext")
         vector = validated_vector(data.get("vector"), require_nonzero=True)
 

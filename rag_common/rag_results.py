@@ -1,5 +1,7 @@
 import math
 
+from rag_common.chunk_text import has_chunk_text
+
 
 class InvalidResults(ValueError):
     """The supplied results do not have the expected chunk structure."""
@@ -17,7 +19,7 @@ def validate_results(results):
 
 
 def usable_hits(results):
-    return [row for row in results if row["chunktext"].strip()]
+    return [row for row in results if has_chunk_text(row["chunktext"])]
 
 
 def generation_metrics(data):

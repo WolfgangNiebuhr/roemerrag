@@ -17,6 +17,28 @@ Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge fo
 
 ## 2026-12-01
 
+### TS-28 – Bestandsdatenbank migriert und APIs ausgerollt
+
+Vor der Migration ergab die wiederholte lesende Prüfung 0 leere Chunks unter 21.616 Chunks in fünf Embedding-Sets. PostgreSQL hat den neuen Constraint `vectors_chunktext_nonblank` validiert. Nach dem Rollout bestätigte eine weitere lesende Prüfung dieselben Bestandszahlen.
+
+Vector-API und RAG-API laufen mit dem Image-Tag `update-2026-12-01T17-52-44.788Z`. Alle 15 ausgewählten isolierten Integrationstests einschließlich Ollama bestanden. Vier Reranker-abhängige Tests waren für den auf Vector-API und RAG-API begrenzten Rollout abgewählt.
+
+Alle drei APIs meldeten live `UP`. Die Vector-API wies reine Tabs, gemischten Whitespace und Unicode-Leerzeichen jeweils mit HTTP 400 am Feld `chunktext` ab. Die RAG-Evaluation lieferte für diese Texte `no_context`. Eine reguläre RAG-Anfrage erzeugte eine Antwort mit fünf ausgewählten Chunks.
+
+### TS-28 – Leertextprüfung vereinheitlicht
+
+Import, Vector-API und RAG-Kontextbildung prüfen Chunktext gemeinsam mit `str.strip()`. PostgreSQL verwendet dieselbe Menge von Leerzeichen im Initialisierungsschema und in der transaktionalen Migration. Gültiger Chunktext bleibt beim Schreiben und beim Retrieval unverändert.
+
+Die lesende Bestandsprüfung ergab 0 leere Chunks unter 21.616 Chunks in fünf Embedding-Sets. Die laufende Datenbank hat weiterhin den bisherigen Constraint. Migration und API-Ausrollung stehen aus.
+
+Alle 350 Unit-Tests und 11 Podman-Integrationstests mit `--include-rag` bestanden. Der isolierte Leertexttest prüfte HTTP 400, die PostgreSQL-Regel für alle von Python entfernten Leerzeichen, die Migration des alten Constraints und den unveränderten Text bis zur Kontextbildung. Acht Ollama- oder Reranker-abhängige Tests waren in diesem Lauf deaktiviert.
+
+### TS-27 – Vector-API und RAG-API ausgerollt
+
+Im laufenden Pod verwenden Vector-API und RAG-API das Image-Tag `update-2026-12-01T17-36-40.225Z`. Nach einem Fehler im Ollama-gestützten Importtest bestanden beim Wiederholungslauf mit denselben Images alle 14 ausgewählten Integrationstests. Vier Reranker-Tests waren vom Lauf ausgenommen.
+
+Die Live-Prüfung bestätigte 21.616 Chunks in fünf Embedding-Sets und eine RAG-Antwort mit fünf ausgewählten Chunks. `/search` wies einen float32-Überlauf und `/evaluate/retrieve` einen zu null gerundeten Cosinus-Vektor jeweils mit HTTP 400 am Feld `vector` zurück. Datenbankcontainer, Volume und Reranker blieben unverändert.
+
 ### TS-27 – pgvector-Integration nachgeholt
 
 Der Podman-Socket war erreichbar. `test_storage_and_search_vector_limits` bestand in 18,38 Sekunden mit eigener Vector-API und eigenem PostgreSQL/pgvector-Bestand im Test-Pod. Geprüft wurden falsche Vektorlängen, float32-Überlauf, Nullvektoren beim Schreiben und bei der Cosinus-Suche sowie eine gültige Speicherung mit anschließender euklidischer Nullvektorsuche. Der laufende Stack und sein Datenbestand blieben unangetastet.

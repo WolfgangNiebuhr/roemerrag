@@ -1,11 +1,76 @@
 """Integration tests for PostgreSQL/pgvector and the Vector API."""
 
+from pathlib import Path
+import subprocess
+
 from common import request
 import pytest
+from rag_common.rag_results import usable_hits
 
 
 def vector(first):
     return [first] + [0.0] * 1023
+
+
+@pytest.mark.podman
+def test_chunktext_whitespace_contract(podman_stack, vector_url, test_id):
+    command = ["podman", "exec", "-i", podman_stack["db_container"],
+               "psql", "-XAt", "-v", "ON_ERROR_STOP=1", "-U", "admin", "-d", "vector_db"]
+    # Compare each character removed by Python against the actual schema predicate.
+    codepoints = [index for index in range(1, 0x110000) if chr(index).isspace()]
+    values = ", ".join(map(str, codepoints))
+    parity = subprocess.run(
+        [*command, "-c", f"""
+        DO $$
+        DECLARE codepoint integer;
+        BEGIN
+            FOREACH codepoint IN ARRAY ARRAY[{values}] LOOP
+                BEGIN
+                    INSERT INTO vectors (chunk_id, embedding_set_id, chunktext)
+                    VALUES ('{test_id}-1', '{test_id}', chr(codepoint));
+                    RAISE EXCEPTION 'Whitespace code point % was accepted', codepoint;
+                EXCEPTION WHEN check_violation THEN
+                    NULL;
+                END;
+            END LOOP;
+        END $$;
+        """],
+        text=True, capture_output=True, check=True,
+    )
+    assert parity.stdout.strip() == "DO"
+
+    migration = (Path(__file__).resolve().parents[2] / "Vector/migrate_chunktext_nonblank.sql").read_text(
+        encoding="utf-8",
+    )
+    # Apply the migration to a temporary table that represents the previous schema.
+    old_schema = ("CREATE TEMP TABLE vectors (chunktext text NOT NULL, "
+                  r"CONSTRAINT vectors_chunktext_nonblank CHECK (length(btrim(chunktext, E' \n\r')) > 0));")
+    migrated = subprocess.run(
+        command, input=f"{old_schema}\n{migration}\n"
+        r"INSERT INTO vectors VALUES (U&'\0009\00a0');",
+        text=True, capture_output=True,
+    )
+    assert migrated.returncode != 0
+    assert 'violates check constraint "vectors_chunktext_nonblank"' in migrated.stderr
+
+    payload = {"embedding_set_id": test_id, "chunk_id": f"{test_id}-1", "vector": vector(1)}
+    for blank, sql_text in [("\t", r"E'\t'"), (" \t\r\n\v\f", r"U&' \0009\000d\000a\000b\000c'"),
+                            ("\u00a0\u2003\u3000", r"U&'\00a0\2003\3000'")]:
+        problem = request(vector_url, "/vectors", "POST", {**payload, "chunktext": blank}, 400)
+        assert problem["errors"][0]["pointer"] == "/chunktext"
+        rejected = subprocess.run(
+            [*command, "-c", "BEGIN; INSERT INTO vectors (chunk_id, embedding_set_id, chunktext) "
+             f"VALUES ('{test_id}-1', '{test_id}', {sql_text}); ROLLBACK;"],
+            text=True, capture_output=True,
+        )
+        assert rejected.returncode != 0
+        assert 'violates check constraint "vectors_chunktext_nonblank"' in rejected.stderr
+        assert usable_hits([{"chunk_id": "legacy", "chunktext": blank}]) == []
+
+    chunktext = "\t\u00a0Rom\u2003\n"
+    request(vector_url, "/vectors", "POST", {**payload, "chunktext": chunktext}, 201)
+    hits = request(vector_url, "/search", "POST", {"embedding_set_id": test_id, "vector": vector(1)})
+    assert [row["chunktext"] for row in usable_hits(hits)] == [chunktext]
 
 
 @pytest.mark.podman
