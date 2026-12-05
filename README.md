@@ -14,6 +14,15 @@ Das System unterstützt folgende Aufgaben:
 
 Die arc42-Dokumentation beginnt mit [Einführung und Zielen](docs/1-einfuehrung-und-ziele.md), [Randbedingungen](docs/2-randbedingungen.md) und [Kontextabgrenzung](docs/3-kontextabgrenzung.md).
 
+
+## License
+
+The original software of this project is licensed under the Apache License 2.0.
+
+Public domain literary texts included as sample data are excluded from this license and retain their public domain status.
+
+See `LICENSE`, `NOTICE`, and `THIRD_PARTY_NOTICES.md` for details.
+
 ## Voraussetzungen
 
 - Podman mit laufender Podman-Machine (unter Windows)
