@@ -31,7 +31,7 @@ def test_vector_list_strings_are_rejected_before_io(vector_module, monkeypatch, 
     initialize = Mock()
     embed = Mock()
     search = Mock()
-    monkeypatch.setattr(vector_module, "ensure_db_pool", initialize)
+    monkeypatch.setattr(vector_module.vector_business, "ensure_db_pool", initialize)
     monkeypatch.setattr(embedding, "generate_embedding", embed)
     monkeypatch.setattr(retrieval, "retrieve_hits", search)
     service = rag if path == "/evaluate/retrieve" else vector_module
@@ -105,7 +105,7 @@ def test_reranker_validation_precedes_loading(monkeypatch, payload):
 ])
 def test_vector_validation_precedes_pool_initialization(vector_module, monkeypatch, path, method, payload):
     initialize = Mock()
-    monkeypatch.setitem(vars(vector_module), "ensure_db_pool", initialize)
+    monkeypatch.setitem(vars(vector_module.vector_business), "ensure_db_pool", initialize)
     response = getattr(vector_module.app.test_client(), method)(path, json=payload)
     assert problem(response, 400, 'urn:rag:problem:invalid-request')['stage'] == 'validation'
     initialize.assert_not_called()
@@ -118,7 +118,7 @@ def test_vector_validation_precedes_pool_initialization(vector_module, monkeypat
 ])
 def test_vector_reads_require_set_before_database(vector_module, monkeypatch, path, method, payload):
     initialize = Mock()
-    monkeypatch.setattr(vector_module, "ensure_db_pool", initialize)
+    monkeypatch.setattr(vector_module.vector_business, "ensure_db_pool", initialize)
     response = getattr(vector_module.app.test_client(), method)(path, json=payload)
     body = problem(response, 400, "urn:rag:problem:invalid-request")
     location = {"parameter": "embedding_set_id"} if method == "get" else {"pointer": "/embedding_set_id"}
@@ -129,7 +129,7 @@ def test_vector_reads_require_set_before_database(vector_module, monkeypatch, pa
 @pytest.mark.parametrize('path', ['/chunks?embedding_set_id=', '/chunks/c?embedding_set_id=', '/find'])
 def test_invalid_vector_head_does_not_initialize_pool(vector_module, monkeypatch, path):
     initialize = Mock()
-    monkeypatch.setattr(vector_module, 'ensure_db_pool', initialize)
+    monkeypatch.setattr(vector_module.vector_business, 'ensure_db_pool', initialize)
 
     response = vector_module.app.test_client().head(path)
 
@@ -141,7 +141,7 @@ def test_invalid_vector_head_does_not_initialize_pool(vector_module, monkeypatch
 
 def test_invalid_requests_keep_field_locations_and_correlation(vector_module, monkeypatch):
     initialize = Mock()
-    monkeypatch.setattr(vector_module, 'ensure_db_pool', initialize)
+    monkeypatch.setattr(vector_module.vector_business, 'ensure_db_pool', initialize)
     client = vector_module.app.test_client()
     headers = {'X-Request-ID': 'vector-validation'}
     cases = [
@@ -164,7 +164,7 @@ def test_invalid_requests_keep_field_locations_and_correlation(vector_module, mo
 ])
 def test_delete_range_validation_precedes_pool_initialization(vector_module, monkeypatch, fields):
     initialize = Mock()
-    monkeypatch.setattr(vector_module, "ensure_db_pool", initialize)
+    monkeypatch.setattr(vector_module.vector_business, "ensure_db_pool", initialize)
     response = vector_module.app.test_client().delete("/chunks", json={
         "embedding_set_id": "test", "document_id": "rom", **fields,
     })

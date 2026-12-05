@@ -15,6 +15,38 @@ agent_instructions:
 
 Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge folgen der umgekehrten Reihenfolge der dortigen Nachträge. Nicht datierbare Einträge stehen am Ende. Anleitungen: [README](README.md). Fachkonzepte: [Testkonzept](docs/8-1-testkonzept.md) und [Error-Handling](docs/8-3-error-handling.md).
 
+## 2026-12-05
+
+### Vector-API ausgerollt
+
+Im laufenden Pod verwendet die Vector-API das Image `localhost/vectorapi:update-2026-12-05T16-49-55.610Z`. Neun isolierte Standardintegrationstests bestanden mit genau diesem Image. Die zehn optionalen Tests für RAG, Reranker und Ollama waren für den auf die Vector-API begrenzten Rollout abgewählt.
+
+Die Live-Prüfung bestätigte 21.616 Chunks in fünf Embedding-Sets und den regulären Import aus `/app/vector_business.py`. Vector-API, RAG-API und Reranker meldeten `UP`. PostgreSQL behielt seine Container-ID, Startzeit und Mounts.
+
+### Datenbankmodul der Vector-API regulär importiert
+
+Das Datenbankmodul heißt `Vector/vector_business.py`. Flask lädt es per Python-Import. Dockerfile und Build-Eingaben verwenden denselben Dateinamen.
+
+Alle 357 Unit-Tests und 9 isolierten Podman-Standardintegrationstests bestanden. Die 10 optionalen Tests für RAG, Reranker und Ollama waren im Standardlauf deaktiviert.
+
+### Vector-API in Flask-Handler und Datenbankfunktionen aufgeteilt
+
+`Vector/app.py` enthält die HTTP-Grenze. `Vector/vector_business.py` enthält CRUD, Ähnlichkeitssuche, Datenbankprüfungen, Verbindungspool und Transaktionen. Das Vector-API-Image übernimmt beide Dateien.
+
+Alle 357 Unit-Tests und 9 isolierten Podman-Standardintegrationstests bestanden. Die 10 optionalen Tests für RAG, Reranker und Ollama waren im Standardlauf deaktiviert.
+
+### TS-31 – Datenbankzugriffe der Vector-CRUD-Handler ausgelagert
+
+Zählung, Upsert, Bereichslöschung und Textsuche laufen in eigenen Datenbankfunktionen. Die Flask-Handler validieren die Anfrage und erzeugen die HTTP-Antwort nach Abschluss der Transaktion. Damit sind alle fünf in TS-31 erfassten Datenbankzugriffe ausgelagert.
+
+Alle 357 Unit-Tests und 9 isolierten Podman-Standardintegrationstests bestanden. Die 10 optionalen Tests für RAG, Reranker und Ollama waren im Standardlauf deaktiviert.
+
+### TS-31 – Datenbankzugriff beim Chunk-Einzelabruf ausgelagert
+
+`load_chunk()` führt die setgebundene Leseabfrage aus. Fehlt der Chunk, beantwortet `get_chunk()` die Anfrage nach dem Commit mit HTTP 404. Der neue HTTP-Regressionstest prüft Problemtyp, Commit und Rückgabe der Verbindung an den Pool.
+
+Alle 357 Unit-Tests und 9 isolierten Podman-Standardintegrationstests bestanden. Die 10 optionalen Tests für RAG, Reranker und Ollama waren im Standardlauf deaktiviert.
+
 ## 2026-12-01
 
 ### TS-35 – Textfilterung als Teil des Retrievals

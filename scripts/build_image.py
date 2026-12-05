@@ -8,7 +8,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 INPUTS = {
-    'vectorapi': ('Vector/Dockerfile.api', 'Vector/app.py', 'Vector/requirements.txt',
+    'vectorapi': ('Vector/Dockerfile.api', 'Vector/app.py', 'Vector/vector_business.py', 'Vector/requirements.txt',
                   'rag_common/vector_contract.py'),
     'rag-api': ('rag/Dockerfile', 'rag/app.py', 'rag/embedding_config.py', 'rag/ollama_endpoint.py',
                 'rag/embedding.py', 'rag/retrieval.py', 'rag/reranking.py', 'rag/generation.py',

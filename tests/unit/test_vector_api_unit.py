@@ -22,11 +22,16 @@ def vector_module(monkeypatch):
     monkeypatch.setitem(sys.modules, "psycopg2", psycopg2_stub)
     module_name = "vector_app_under_test"
     app_path = Path(__file__).resolve().parents[2] / "Vector" / "app.py"
+    monkeypatch.syspath_prepend(str(app_path.parent))
+    monkeypatch.delitem(sys.modules, "vector_business", raising=False)
     spec = importlib.util.spec_from_file_location(module_name, app_path)
     module = importlib.util.module_from_spec(spec)
     monkeypatch.setitem(sys.modules, module_name, module)
-    spec.loader.exec_module(module)
-    return module
+    try:
+        spec.loader.exec_module(module)
+        yield module
+    finally:
+        sys.modules.pop("vector_business", None)
 
 
 @pytest.fixture
@@ -39,7 +44,7 @@ def database(monkeypatch, vector_module):
     connection.cursor.return_value = cursor
     pool = MagicMock()
     pool.getconn.return_value = connection
-    monkeypatch.setitem(vars(vector_module), "db_pool", pool)
+    monkeypatch.setitem(vars(vector_module.vector_business), "db_pool", pool)
     return vector_module, pool, connection, cursor
 
 
@@ -53,6 +58,21 @@ def test_count_chunks_uses_embedding_filter_and_returns_count(database):
     assert response.get_json() == {"chunks": 7}
     assert cursor.execute.call_args_list[0].args[1] == ("embed-a",)
     assert "WHERE embedding_set_id = %s" in cursor.execute.call_args_list[0].args[0]
+    pool.putconn.assert_called_once_with(connection)
+
+
+def test_missing_chunk_returns_404_after_read_transaction_commits(database):
+    vector_app, pool, connection, cursor = database
+    cursor.fetchone.return_value = None
+
+    response = vector_app.app.test_client().get("/chunks/missing?embedding_set_id=embed-a")
+
+    assert response.status_code == 404
+    assert response.mimetype == "application/problem+json"
+    assert response.get_json()["type"] == "urn:rag:problem:not-found"
+    assert cursor.execute.call_args.args[1] == ("missing", "embed-a")
+    connection.commit.assert_called_once()
+    connection.rollback.assert_not_called()
     pool.putconn.assert_called_once_with(connection)
 
 
@@ -107,7 +127,7 @@ def test_search_returns_empty_list_when_set_has_no_hits(database):
 
 
 def test_api_reports_unavailable_database_pool(vector_module, monkeypatch):
-    monkeypatch.setitem(vars(vector_module), "db_pool", None)
+    monkeypatch.setitem(vars(vector_module.vector_business), "db_pool", None)
 
     response = vector_module.app.test_client().get("/chunks")
 
@@ -178,7 +198,7 @@ def test_api_recovers_when_database_becomes_available(vector_module, monkeypatch
     recovered_pool = MagicMock()
     recovered_pool.getconn.return_value = connection
     factory = MagicMock(return_value=recovered_pool)
-    monkeypatch.setitem(vars(vector_module.psycopg2.pool), "ThreadedConnectionPool", factory)
+    monkeypatch.setitem(vars(vector_module.vector_business.pool), "ThreadedConnectionPool", factory)
     response = client.get("/chunks")
     assert response.status_code == 200
     assert response.get_json() == {"chunks": 7}
@@ -303,8 +323,8 @@ def test_readiness_translates_schema_failure(database):
 
 
 def test_initializing_request_does_not_wait_for_lock(vector_module):
-    vector_module.pool_init_lock.acquire()
+    vector_module.vector_business.pool_init_lock.acquire()
     try:
         assert vector_module.app.test_client().get("/actuator/health").status_code == 503
     finally:
-        vector_module.pool_init_lock.release()
+        vector_module.vector_business.pool_init_lock.release()

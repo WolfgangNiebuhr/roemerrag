@@ -199,12 +199,12 @@ def test_sql_failure_rolls_back_and_reuses_connection(podman_stack):
 import app
 import psycopg2
 from psycopg2.extensions import TRANSACTION_STATUS_IDLE
-app.ensure_db_pool()
-with app.transaction() as conn:
+app.vector_business.ensure_db_pool()
+with app.vector_business.transaction() as conn:
     with conn.cursor() as cursor:
         cursor.execute("CREATE TEMP TABLE ts06_rollback (value integer)")
 try:
-    with app.transaction() as conn:
+    with app.vector_business.transaction() as conn:
         with conn.cursor() as cursor:
             cursor.execute("INSERT INTO ts06_rollback VALUES (1)")
             cursor.execute("SELECT 1 / 0")
@@ -212,17 +212,17 @@ except psycopg2.errors.DivisionByZero:
     pass
 else:
     raise AssertionError("SQL failure expected")
-reused = app.db_pool.getconn()
+reused = app.vector_business.db_pool.getconn()
 assert reused is conn
 assert reused.get_transaction_status() == TRANSACTION_STATUS_IDLE
-app.db_pool.putconn(reused)
-with app.transaction() as conn:
+app.vector_business.db_pool.putconn(reused)
+with app.vector_business.transaction() as conn:
     with conn.cursor() as cursor:
         cursor.execute("SELECT count(*) FROM ts06_rollback")
         assert cursor.fetchone() == (0,)
 assert conn.get_transaction_status() == TRANSACTION_STATUS_IDLE
 assert app.app.test_client().get("/chunks").status_code == 200
-app.db_pool.closeall()
+app.vector_business.db_pool.closeall()
 """
     container = "rag-test-vector-" + podman_stack["id"]
     subprocess.run(["podman", "exec", container, "python", "-c", script],

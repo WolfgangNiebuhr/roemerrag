@@ -14,7 +14,7 @@ COPY Vector/requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir -r /app/requirements.txt
 
 # dein Flask/FastAPI-Code
-COPY Vector/app.py /app/app.py
+COPY Vector/app.py Vector/vector_business.py /app/
 
 COPY rag_common /rag_common
 ARG RAG_BUILD_TIME

@@ -433,7 +433,7 @@ Ein explizites Suchtrefferformat an der Vector-Grenze serialisieren. Im RAG-Adap
 
 ### TS-31 – Vector-CRUD-Handler koppeln HTTP und PostgreSQL
 
-**Status** · offen
+**Status** · behoben
 
 **Schweregrad** · P2
 
@@ -443,7 +443,7 @@ Ein explizites Suchtrefferformat an der Vector-Grenze serialisieren. Im RAG-Adap
 
 **Lösungsvorschlag**
 
-Bei fachlichen Änderungen am jeweiligen Endpunkt die Datenbankoperation analog zu `search_vector_hits()` auslagern. Der HTTP-Handler übersetzt das Ergebnis in die öffentliche Antwort.
+Separate Funktionen führen die Datenbankoperationen für Zählung, Einzelabruf, Upsert, Löschung und Textsuche aus. Die HTTP-Handler validieren die Eingaben und erzeugen die öffentlichen Antworten nach Abschluss der Transaktion.
 
 [Regeln für Speicherung und Suche](5-bausteinsicht.md#regeln-für-speicherung-und-suche) · [Grenzfallprüfungen für Speicherung und Suche](8-1-testkonzept.md#grenzfälle-für-speicherung-und-suche)
 

@@ -129,7 +129,7 @@ Die Vector-API initialisiert den `ThreadedConnectionPool` beim ersten Datenbankz
 | `DELETE /chunks` | Kanonische Chunknummern in einem Dokument und Set im inklusiven Bereich `from` bis `to` löschen |
 | `POST /search` | Suche mit `vector`, `embedding_set_id`, optional `metric`, `num_results` und boolesches `include_vector`; `euclidean` (`<->`) und `cosine` (`<=>`) werden unterstützt, ungültige Metriken liefern HTTP 400 |
 
-Bei `POST /search` validiert `search_vectors()` die Anfrage und erstellt die JSON-Antwort. `search_vector_hits()` wählt den pgvector-Operator, fragt die Treffer innerhalb einer Transaktion ab und gibt sie als Python-Daten zurück. [Implementierung](../Vector/app.py)
+Die Flask-Handler validieren die Anfragen und erstellen die HTTP-Antworten. Die Datenbankfunktionen verwalten den Verbindungspool und führen die Abfragen in Transaktionen aus. Bei `POST /search` wählt `search_vector_hits()` den pgvector-Operator und liefert die Treffer als Python-Daten an den Handler. [Flask-Handler](../Vector/app.py) · [Datenbankfunktionen](../Vector/vector_business.py)
 
 Der JSON-Body für `DELETE /chunks` enthält `document_id` (Dateistamm), `embedding_set_id` und die positive Ganzzahl `from`. `to` ist optional und muss als Ganzzahl mindestens so groß wie `from` sein. Gleiche Grenzen löschen einen einzelnen Chunk. Ohne `to` reicht der Bereich bis zum Ende. IDs im Format `<Dateistamm>-<Nummer ab 1>` werden exakt dem Dokument zugeordnet. HTTP 200 gibt mit `{"deleted": 2}` die Anzahl gelöschter Zeilen an. Ungültige Angaben ergeben HTTP 400.
 
