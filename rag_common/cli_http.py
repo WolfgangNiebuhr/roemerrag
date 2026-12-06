@@ -7,6 +7,10 @@ CONNECT_TIMEOUT = float(os.getenv("RAG_CONNECT_TIMEOUT", "5"))
 REQUEST_TIMEOUT = float(os.getenv("RAG_CLI_TIMEOUT", "1800"))
 
 
+def rag_api_base_url():
+    return os.getenv("RAG_API_BASE_URL", "http://127.0.0.1:5600").rstrip("/")
+
+
 def post_json(url, payload, operation, timeout):
     return _request_json(requests.post, url, operation, timeout, json=payload)
 

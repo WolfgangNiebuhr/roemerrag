@@ -6,7 +6,7 @@ import sys
 from urllib.parse import quote
 
 from rag.embedding_config import EMBEDDING_SET_ID
-from rag_common.cli_http import REQUEST_TIMEOUT, get_json, post_json
+from rag_common.cli_http import REQUEST_TIMEOUT, get_json, post_json, rag_api_base_url
 
 
 GOLDCHUNK = (
@@ -54,7 +54,7 @@ def main(argv=None):
         if value is not None and not value.strip():
             parser.error(f"--{option.replace('_', '-')} erwartet einen nichtleeren Text.")
 
-    base_url = os.getenv("RAG_API_BASE_URL", "http://127.0.0.1:5600").rstrip("/")
+    base_url = rag_api_base_url()
     payload = {"query": args.query, "metric": args.metric, "num_results": args.num_results, "include_distances": True}
     if args.embedding_set_id is not None:
         payload["embedding_set_id"] = args.embedding_set_id

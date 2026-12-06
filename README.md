@@ -116,7 +116,7 @@ python scripts/build_image.py rag-api --tag rag-api:local
 podman run -d --name rag-api --pod vectorpod -e VECTOR_API_URL=http://127.0.0.1:5500/search -e RERANKER_URL=http://127.0.0.1:5000/rerank localhost/rag-api:local
 ```
 
-Für die RAG-API gelten die unabhängig konfigurierbaren Defaults `EMBEDDING_MODEL=snowflake-arctic-embed2` und `EMBEDDING_SET_ID=snowflake-arctic-embed2-v2`. Auch `interact.py` liest seinen Set-Default aus `EMBEDDING_SET_ID`. Die Importpipeline liest Modell und Set-Kennung aus ihrer Versuchskonfiguration. Die Set-Kennung wählt gespeicherte Daten und legt kein Modell fest.
+Für die RAG-API gelten die unabhängig konfigurierbaren Defaults `EMBEDDING_MODEL=snowflake-arctic-embed2` und `EMBEDDING_SET_ID=snowflake-arctic-embed2-v2`. Die direkten Vector-Aufrufe der CLI-Werkzeuge verwenden ohne explizite Set-ID ihren lokalen `EMBEDDING_SET_ID`-Standard. Die Importpipeline liest Modell und Set-Kennung aus ihrer Versuchskonfiguration. Die Set-Kennung wählt gespeicherte Daten und legt kein Modell fest.
 
 Die Vector-API verwendet `embedding_set_id` in Anfragen und Antworten. Der frühere Parameter `embedding` wird ignoriert. Einzelabruf, Textsuche, Vektorsuche, Upsert und Löschen erfordern `embedding_set_id` und melden bei fehlender Angabe HTTP 400. `GET /chunks` zählt bei fehlender Set-ID alle Datensätze. RAG verwendet `embedding_set_id` und setzt ohne Angabe das konfigurierte Standard-Set ein. Zusätzliche RAG-Eingabefelder wie `filter` werden ignoriert. Die CLI wählt das Set über `--embedding-set-id`.
 
@@ -281,11 +281,11 @@ python -m pytest -c tests/pytest.ini tests/podman/test_import_pipeline_integrati
 
 ## CLI verwenden: Fehlerbehandlung und Validierung
 
-`interact.py` ruft ausschliesslich die RAG-API auf (`RAG_API_URL`, Standard `http://127.0.0.1:5600/process`). Ollama, Vector-API und Reranker werden durch die API orchestriert. Die CLI behaelt Argumentpruefung, Ausgabe und lokalen Export nach `search_results.json`. Fortschrittsmeldungen und Export nach spaeteren Verarbeitungsfehlern entfallen. Exitcodes: 0 Erfolg einschliesslich no_context, 1 Verarbeitungs-/Exportfehler, 2 Argumentfehler.
+Für `interact.py` und `analyze.py` konfiguriert `RAG_API_BASE_URL` die RAG-Basisadresse. Der Standard ist `http://127.0.0.1:5600`. Gib die Adresse ohne Endpunktpfad an. Bei `--query` ergänzt `interact.py` den Pfad `/process`. Die RAG-API orchestriert Ollama, Vector-API und Reranker. Die CLI prüft die Argumente, zeigt die Ergebnisse an und exportiert sie nach `search_results.json`. Exitcode 0 steht für Erfolg einschließlich `no_context`, 1 für Verarbeitungs- oder Exportfehler und 2 für Argumentfehler.
 
-Die CLI sendet metric=cosine, num_results=5, top_k=6 und das Rerankermodell explizit. `--top_k 0` deaktiviert Reranking. `--answer-model` waehlt das Antwortmodell; Standard ist fuer CLI und API `ANSWER_MODEL` beziehungsweise `gemma4:e4b`. `--embedding-set-id` waehlt das Embedding-Set. Der Export enthaelt die urspruenglichen nichtleeren Retrievalpassagen; ausgegebene ausgewaehlte Chunks entsprechen der Kontextreihenfolge. Bei no_context erfolgt kein Export.
+`interact.py` sendet standardmäßig `metric=cosine`, `num_results=5` und `top_k=6`. `--top_k 0` deaktiviert Reranking. `--embedding-set-id`, `--answer-model` und `--reranker` überschreiben die Standards des RAG-Dienstes. Der Export enthält die ursprünglichen nichtleeren Retrievalpassagen. Die Ausgabe zeigt ausgewählte Chunks in Kontextreihenfolge. Bei `no_context` erfolgt kein Export.
 
-`POST /process` akzeptiert neben query, embedding_set_id, metric und num_results die optionalen Felder `top_k` (Integer >= 0, Standard 0), `reranker` und `answer_model` (nichtleere Strings). Ohne Angabe bleiben API-Defaults metric=euclidean und Antwortmodell gemma4:e4b erhalten. Die Antwort behaelt response, metrics und chunks und ergaenzt `status` (ok/no_context), `retrieved_results` und `selected_results` (jeweils chunk_id und chunktext) sowie `reranking` (null oder model und duration in Sekunden). chunks nennt ausgewaehlte IDs. Leeres Retrieval oder leeres Reranking verhindert Generierung; metrics ist dann null.
+`POST /process` akzeptiert neben query, embedding_set_id, metric und num_results die optionalen Felder `top_k` (Integer >= 0, Standard 0), `reranker` und `answer_model` (nichtleere Strings). Ohne Angabe bleiben API-Defaults metric=euclidean und Antwortmodell gemma4:e4b erhalten. Die Antwort behaelt response, metrics und chunks und ergaenzt `status` (ok/no_context), `retrieved_results` und `selected_results` (jeweils chunk_id und chunktext) sowie `reranking` (null oder model und duration in Sekunden). chunks nennt ausgewaehlte IDs. `answer_model` enthält die Kennung des Modells, mit dem die Antwort erzeugt wurde. `interact.py` zeigt diese Kennung an. Bei `no_context` sind `metrics` und `answer_model` jeweils `null` und die Modellzeile entfällt.
 
 Die RAG-API erreicht den Reranker im gemeinsamen Pod über `RERANKER_URL=http://127.0.0.1:5000/rerank`. Das Standardmodell des Rerankers lässt sich über `RERANK_MODEL` konfigurieren.
 
@@ -295,7 +295,7 @@ CLI-Validierung: --metric erlaubt ausschließlich cosine und euclidean (euklidis
 
 CLI-Validierungsfehler werden auf Deutsch ausgegeben, einschließlich fehlender Pflichtparameter/Werte, unbekannter Optionen und ungültiger Ganzzahlen. Beispiel: Parameter --metric: 'L2' ist ungültig; erlaubt sind cosine und euclidean (L2-Distanz). Parameterabkürzungen sind deaktiviert, damit Tippfehler nicht unbemerkt als andere Option interpretiert werden. Exitcode bleibt 2.
 
-Antwortmodell pro CLI-Aufruf: `python interact.py --query "Was ist Rom?" --answer-model phi3:mini`. Ohne Option gilt `ANSWER_MODEL` aus der Umgebung, sonst `gemma4:e4b`. Direkter API-Aufruf: `POST /process` mit `{"query":"Was ist Rom?","answer_model":"phi3:mini"}`. Das gewaehlte Modell muss in Ollama installiert sein; fuer den Standard `ollama pull gemma4:e4b` verwenden. Die E2E-Tests waehlen weiterhin explizit phi3:mini.
+Das Antwortmodell lässt sich pro Aufruf mit `python interact.py --query "Was ist Rom?" --answer-model phi3:mini` wählen. Ohne Option verwendet der RAG-Dienst sein `ANSWER_MODEL` mit dem Standard `gemma4:e4b`. Bei einem direkten `POST /process` lässt sich das Modell im JSON-Feld `answer_model` setzen. Das Modell muss in Ollama installiert sein. Für den Standard verwende `ollama pull gemma4:e4b`.
 
 Die CLI-Ausgabe gliedert sich durch Leerzeilen in Retrieval (Treffer und Export), Reranking (Modell, Laufzeit und ausgewaehlte Chunks) und Antwortgenerierung (Antwort, Laufzeiten und Tokenmetriken). Laufzeiten erscheinen einheitlich in Sekunden mit zwei Nachkommastellen; fehlende Werte als nicht verfuegbar. Deaktiviertes oder mangels Kontext ausgelassenes Reranking wird entsprechend angezeigt.
 
@@ -311,7 +311,7 @@ Die bisherige Ollama-Gesamtdauer heisst `metrics.generation_duration` und ersche
 
 ## Einzelne RAG-Schritte evaluieren
 
-An den Evaluationsendpunkten kann `analyze.py` Distanzdiagnostik abrufen und aus den Treffern eine Antwort erzeugen. Es ruft `/evaluate/retrieve` auf und erstellt aus der Frage, den gefundenen Treffern und der optionalen Modellwahl die Anfrage an `/evaluate/generate`. Die Basisadresse `RAG_API_BASE_URL` ist standardmäßig `http://127.0.0.1:5600`. `--compare-gold` aktiviert den Vergleich mit dem im Skript hinterlegten vollständigen Gold-Chunk. `--metric`, `--num_results`, `--embedding-set-id` und `--answer-model` steuern die Analyse.
+An den Evaluationsendpunkten kann `analyze.py` Distanzdiagnostik abrufen und aus den Treffern eine Antwort erzeugen. Es ruft `/evaluate/retrieve` auf und erstellt aus der Frage, den gefundenen Treffern und der optionalen Modellwahl die Anfrage an `/evaluate/generate`. Standardmäßig sendet es `metric=cosine` und `num_results=5`. `--embedding-set-id` und `--answer-model` überschreiben die Standards des RAG-Dienstes. `--compare-gold` aktiviert den Vergleich mit dem im Skript hinterlegten vollständigen Gold-Chunk.
 
 ```powershell
 python analyze.py --query "Was ist Rom?" --metric cosine --compare-gold

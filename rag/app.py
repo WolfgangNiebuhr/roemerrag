@@ -212,7 +212,8 @@ def process_request():
     return jsonify(retrieved_results=process_hit_fields(retrieved),
                    selected_results=process_hit_fields(generated["results"]),
                    reranking=reranking_info, timings=timings, chunks=generated["chunks"],
-                   status=generated["status"], response=generated["response"], metrics=generated["metrics"])
+                   status=generated["status"], response=generated["response"], metrics=generated["metrics"],
+                   answer_model=answer_model if generated["status"] == "ok" else None)
 
 
 if __name__ == '__main__':

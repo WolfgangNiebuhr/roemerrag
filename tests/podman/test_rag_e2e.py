@@ -1,12 +1,57 @@
 """Real-model ingestion, retrieval and answer generation against an isolated stack."""
 
+import json
 import math
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
 from common import request
 from Ingest import pipeline
+
+
+@pytest.mark.podman
+@pytest.mark.rag
+@pytest.mark.ollama
+def test_cli_entry_points_against_isolated_rag(
+    vector_url, rag_url, test_id, e2e_ollama_url, tmp_path,
+):
+    root = Path(__file__).resolve().parents[2]
+    query = "Welche Stadt beherrschte das westliche Mittelmeer?"
+    chunk_id = f"cli-{test_id}-1"
+    chunktext = "Karthago beherrschte das westliche Mittelmeer."
+    embedding_set_id = "snowflake-arctic-embed2-v2"
+    request(vector_url, "/vectors", "POST", {
+        "embedding_set_id": embedding_set_id,
+        "chunk_id": chunk_id,
+        "chunktext": chunktext,
+        "vector": [1.0] + [0.0] * 1023,
+    }, expected=201)
+    env = {
+        **os.environ,
+        "RAG_API_BASE_URL": rag_url + "/",
+        "RAG_API_URL": "http://127.0.0.1:1/process",
+        "EMBEDDING_SET_ID": f"client-only-{test_id}",
+        "PYTHONIOENCODING": "utf-8",
+    }
+
+    for script, extra in (("interact.py", ["--top_k", "0"]), ("analyze.py", [])):
+        result = subprocess.run(
+            [sys.executable, str(root / script), "--query", query, "--answer-model", "phi3:mini", *extra],
+            cwd=tmp_path, env=env, encoding="utf-8", capture_output=True, timeout=600,
+        )
+        assert result.returncode == 0, f"{script}: {result.stderr}\n{result.stdout}"
+        assert chunk_id in result.stdout
+        if script == "interact.py":
+            assert "\nAntwortgenerierung\nModell: phi3:mini\n" in result.stdout
+        answer = result.stdout.partition("\nAntwort:\n")[2].casefold()
+        assert any(name in answer for name in ("karthag", "carthag")), result.stdout
+
+    exported = json.loads((tmp_path / "search_results.json").read_text(encoding="utf-8"))
+    assert exported == {"query": query, "passages": [[chunk_id, chunktext]]}
 
 
 @pytest.mark.podman

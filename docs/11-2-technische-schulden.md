@@ -449,7 +449,7 @@ Separate Funktionen führen die Datenbankoperationen für Zählung, Einzelabruf,
 
 ### TS-32 – CLI-Konfiguration hat mehrere Stellen für Dienstadressen und Defaults
 
-**Status** · offen
+**Status** · behoben
 
 **Schweregrad** · P2
 
@@ -459,7 +459,7 @@ Separate Funktionen führen die Datenbankoperationen für Zählung, Einzelabruf,
 
 **Lösungsvorschlag**
 
-Eine gemeinsame Basisadresse mit Kompatibilität für die bestehenden Umgebungsvariablen verwenden. Festlegen, welche Standardwerte der Dienst liefert und welche die CLI als Teil ihres Versuchsprofils bewusst setzt.
+Beide CLI-Werkzeuge verwenden ausschließlich `RAG_API_BASE_URL` für die Adresse des RAG-Dienstes. Der Dienst übernimmt ausgelassene Set- und Modellwerte bei RAG-Aufrufen. Die CLI sendet ihre Versuchsparameter für Metrik, Trefferzahl und gegebenenfalls Reranking-Tiefe. Für direkte Vector-Aufrufe gilt bei fehlender expliziter Set-ID der lokale Set-Standard.
 
 [Konfiguration der CLI-Werkzeuge](5-bausteinsicht.md#konfiguration-der-cli-werkzeuge) · [Grenzfallprüfungen für RAG und CLI](8-1-testkonzept.md#grenzfälle-für-rag-und-cli)
 

@@ -10,15 +10,20 @@ def arguments(monkeypatch, *extra):
     monkeypatch.setattr(sys, 'argv', ['interact.py', '--query', 'Rome?', *extra])
 
 
-def test_find_prints_first_ten_chunks(monkeypatch, capsys):
-    monkeypatch.setattr(sys, "argv", ["interact.py", "--find", "Rom_100%", "--embedding-set-id", "set"])
+@pytest.mark.parametrize("set_options, expected_set", [
+    (["--embedding-set-id", "set"], "set"),
+    ([], "local-set"),
+])
+def test_find_prints_first_ten_chunks(monkeypatch, capsys, set_options, expected_set):
+    monkeypatch.setattr(sys, "argv", ["interact.py", "--find", "Rom_100%", *set_options])
+    monkeypatch.setattr(cli, "EMBEDDING_SET_ID", "local-set")
     monkeypatch.setattr(cli, "VECTOR_API_BASE_URL", "http://vector")
     post = Mock()
     monkeypatch.setattr(cli, "post_json", post)
     chunk_ids = [f"chunk-{number}" for number in range(12)]
 
     def get(url, *, params, timeout):
-        assert params["embedding_set_id"] == "set"
+        assert params["embedding_set_id"] == expected_set
         response = Mock(status_code=200)
         if url == "http://vector/find":
             assert params["query"] == r"%Rom\_100\%%"
@@ -77,9 +82,12 @@ def test_no_context_skips_export(monkeypatch, capsys):
     monkeypatch.setattr(cli, 'export_results', export)
     assert cli.main() == 0
     export.assert_not_called()
+    generation_output = capsys.readouterr().out.split("\nAntwortgenerierung\n", 1)[1]
+    assert "Modell:" not in generation_output
 
 
 def test_cli_calls_only_rag_api(monkeypatch):
+    monkeypatch.setenv("RAG_API_BASE_URL", "http://rag.example/prefix/")
     arguments(monkeypatch, '--answer-model', 'model', '--top_k', '1')
     response = Mock(status_code=200)
     rows = [{'chunk_id': 'c', 'chunktext': 'text'}]
@@ -90,7 +98,7 @@ def test_cli_calls_only_rag_api(monkeypatch):
     monkeypatch.setattr(cli, 'export_results', Mock())
     assert cli.main() == 0
     post.assert_called_once()
-    assert post.call_args.args == (cli.RAG_API_URL,)
+    assert post.call_args.args == ("http://rag.example/prefix/process",)
     assert post.call_args.kwargs['json']['answer_model'] == 'model'
 
 
@@ -184,14 +192,13 @@ def test_nontext_ollama_error_is_not_dumped(monkeypatch, body):
     assert str(caught.value) == 'Embedding: HTTP 500'
 
 
-def test_cli_uses_shared_answer_default(monkeypatch):
-    from rag.embedding_config import ANSWER_MODEL
+def test_cli_leaves_answer_default_to_service(monkeypatch):
     arguments(monkeypatch)
     post = Mock(return_value={'status':'no_context', 'response':'empty',
                              'retrieved_results':[], 'selected_results':[]})
     monkeypatch.setattr(cli, 'post_json', post)
     assert cli.main() == 0
-    assert post.call_args.args[1]['answer_model'] == ANSWER_MODEL
+    assert 'answer_model' not in post.call_args.args[1]
 
 
 def test_output_groups_and_seconds(monkeypatch, capsys):

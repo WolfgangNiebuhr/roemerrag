@@ -1,14 +1,13 @@
 import sys
 from rag_common.rag_results import validate_results
-from rag_common.cli_http import REQUEST_TIMEOUT, get_json, post_json
+from rag_common.cli_http import REQUEST_TIMEOUT, get_json, post_json, rag_api_base_url
 import argparse
 import json
 import os
 from urllib.parse import quote
-from rag.embedding_config import EMBEDDING_SET_ID, ANSWER_MODEL
-RAG_API_URL = os.getenv("RAG_API_URL", "http://127.0.0.1:5600/process")
+from rag.embedding_config import EMBEDDING_SET_ID
+
 VECTOR_API_BASE_URL = os.getenv("VECTOR_API_BASE_URL", "http://127.0.0.1:5500").rstrip("/")
-ANSWER_MODEL_NAME = ANSWER_MODEL
 
 
 def export_results(query, results, filename="search_results.json"):
@@ -93,14 +92,14 @@ def print_matching_chunks(search_text, embedding_set_id):
 def main():
     parser = GermanArgumentParser(allow_abbrev=False, description="Interaktives KI-Tool für Embedding, Suche und Antwortgenerierung.")
     parser.add_argument("--metric", type=metric_value, metavar="{cosine,euclidean}", default="cosine", help="Die zu verwendende Metrik (z.B. 'euclidean', 'cosine').")
-    parser.add_argument("--embedding-set-id", type=str, default=EMBEDDING_SET_ID, help="Die Kennung der zu verwendenden Embeddings.")
+    parser.add_argument("--embedding-set-id", help="Die Kennung der zu verwendenden Embeddings.")
     parser.add_argument("--num_results", type=german_integer, default=5, help="Anzahl der zu suchenden Vektoren.")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--query", type=str, help="Die Query, die verarbeitet werden soll.")
     mode.add_argument("--find", metavar="SUCHTEXT", help="Bis zu zehn Chunks mit diesem Text suchen.")
     parser.add_argument("--top_k", type=german_integer, default=6, help="Anzahl der Top-Rerank-Ergebnisse.")
-    parser.add_argument("--reranker", type=str, default="cross-encoder/ms-marco-MiniLM-L6-v2", help="Zu verwendendes Reranker-Modell")
-    parser.add_argument("--answer-model", default=ANSWER_MODEL_NAME, help="Antwortmodell")
+    parser.add_argument("--reranker", help="Zu verwendendes Reranker-Modell")
+    parser.add_argument("--answer-model", help="Antwortmodell")
 
     args = parser.parse_args()
 
@@ -108,20 +107,29 @@ def main():
         parser.error(f"--num_results: {args.num_results!r} ist ungültig; erlaubt sind ganze Zahlen von 1 bis 100.")
     if args.top_k < 0:
         parser.error(f"--top_k: {args.top_k!r} ist ungültig; erwartet wird eine ganze Zahl >= 0 (0 deaktiviert Reranking).")
-    search_option = ("--find", args.find) if args.find is not None else ("--query", args.query)
-    for option, value in (("--answer-model", args.answer_model), search_option, ("--embedding-set-id", args.embedding_set_id), ("--reranker", args.reranker)):
-        if not value.strip():
+    search_field = "find" if args.find is not None else "query"
+    optional_fields = {
+        "answer_model": args.answer_model,
+        "embedding_set_id": args.embedding_set_id,
+        "reranker": args.reranker,
+    }
+    for field, value in {search_field: getattr(args, search_field), **optional_fields}.items():
+        if value is not None and not value.strip():
+            option = f"--{field.replace('_', '-')}"
             parser.error(f"{option}: erwartet wird ein nichtleerer Text.")
 
     try:
         if args.find is not None:
-            print_matching_chunks(args.find, args.embedding_set_id)
+            print_matching_chunks(args.find, args.embedding_set_id or EMBEDDING_SET_ID)
             return 0
-        body = post_json(RAG_API_URL, {
-            "query": args.query, "embedding_set_id": args.embedding_set_id,
-            "metric": args.metric, "num_results": args.num_results,
-            "top_k": args.top_k, "reranker": args.reranker,
-            "answer_model": args.answer_model}, "RAG", REQUEST_TIMEOUT)
+        payload = {
+            "query": args.query,
+            "metric": args.metric,
+            "num_results": args.num_results,
+            "top_k": args.top_k,
+        }
+        payload.update({field: value for field, value in optional_fields.items() if value is not None})
+        body = post_json(f"{rag_api_base_url()}/process", payload, "RAG", REQUEST_TIMEOUT)
         if not isinstance(body, dict) or body.get("status") not in ("ok", "no_context") or not isinstance(body.get("response"), str):
             raise RuntimeError("RAG: Ungueltige Antwort.")
         retrieved = validate_results(body.get("retrieved_results"))
@@ -150,7 +158,8 @@ def main():
             print("Deaktiviert." if args.top_k == 0 else "Nicht ausgefuehrt (kein Kontext).")
 
         print("\nAntwortgenerierung")
-        print("Modell:", args.answer_model)
+        if body["status"] == "ok":
+            print("Modell:", body.get("answer_model") or "nicht verfügbar")
         print("\nAntwort:")
         print(body["response"])
         print("\nRAG-Pipeline-Gesamtdauer:", seconds(timings.get("pipeline_duration")))

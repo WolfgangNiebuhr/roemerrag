@@ -17,6 +17,28 @@ Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge fo
 
 ## 2026-12-06
 
+### RAG-API mit korrigierter Modellanzeige ausgerollt
+
+Im laufenden Pod `vectorpod` wurde `rag-api` durch das Image `localhost/rag-api:answer-model-2026-12-06T17-03-45.570Z` ersetzt. Das Image mit der ID `97d17c4497c3fa86ef24b3627c3abf07615501b5ccab4a1d5b3cd40bff5be1f4` hatte zuvor den gezielten CLI-Integrationstest im isolierten Podman-Stack bestanden. Die neue RAG-API meldete `UP`.
+
+Der Live-Aufruf `python interact.py --query "Wer war Hannibal?"` gegen `http://127.0.0.1:5600` endete mit Exitcode 0, erzeugte eine Antwort mit fünf gefundenen Passagen und zeigte ohne `--answer-model` die Zeile `Modell: gemma4:e4b`. Die Anzeige stimmte mit dem im RAG-Container ermittelten Standardmodell überein. PostgreSQL, Vector-API und Reranker behielten ihre Container-Identitäten, Startzeiten und Mounts. Die Vector-API meldete weiterhin 21.616 Chunks in fünf Embedding-Sets.
+
+### Modellanzeige in `interact.py` korrigiert
+
+`/process` liefert die Kennung des verwendeten Antwortmodells in `answer_model`. `interact.py` zeigt den Wert aus der Dienstantwort an. Bei `no_context` ist das Feld `null` und die Modellzeile entfällt.
+
+Alle 386 Unit-Tests und der gezielte CLI-Integrationstest im isolierten Podman-Teststack bestanden. Die Unit-Tests prüfen Dienststandard, explizite Modellwahl und `no_context`. Der Podman-Test bestätigt die Ausgabe `Modell: phi3:mini` nach einer Generierung mit Ollama.
+
+### TS-32 im isolierten Podman-Teststack geprüft
+
+Der gezielte Integrationstest bestand mit `--include-rag --include-ollama`. Er startete `interact.py` und `analyze.py` als separate Prozesse. Beide erreichten die RAG-API über dieselbe `RAG_API_BASE_URL` mit dynamischem Loopback-Port, fanden den Test-Chunk im dienstseitigen Standard-Set und erzeugten mit `phi3:mini` eine Antwort. Die Prozesse hatten eine abweichende lokale Set-ID und einen absichtlich unbrauchbaren Wert für die entfernte Variable `RAG_API_URL`. Der Test prüfte außerdem den JSON-Export von `interact.py` im temporären Verzeichnis.
+
+### TS-32 behoben
+
+`interact.py` und `analyze.py` beziehen ihre RAG-Adresse ausschließlich aus `RAG_API_BASE_URL` mit dem gemeinsamen Standard `http://127.0.0.1:5600`. Die frühere Einstellung `RAG_API_URL` entfällt. RAG-Aufrufe übernehmen ausgelassene Set- und Modellwerte vom Dienst. Direkte Vector-Aufrufe verwenden bei Bedarf den lokalen Set-Standard.
+
+Alle 386 Unit-Tests bestanden. Die CLI-Schnittstellentests prüfen beide Einstiege über die regulären RAG-Routen mit simulierten Dienstabhängigkeiten. Sie decken Standardadresse, Pfadpräfix, dienstseitige Standards, explizite Optionen und die Set-Wahl für direkte Vector-Aufrufe ab.
+
 ### Beispiel für einen neuen Chunker dokumentiert
 
 Das Importkonzept zeigt anhand fester Zeilengruppen, wie ein Chunker implementiert, registriert, per JSON ausgewählt und über die CLI verwendet wird.

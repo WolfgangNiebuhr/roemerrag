@@ -102,7 +102,7 @@ Jeder RAG-Endpunkt validiert die Frage und die Optionen seines Schritts.
 | `/evaluate/generate` | Treffer, Antwortmodell und Promptvorlagen |
 | `/process` | Set, Suchmetrik, Treffergrenze, Reranker-Modell, `top_k` und Antwortmodell |
 
-Die Endpunkte ignorieren zusätzliche Eingabefelder auf oberster Ebene. Frage und Reranking-Grenze gehören ausschließlich zur Eingabe. Generate meldet das ausgewählte Antwortmodell in `answer_model` und die verwendeten Chunk-IDs in `chunks` in Kontextreihenfolge. Vollständige Trefferobjekte gibt die Evaluation in Retrieve und Rerank aus. Aufrufer verwalten die Eingaben für Wiederholungen.
+Die Endpunkte ignorieren zusätzliche Eingabefelder auf oberster Ebene. Frage und Reranking-Grenze gehören ausschließlich zur Eingabe. Generate meldet das ausgewählte Antwortmodell in `answer_model` und die verwendeten Chunk-IDs in `chunks` in Kontextreihenfolge. `/process` meldet das für die Generierung verwendete Modell ebenfalls in `answer_model`. Bei `no_context` liefert `/process` für dieses Feld `null`. Vollständige Trefferobjekte gibt die Evaluation in Retrieve und Rerank aus. Aufrufer verwalten die Eingaben für Wiederholungen.
 
 Der Retrieval-Adapter übersetzt Vector-Suchtreffer in RAG-Treffer. Für Treffer mit nutzbarem Text prüft er, ob die Set-ID zur Anfrage passt und die Rankingdistanz eine endliche Zahl ist. Ungültige Providerwerte führen zu HTTP 502. `/evaluate/retrieve` gibt in `results` ausschließlich `embedding_set_id`, `chunk_id`, `chunktext` und `distance` aus. `/process` liefert die gefundenen Treffer in `retrieved_results` und die zur Kontextbildung verwendeten Treffer in `selected_results`, jeweils mit `chunk_id` und `chunktext`. Rerank und Generate akzeptieren Treffer mit `chunk_id` und `chunktext`. Rerank ergänzt bei aktivem Reranking `rerank_score` und `original_index`.
 
@@ -110,11 +110,11 @@ Die Evaluationsantworten melden lokale Laufzeiten in Sekunden unter `timings`. R
 
 #### Konfiguration der CLI-Werkzeuge
 
-Mit `--find` verwendet `interact.py` die Textsuche `GET /find` der Vector-API und lädt die Texte der ersten zehn gelieferten Chunk-IDs mit `GET /chunks/<chunk_id>`. Beide Aufrufe verwenden dieselbe Embedding-Set-ID. Die Basisadresse für diese Aufrufe lässt sich über `VECTOR_API_BASE_URL` konfigurieren.
+Mit `--find` verwendet `interact.py` die Textsuche `GET /find` der Vector-API und lädt die Texte der ersten zehn gelieferten Chunk-IDs mit `GET /chunks/<chunk_id>`. Beide Aufrufe verwenden dieselbe Embedding-Set-ID. Ohne explizite Set-ID gilt der lokale `EMBEDDING_SET_ID`-Standard. Die Basisadresse für diese Aufrufe lässt sich über `VECTOR_API_BASE_URL` konfigurieren.
 
 Mit `--compare-gold CHUNK_ID` lädt `analyze.py` den Referenztext über denselben Chunk-Endpunkt und dieselbe Vector-API-Basisadresse. Für den Abruf und `/evaluate/retrieve` übergibt es dieselbe Set-ID. Wenn keine Set-ID angegeben ist, verwendet dieser Modus den lokalen `EMBEDDING_SET_ID`-Standard.
 
-Beide CLI-Werkzeuge müssen über dieselbe Basisadresse konfigurierbar sein. Sie berücksichtigen bestehende Adressvariablen als Kompatibilitätseingaben nach einer dokumentierten Vorrangregel. Ohne explizite Set- oder Modellwahl bestimmt der RAG-Dienst die Werte. Bewusst von der CLI gesetzte Versuchsparameter wie Suchmetrik und Reranking-Tiefe werden als solche dokumentiert.
+Beide CLI-Werkzeuge beziehen die Adresse des RAG-Dienstes ausschließlich aus `RAG_API_BASE_URL` mit dem Standard `http://127.0.0.1:5600`. Sie ergänzen die jeweiligen Endpunktpfade. Ohne explizite Set- oder Modellwahl bestimmt der RAG-Dienst die Werte für RAG-Aufrufe. Die Ausnahme für den Vergleich mit einem gespeicherten Gold-Chunk ist oben beschrieben. Beide CLI-Werkzeuge senden standardmäßig die Metrik `cosine` und fünf Suchtreffer. `interact.py` sendet für `/process` zusätzlich eine Reranking-Tiefe von sechs.
 
 ### 5.3.3 Vector-API und Datenhaltung
 

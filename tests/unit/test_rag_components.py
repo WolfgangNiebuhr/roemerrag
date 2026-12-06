@@ -381,6 +381,7 @@ def test_transport_retries_are_bounded(monkeypatch, stage, attempts):
 def test_cli_and_http_equivalent_configuration(monkeypatch):
     import interact
     import sys
+    monkeypatch.delenv("RAG_API_BASE_URL", raising=False)
     rows = [{'chunk_id':'c', 'chunktext':'text'}]
     monkeypatch.setattr(embedding, 'generate_embedding', Mock(return_value=[1]))
     monkeypatch.setattr(retrieval, 'retrieve_hits', Mock(return_value=rows))
@@ -395,8 +396,73 @@ def test_cli_and_http_equivalent_configuration(monkeypatch):
     monkeypatch.setattr(interact, 'export_results', export)
     monkeypatch.setattr(sys, 'argv', ['interact.py', '--query','q', '--top_k','0'])
     assert interact.main() == 0
-    assert calls == [interact.RAG_API_URL]
+    assert calls == ["http://127.0.0.1:5600/process"]
     export.assert_called_once_with('q', rows)
+
+
+@pytest.mark.parametrize("configured, explicit_options", [(False, False), (True, False), (True, True)])
+def test_cli_addresses_and_rag_defaults(monkeypatch, capsys, configured, explicit_options):
+    import sys
+    from urllib.parse import urlsplit
+
+    import analyze
+    import interact
+
+    monkeypatch.setenv("RAG_API_URL", "http://obsolete.example/process")
+    if configured:
+        base = "http://rag.example/prefix"
+        prefix = "/prefix"
+        monkeypatch.setenv("RAG_API_BASE_URL", base + "/")
+    else:
+        base = "http://127.0.0.1:5600"
+        prefix = ""
+        monkeypatch.delenv("RAG_API_BASE_URL", raising=False)
+
+    monkeypatch.setattr(rag_app, "EMBEDDING_SET_ID", "service-set")
+    monkeypatch.setattr(generation, "ANSWER_MODEL_NAME", "service-answer")
+    monkeypatch.setattr(reranking, "RERANKER_MODEL", "service-reranker")
+    monkeypatch.setattr(interact, "EMBEDDING_SET_ID", "client-set")
+    monkeypatch.setattr(analyze, "EMBEDDING_SET_ID", "client-set")
+    rows = [{"chunk_id": "c", "chunktext": "text"}]
+    retrieve = Mock(return_value=rows)
+    select = Mock(return_value=(rows, None))
+    generate = Mock(return_value=("answer", {}))
+    monkeypatch.setattr(embedding, "embed_query", Mock(return_value=([1], None)))
+    monkeypatch.setattr(retrieval, "retrieve_hits", retrieve)
+    monkeypatch.setattr(retrieval, "retrieval_distances", Mock(return_value=[]))
+    monkeypatch.setattr(reranking, "select_hits", select)
+    monkeypatch.setattr(generation, "generate_answer", generate)
+    monkeypatch.setattr(interact, "export_results", Mock())
+
+    client = rag_app.app.test_client()
+    urls = []
+
+    def post(url, *, json, timeout):
+        urls.append(url)
+        path = urlsplit(url).path.removeprefix(prefix)
+        response = client.post(path, json=json)
+        result = Mock(status_code=response.status_code)
+        result.json.return_value = response.get_json()
+        return result
+
+    monkeypatch.setattr(requests, "post", post)
+    options = ["--query", "q"]
+    reranker_options = []
+    expected_set, expected_answer, expected_reranker = "service-set", "service-answer", "service-reranker"
+    if explicit_options:
+        expected_set, expected_answer, expected_reranker = "custom-set", "custom-answer", "custom-reranker"
+        options.extend(["--embedding-set-id", expected_set, "--answer-model", expected_answer])
+        reranker_options = ["--reranker", expected_reranker]
+    monkeypatch.setattr(sys, "argv", ["interact.py", *options, *reranker_options])
+    assert interact.main() == 0
+    assert f"\nAntwortgenerierung\nModell: {expected_answer}\n" in capsys.readouterr().out
+    assert analyze.main(options) == 0
+    assert urls == [base + path for path in ("/process", "/evaluate/retrieve", "/evaluate/generate")]
+    assert [call.args[1:] for call in retrieve.call_args_list] == [
+        (expected_set, "cosine", 5), (expected_set, "cosine", 5),
+    ]
+    assert [call.args[2] for call in generate.call_args_list] == [expected_answer, expected_answer]
+    assert select.call_args.args[2:] == (expected_reranker, 6)
 
 
 @pytest.mark.parametrize("value", [float("nan"), float("inf"), True, [1], "1"])
@@ -638,7 +704,9 @@ def test_process_and_evaluation_share_business_steps(
     assert generated.json["context"] == expected_context
     assert set(process.json) == {
         "retrieved_results", "selected_results", "reranking", "timings", "chunks", "status", "response", "metrics",
+        "answer_model",
     }
+    assert process.json["answer_model"] == ("answer-model" if expected_chunks else None)
     assert process.json["retrieved_results"] == [
         {"chunk_id": row["chunk_id"], "chunktext": row["chunktext"]}
         for row in rows[1:]
