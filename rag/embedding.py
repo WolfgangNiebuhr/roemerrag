@@ -14,13 +14,17 @@ def generate_embedding(query, with_metrics=False, *, post=upstream_post):
     """Erzeugt ein Embedding für die vordefinierte Frage über die Ollama-API."""
     payload = {
         "model": EMBEDDING_MODEL_NAME,
-        "prompt": query
+        "input": query,
+        "truncate": False,
     }
-    response = post(resolve_ollama_base_url() + "/api/embeddings", payload, "embedding")
+    response = post(resolve_ollama_base_url() + "/api/embed", payload, "embedding")
     if response.status_code == 200:
         try:
             body = response.json()
-            vector = body.get("embedding") if isinstance(body, dict) else None
+            vectors = body.get("embeddings") if isinstance(body, dict) else None
+            if not isinstance(vectors, list) or len(vectors) != 1:
+                raise ValueError("Expected one embedding for a single question.")
+            vector = vectors[0]
             norm = embedding_norm(vector, dimensions=VECTOR_DIMENSIONS)
             normalized = np.array(vector, dtype=float) / norm
             if with_metrics:

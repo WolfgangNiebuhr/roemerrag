@@ -12,6 +12,33 @@ from Ingest import pipeline
 @pytest.mark.podman
 @pytest.mark.rag
 @pytest.mark.ollama
+def test_retrieve_embed_metrics_and_legacy_vector_compatibility(
+    vector_url, rag_url, test_id, e2e_ollama_url,
+):
+    query = "Wer war Hannibal?"
+    model = "snowflake-arctic-embed2"
+    variant = "legacy-vector-" + test_id
+    legacy = pipeline.embed(query, {"model": model, "dimensions": 1024, "normalize": True},
+                            e2e_ollama_url, (5, 120))
+    request(vector_url, "/vectors", "POST", {
+        "embedding_set_id": variant, "chunk_id": f"{variant}-1", "chunktext": query, "vector": legacy,
+    }, expected=201)
+
+    result = request(rag_url, "/evaluate/retrieve", "POST", {
+        "query": query, "embedding_set_id": variant, "include_query_vector": True,
+        "include_distances": True, "metric": "euclidean",
+    }, timeout=120)
+    assert math.dist(result["vector"], legacy) < 1e-6
+    assert [hit["chunk_id"] for hit in result["results"]] == [f"{variant}-1"]
+    assert result["results"][0]["distance"] < 1e-6
+    metrics = result["metrics"]["embedding"]
+    assert type(metrics["prompt_tokens"]) is int and metrics["prompt_tokens"] > 0
+    assert metrics["total_duration"] > 0
+
+
+@pytest.mark.podman
+@pytest.mark.rag
+@pytest.mark.ollama
 def test_early_rome_question_end_to_end(
     vector_url, rag_url, test_id, e2e_ollama_url, tmp_path, monkeypatch,
 ):

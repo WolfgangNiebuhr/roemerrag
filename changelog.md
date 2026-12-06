@@ -17,6 +17,14 @@ Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge fo
 
 ## 2026-12-06
 
+### RAG-Fragevektoren über Ollama `/api/embed`
+
+Der RAG-Embedding-Adapter sendet `truncate: false`, erwartet einen einzelnen Vektor mit 1024 Komponenten und normalisiert ihn weiterhin per L2-Norm. Der Import verwendet weiter `/api/embeddings`. Die vorhandenen Embeddings wurden unverändert weiterverwendet.
+
+Alle 372 containerfreien Tests und 16 isolierten Podman-Integrationstests für Vector, RAG und Ollama bestanden. Vier Tests mit Reranker-Markierung waren für den RAG-Rollout abgewählt. Der neue Integrationstest bestätigt die Suche gegen einen mit dem bisherigen Ollama-Endpunkt erzeugten Vektor und die Ausgabe von Prompt-Tokens.
+
+Im laufenden Pod wurde ausschließlich RAG-API auf `update-2026-12-06T13-10-54.859Z` aktualisiert. PostgreSQL behielt Container-ID, Startzeit und Mounts. Die Vector-API meldete weiterhin 21.616 Chunks in fünf Embedding-Sets. Retrieve meldete für „Wer war Hannibal?“ sechs Prompt-Tokens. Die fünf Treffer blieben in derselben Reihenfolge mit Distanzen innerhalb der Prüftoleranz von `1e-6`. Der gespeicherte Stichprobenvektor `pg3062-295` blieb identisch.
+
 ### TS-30 – Vector-API und RAG-API ausgerollt
 
 Im laufenden Pod `vectorpod` verwenden Vector-API und RAG-API den Image-Tag `update-2026-12-06T12-40-55.779Z`. Mit diesen Images bestanden 15 isolierte Integrationstests. Vier Tests mit Reranker-Markierung waren für den auf Vector-API und RAG-API begrenzten Rollout abgewählt. PostgreSQL behielt Container-ID, Startzeit und Mounts. Die Vector-API meldete weiterhin 21.616 Chunks in fünf Embedding-Sets. Der laufende Reranker behielt sein Image.

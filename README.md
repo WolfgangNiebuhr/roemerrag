@@ -360,6 +360,8 @@ Optionaler Retrieve-Vektor ist eine JSON-Zahlenliste mit 1024 Komponenten, die i
 
 Die drei Evaluationsendpunkte melden die Schrittlaufzeiten in Sekunden unter `timings`. Bei Rerank enthält `reranker_duration` zusätzlich die Dauer der Reranking-Operation oder `null`, wenn sie entfällt. Retrieve meldet verfügbare Prompt-Tokens in `metrics.embedding.prompt_tokens`. Generate meldet verfügbare Prompt- und Antwort-Tokens in `metrics.prompt_tokens` und `metrics.answer_tokens`. Fehlende Tokenzahlen werden als `null` ausgegeben, soweit der jeweilige Metrikblock vorhanden ist. Der aktuelle Reranker liefert keine Tokenzahlen.
 
+Für Fragevektoren benötigt die RAG-API Ollamas `POST /api/embed`. Sie sendet `truncate: false`, damit überlange Fragen abgelehnt werden. Ollamas `prompt_eval_count` erscheint als `metrics.embedding.prompt_tokens`.
+
 Eigene `user_prompt`-Vorlagen erlauben ausschließlich `{context}` und `{question}` als Platzhalter. Literale Klammern müssen verdoppelt werden. Ohne eigene Vorlagen gelten dieselben Prompts wie bei `/process`.
 
 Die Importpipeline bildet Chunk-IDs aus dem Dateistamm und der Chunknummer ab 1. Aus `rom.band1.txt` entsteht `rom.band1-1`, aus `rom` entsteht `rom-1`. Der Stamm muss innerhalb eines Embedding-Sets eindeutig sein; etwa `rom.txt` und `rom.md` kollidieren weiterhin (akzeptiertes Risiko R-02). Gegenueber alten Imports mehrteiliger Dateinamen entstehen andere IDs. Vor deren Wiederholungsimport den Altbestand pruefen und Bereinigung planen; alte Schluessel werden nicht automatisch entfernt oder migriert.

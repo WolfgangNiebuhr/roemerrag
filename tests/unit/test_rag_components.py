@@ -28,7 +28,7 @@ def test_rag_api_success_with_mocked_dependencies():
         {"chunktext": "Karthago war Roms bedeutender Rivale.", "chunk_id": "chunk-carthage-2"},
     ]
     ollama_embedding = Mock(status_code=200)
-    ollama_embedding.json.return_value = {"embedding": vector}
+    ollama_embedding.json.return_value = {"embeddings": [vector]}
     for row in retrieved:
         row.update(embedding_set_id=rag_app.EMBEDDING_SET_ID, distance=0.1)
     vector_response = Mock(status_code=200)
@@ -63,8 +63,10 @@ def test_rag_api_success_with_mocked_dependencies():
         call.kwargs["headers"] == {"X-Request-ID": response.headers["X-Request-ID"]}
         for call in post.call_args_list
     )
-    assert embedding_call.args[0] == f"{TEST_OLLAMA_URL}/api/embeddings"
-    assert embedding_call.kwargs["json"] == {"model": embedding.EMBEDDING_MODEL_NAME, "prompt": query}
+    assert embedding_call.args[0] == f"{TEST_OLLAMA_URL}/api/embed"
+    assert embedding_call.kwargs["json"] == {
+        "model": embedding.EMBEDDING_MODEL_NAME, "input": query, "truncate": False,
+    }
     assert vector_call.args[0] == retrieval.VECTOR_API_URL
     vector_payload = vector_call.kwargs["json"]
     assert vector_payload["vector"] == [0.6, 0.8] + [0.0] * 1022
@@ -82,7 +84,7 @@ def test_rag_api_success_with_mocked_dependencies():
 
 def test_generate_embedding_normalizes_vector(monkeypatch):
     response = Mock(status_code=200)
-    response.json.return_value = {"embedding": [3.0, 4.0] + [0.0] * 1022}
+    response.json.return_value = {"embeddings": [[3.0, 4.0] + [0.0] * 1022]}
     post = Mock(return_value=response)
     monkeypatch.setattr("requests.post", post)
 
@@ -90,8 +92,8 @@ def test_generate_embedding_normalizes_vector(monkeypatch):
 
     assert result.tolist() == pytest.approx([0.6, 0.8] + [0.0] * 1022)
     post.assert_called_once_with(
-        f"{TEST_OLLAMA_URL}/api/embeddings",
-        json={"model": embedding.EMBEDDING_MODEL_NAME, "prompt": "test query"},
+        f"{TEST_OLLAMA_URL}/api/embed",
+        json={"model": embedding.EMBEDDING_MODEL_NAME, "input": "test query", "truncate": False},
         timeout=(5, 300), headers={},
     )
 
@@ -99,15 +101,25 @@ def test_generate_embedding_normalizes_vector(monkeypatch):
 @pytest.mark.parametrize("vector", [None, [], [0.0] * 1024])
 def test_generate_embedding_rejects_missing_or_zero_vector(monkeypatch, vector):
     response = Mock(status_code=200)
-    response.json.return_value = {"embedding": vector}
+    response.json.return_value = {"embeddings": [vector]}
     monkeypatch.setattr("requests.post", Mock(return_value=response))
 
     with pytest.raises(transport.InvalidProviderResponse):
         embedding.generate_embedding("test query")
 
 
-def test_generate_embedding_rejects_http_error(monkeypatch):
-    response = Mock(status_code=503, text="model unavailable")
+@pytest.mark.parametrize("body", [{}, {"embeddings": []}, {"embeddings": [[1.0] * 1024] * 2}])
+def test_generate_embedding_requires_exactly_one_embedding(monkeypatch, body):
+    response = Mock(status_code=200, json=Mock(return_value=body))
+    monkeypatch.setattr("requests.post", Mock(return_value=response))
+
+    with pytest.raises(transport.InvalidProviderResponse):
+        embedding.generate_embedding("test query")
+
+
+@pytest.mark.parametrize("status", [400, 503])
+def test_generate_embedding_rejects_http_error(monkeypatch, status):
+    response = Mock(status_code=status)
     monkeypatch.setattr("requests.post", Mock(return_value=response))
 
     with pytest.raises(transport.ProviderUnavailable, match="Embedding is unavailable"):
@@ -390,7 +402,7 @@ def test_cli_and_http_equivalent_configuration(monkeypatch):
 @pytest.mark.parametrize("value", [float("nan"), float("inf"), True, [1], "1"])
 def test_embedding_invalid_provider_vectors(monkeypatch, value):
     response = Mock(status_code=200)
-    response.json.return_value = {"embedding": [value] + [0.0] * 1023}
+    response.json.return_value = {"embeddings": [[value] + [0.0] * 1023]}
     monkeypatch.setattr("requests.post", Mock(return_value=response))
     with pytest.raises(transport.InvalidProviderResponse, match='Embedding returned an invalid vector'):
         embedding.generate_embedding('q')
@@ -398,7 +410,7 @@ def test_embedding_invalid_provider_vectors(monkeypatch, value):
 
 @pytest.mark.parametrize("path", ["/process", "/evaluate/retrieve"])
 def test_wrong_provider_dimension_fails_before_retrieval(monkeypatch, path):
-    provider = Mock(status_code=200, json=lambda: {"embedding": [1.0] * 1023})
+    provider = Mock(status_code=200, json=lambda: {"embeddings": [[1.0] * 1023]})
     post = Mock(return_value=provider)
     monkeypatch.setattr("requests.post", post)
     response = rag_app.app.test_client().post(path, json={"query": "q"})
@@ -705,7 +717,7 @@ def test_evaluate_chain_preserves_hit_contract_and_metrics(monkeypatch, reported
     hit = {"embedding_set_id": "set", "chunk_id": "c", "chunktext": "Text", "distance": 0.0}
     token_counts = {} if reported_tokens is None else {"prompt_eval_count": reported_tokens}
     responses = {
-        "embedding": (2, {"embedding": vector, "total_duration": 1_000_000_000, **token_counts}),
+        "embedding": (2, {"embeddings": [vector], "total_duration": 1_000_000_000, **token_counts}),
         "retrieval": (3, [{**hit, "id": 42, "internal": "private", "vector": vector}]),
         "reranking": (5, {"ranked_documents": [{"original_index": 0, "score": 0.9}]}),
         "generation": (7, {"response": "Answer", "eval_duration": 2_000_000_000,

@@ -27,7 +27,7 @@ sequenceDiagram
     participant Reranker
     Client->>RAG: POST /process (query, embedding_set_id, metric, num_results, top_k)
     Note over RAG,Ollama: Ollama-Adresse explizit konfigurieren oder automatisch ermitteln
-    RAG->>Ollama: POST /api/embeddings (snowflake-arctic-embed2)
+    RAG->>Ollama: POST /api/embed (snowflake-arctic-embed2, truncate false)
     Ollama-->>RAG: Fragevektor
     Note over RAG: Vektor normalisieren
     RAG->>Vector: POST /search (Vektor, Variantenfilter)
