@@ -17,6 +17,46 @@ Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge fo
 
 ## 2026-12-06
 
+### Offene Arbeiten in TS-17 mit den vorhandenen Tests abgeglichen
+
+Die Suite enthält einen Ende-zu-Ende-Import mit Keyword-Anreicherung und Antwortprüfung, Chunking-Tests mit Mehrfachsplit und Overlap sowie Vector-Tests für Eingabegrenzen, parallele Upserts, Wiederanlauf und Backup-Wiederherstellung. Offen bleiben Suchlastprüfungen und die Qualitätsbewertung mit einem annotierten Referenzkorpus über mehrere Dokumente und Importvarianten. Der Link auf die Qualitätsprüfungen im Testkonzept wurde korrigiert.
+
+Der Abgleich erfolgte anhand des Testquelltexts und der dokumentierten Suchplanprüfung. Für die reine Dokumentationsänderung wurden keine Unit-, Podman- oder Ollama-Tests ausgeführt.
+
+### TS-40 behoben
+
+Git ignoriert Python-Cacheverzeichnisse, `*.pyc`, `*.pyo` und die Standardausgabe `search_results.json` im Projektstamm. Die drei bereits erfassten Bytecode-Dateien wurden aus dem Index entfernt. Der Hashvergleich bestätigte, dass die lokalen Kopien und beide Dateien namens `search_results.json` unverändert sind.
+
+Die drei JSON-Konfigurationen unter `Ingest/experiments/` werden in Anleitungen und Importtests verwendet und bleiben versioniert. `reranker/search_results.json` enthält eine gespeicherte Beispielabfrage mit Passagen und bleibt versioniert. Aktive Tests referenzieren diese Datei nicht. Der CLI-Integrationstest erzeugt seinen Export im eigenen temporären Verzeichnis.
+
+Die Ignore-Regeln und die verbleibenden Indexeinträge wurden mit Git geprüft. Da sich das Programmverhalten nicht geändert hat, wurden keine Unit-, Podman- oder Ollama-Tests ausgeführt.
+
+### TS-39 behoben
+
+`interact.py` schreibt den Export in eine temporäre Datei im Zielverzeichnis und ersetzt `search_results.json` nach vollständigem Schreiben atomar.
+
+Alle 389 Unit-Tests bestanden. Ein separater CLI-Prozess mit lokalem RAG-Testserver meldete nach einem simulierten Schreibfehler Exitcode 1. Die vorhandene Datei blieb bytegenau erhalten und die temporäre Datei wurde entfernt. Der anschließende erfolgreiche CLI-Aufruf ersetzte den Export durch gültiges JSON. Podman- und Ollama-Integrationstests waren für den lokalen Exportpfad nicht erforderlich.
+
+### TS-38 behoben
+
+Der Dokumentimport verwendet wie die RAG-API Ollamas `POST /api/embed` mit `truncate: false`. Die Importpipeline normiert den geprüften Vektor weiterhin vor dem Speichern. Ältere Konfigurationen mit `embedding.normalize: true` bleiben gültig. Rohvektorimporte mit `embedding.normalize: false` werden bei der Konfigurationsprüfung abgewiesen.
+
+Mit Ollama 0.40.21 und `snowflake-arctic-embed2` lagen die gemessenen Unterschiede nach der Import-Normalisierung unter `8e-9` pro Komponente. Die Import-CLI lieferte mit einem lokalen Vector-API-Testserver einen Vektor mit 1.024 Dimensionen und einem euklidischen Abstand von `3,07e-8` zum normalisierten Ergebnis des alten Endpunkts. Ein überlanger Chunk brach beim Embedding ab. Der Testserver erhielt dabei weder einen Schreib- noch einen Bereinigungsaufruf. Die bestehende Kompatibilitätsprüfung für die RAG-API erzeugt ihren Referenzvektor weiterhin über den alten Endpunkt.
+
+Alle 388 Unit-Tests und der containerfreie Ollama-Test bestanden. Die Podman-Integration blieb wegen fehlenden Zugriffs auf die Podman-Verbindung ungeprüft. Die Live-Prüfung verwendete den laufenden Ollama-Dienst und schrieb ausschließlich an den lokalen Testserver.
+
+### TS-37 behoben
+
+Die Import-CLI nennt beim Abbruch neben der nächsten Chunknummer ein neues Ziel für `--output-dir`. Ein vorhandenes Ziel erhält vor Dienstaufrufen eine eigene Fehlermeldung. Der Exitcode bleibt 1.
+
+Alle 387 Unit-Tests bestanden. Ein Aufruf über `python -m Ingest.pipeline` mit einem lokalen HTTP-Testserver bestätigte den Hinweis nach einem Bereinigungsfehler, die Ablehnung des bisherigen Ausgabeverzeichnisses ohne Dienstaufruf und die erfolgreiche Wiederaufnahme mit einem neuen Verzeichnis. Der Folgeaufruf wiederholte ausschließlich die Bereinigung. Die Podman-Integration wurde wegen fehlenden Zugriffs auf die Podman-Verbindung in der Sitzung ausgelassen. Echte Ollama-Aufrufe waren für die Prüfung der CLI-Diagnose und Wiederaufnahme nicht erforderlich.
+
+### Schuldenregister um vier Befunde ergänzt
+
+TS-37 bis TS-40 dokumentieren den unvollständigen Wiederaufnahmehinweis des Imports, unterschiedliche Ollama-Schnittstellen für Dokument- und Fragevektoren, den Verlust des vorherigen CLI-Exports bei Schreibfehlern und fehlende Git-Ignore-Regeln für generierte Dateien.
+
+Der Wiederaufnahme- und der Exportfehler wurden mit temporären Dateien und simulierten Fehlern nachvollzogen. Der Vergleich der Ollama-Aufrufe und die Prüfung der Ignore-Regeln erfolgten am Quelltext und am Git-Index. Für die reine Dokumentationsänderung wurden keine vollständige Unit-Suite und keine Podman- oder Ollama-Integrationstests ausgeführt.
+
 ### RAG-API mit korrigierter Modellanzeige ausgerollt
 
 Im laufenden Pod `vectorpod` wurde `rag-api` durch das Image `localhost/rag-api:answer-model-2026-12-06T17-03-45.570Z` ersetzt. Das Image mit der ID `97d17c4497c3fa86ef24b3627c3abf07615501b5ccab4a1d5b3cd40bff5be1f4` hatte zuvor den gezielten CLI-Integrationstest im isolierten Podman-Stack bestanden. Die neue RAG-API meldete `UP`.

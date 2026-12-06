@@ -1,3 +1,11 @@
 
 /backups/
 /artifacts/tested-api-images/
+
+# Python bytecode
+__pycache__/
+*.pyc
+*.pyo
+
+# Local CLI export in the project root
+/search_results.json

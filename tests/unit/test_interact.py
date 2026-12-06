@@ -120,6 +120,31 @@ def test_export_failure_aborts(monkeypatch, capsys):
     assert 'disk full' in capsys.readouterr().err
 
 
+def test_partial_export_write_preserves_previous_results(monkeypatch, capsys, tmp_path):
+    arguments(monkeypatch)
+    monkeypatch.chdir(tmp_path)
+    destination = tmp_path / "search_results.json"
+    previous = b'{"query":"Vorher","passages":[["c","alter Text"]]}\r\n'
+    destination.write_bytes(previous)
+    rows = [{"chunk_id": "c", "chunktext": "neuer Text"}]
+    monkeypatch.setattr(cli, "post_json", Mock(return_value={
+        "status": "ok", "response": "answer", "retrieved_results": rows, "selected_results": rows,
+    }))
+
+    def interrupted_dump(data, file, **kwargs):
+        file.write('{"query":')
+        file.flush()
+        raise OSError("disk full")
+
+    monkeypatch.setattr(cli.json, "dump", interrupted_dump)
+    assert cli.main() == 1
+    output = capsys.readouterr()
+    assert "Export fehlgeschlagen: disk full" in output.err
+    assert "erfolgreich" not in output.out
+    assert destination.read_bytes() == previous
+    assert list(tmp_path.iterdir()) == [destination]
+
+
 def test_non_json_error_does_not_print_raw_body(monkeypatch):
     response = Mock(status_code=502, text='secret html')
     response.json.side_effect = ValueError()

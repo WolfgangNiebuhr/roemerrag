@@ -45,7 +45,7 @@ flowchart LR
 | Chunking | Dokument und Strategieparameter zu geordneten Chunks | Nur Textzerlegung; keine HTTP- oder DB-Aufrufe |
 | Anreichern | Chunks zu Chunks mit separater Anreicherung | Strategie: unveränderte Chunks oder Keyword-Anreicherung |
 | Textbildung | Quelltext und optionale Anreicherung zu einem gemeinsamen chunktext | Ohne Anreicherung Originalchunk; sonst Anreicherung, Zeilenumbruch und Originalchunk |
-| Embedding | Gemeinsamer chunktext zu geprueftem Vektor | Modellaufruf, Normalisierung, Dimension und endliche Werte |
+| Embedding | Gemeinsamer chunktext zu geprüftem Vektor | `POST /api/embed` mit `truncate: false`, Prüfung genau eines Vektors auf Dimension und endliche Werte, L2-Normalisierung |
 | Schreiben/Abschluss | Vollstaendiges Ergebnis zu freigegebenem Import | Identitaet, Fehlerbericht, Vollstaendigkeit, Altlasten und Aktivierung |
 
 Chunking und Anreicherung sind mit `Ingest.chunk` und `Ingest.enrich` einzeln ausfuehrbar. Die Pipeline kann mit vorhandenen Chunk- oder Anreicherungsartefakten beginnen. Ein anderer Embeddingversuch muss vorhandenes Chunking oder eine teure Keywordgenerierung nicht erneut ausfuehren. Lokale Artefakte bilden die Uebergaben; die Aufteilung entspricht dem Gedanken hinter den RAG-Endpunkten `/evaluate/retrieve`, `/evaluate/rerank` und `/evaluate/generate`.
@@ -126,7 +126,6 @@ Algorithmus und Versuch sind getrennt. Die Versuchskonfiguration verwendet JSON.
   },
   "embedding": {
     "model": "snowflake-arctic-embed2",
-    "normalize": true,
     "dimensions": 1024
   }
 }
@@ -219,7 +218,7 @@ Bei früheren Erste-Punkt-IDs kann beispielsweise `rom-1` zu `rom.band1.txt`, `r
 
 ## 8.4.8 Fehler, Wiederaufnahme und Metriken
 
-Die Pipeline gibt beim Abbruch die nächste unbestätigte Chunknummer und das passende `--start` aus. Mit derselben Eingabe, Konfiguration und API-Adresse lässt sich der Import an dieser Stelle fortsetzen. Bei einer verlorenen Speicherantwort schreibt der nächste Lauf diesen Chunk erneut. Bei einem Bereinigungsfehler führt die ausgegebene Nummer ausschließlich zur Bereinigung. `--start` kann auch nach einem erfolgreichen Import einen bestehenden Präfix überspringen. Die [Importanleitung](../Ingest/README.md) zeigt Aufrufe und Exitcodes.
+Die Pipeline gibt beim Abbruch die nächste unbestätigte Chunknummer und das passende `--start` aus und weist auf ein neues Ziel für `--output-dir` hin. Ein bereits vorhandenes Ziel meldet die Pipeline vor dem ersten Dienstaufruf. Mit derselben Eingabe, Konfiguration und API-Adresse lässt sich der Import an der ausgegebenen Chunknummer fortsetzen. Bei einer verlorenen Speicherantwort schreibt der nächste Lauf diesen Chunk erneut. Bei einem Bereinigungsfehler führt die ausgegebene Nummer ausschließlich zur Bereinigung. `--start` kann auch nach einem erfolgreichen Import einen bestehenden Präfix überspringen. Die [Importanleitung](../Ingest/README.md) zeigt Aufrufe und Exitcodes.
 
 Der Import bricht beim ersten Fehler ab und gibt Fehlerphase, Chunknummer und Fehlerklasse aus. Fehlerlogs geben keine Providerantworten aus. [Zeitlimits und Wiederholungsregeln](8-3-error-handling.md#834-timeouts-und-wiederholungen)
 

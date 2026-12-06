@@ -7,5 +7,5 @@
     "parameters": {"size": 1000, "overlap": 100, "separators": ["\n\n", "\n", " ", ""]}
   },
   "enrichment": {"strategy": "none"},
-  "embedding": {"model": "snowflake-arctic-embed2", "normalize": true, "dimensions": 1024}
+  "embedding": {"model": "snowflake-arctic-embed2", "dimensions": 1024}
 }

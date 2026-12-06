@@ -56,7 +56,7 @@ def test_chunk_only_and_reuse_with_no_keywords(experiment, tmp_path, monkeypatch
         if send is pipeline.requests.delete and url.endswith("/chunks"):
             return {"deleted": 0}
         if status == 200:
-            return {"embedding": [3, 4] + [0] * 1022}
+            return {"embeddings": [[3, 4] + [0] * 1022]}
         return {"message": "Vector stored"}
 
     monkeypatch.setattr(pipeline, "request_json", post)
@@ -75,14 +75,15 @@ def test_chunk_only_and_reuse_with_no_keywords(experiment, tmp_path, monkeypatch
     output = tmp_path / "run"
     assert pipeline.main(["--from", "chunks", "--input", str(artifact),
                           "--config", str(config), "--output-dir", str(output)]) == 0
-    embedding_calls = [payload for url, payload in calls if url.endswith("/api/embeddings")]
+    embedding_calls = [payload for url, payload in calls if url.endswith("/api/embed")]
     writes = [payload for url, payload in calls if url.endswith("/vectors")]
-    assert [payload["prompt"] for payload in embedding_calls] == [
+    assert all(payload["truncate"] is False for payload in embedding_calls)
+    assert [payload["input"] for payload in embedding_calls] == [
         row["source_text"] for row in data["chunks"]
     ]
     for index, payload in enumerate(writes, 1):
         assert payload["chunk_id"] == f"rom.band1-{index}"
-        assert payload["chunktext"] == embedding_calls[index - 1]["prompt"]
+        assert payload["chunktext"] == embedding_calls[index - 1]["input"]
         assert payload["embedding_set_id"] == "test-v1"
         assert payload["vector"][:2] == [0.6, 0.8]
     assert len(writes) == 3
@@ -123,9 +124,9 @@ def test_registered_strategies_through_import_cli(experiment, tmp_path, monkeypa
     def request(send, url, payload, timeout, status):
         if send is pipeline.requests.delete:
             return {"deleted": 0}
-        if url.endswith("/api/embeddings"):
-            embedded.append(payload["prompt"])
-            return {"embedding": [1.0] + [0.0] * (pipeline.VECTOR_DIMENSIONS - 1)}
+        if url.endswith("/api/embed"):
+            embedded.append(payload["input"])
+            return {"embeddings": [[1.0] + [0.0] * (pipeline.VECTOR_DIMENSIONS - 1)]}
         stored.append(payload["chunktext"])
         return {"message": "Vector stored"}
 
@@ -198,14 +199,14 @@ def test_keywords_are_recomputed_for_unstored_chunk(experiment, tmp_path, monkey
         if url.endswith("/api/chat"):
             assert payload["model"] == "keyword-model"
             return {"message": {"content": "Rom"}}
-        return {"embedding": [float("inf")] + [0] * 1023}
+        return {"embeddings": [[float("inf")] + [0] * 1023]}
 
     monkeypatch.setattr(pipeline, "request_json", post)
     failed = tmp_path / "failed"
     assert pipeline.main(["--file", str(source), "--config", str(config),
                           "--output-dir", str(failed)]) == 1
     assert len(calls) == 2
-    assert calls[-1][1]["prompt"] == "Rom\nabcdefghij"
+    assert calls[-1][1]["input"] == "Rom\nabcdefghij"
     assert "embedding at chunk 1 (ValueError). Continue with --start 1." in capsys.readouterr().err
 
     def retry(send, url, payload, timeout, status):
@@ -214,8 +215,8 @@ def test_keywords_are_recomputed_for_unstored_chunk(experiment, tmp_path, monkey
         if send is pipeline.requests.delete and url.endswith("/chunks"):
             return {"deleted": 0}
         if status == 200:
-            assert payload["prompt"].startswith("Rom\n")
-            return {"embedding": [1] + [0] * 1023}
+            assert payload["input"].startswith("Rom\n")
+            return {"embeddings": [[1] + [0] * 1023]}
         assert payload["chunktext"].startswith("Rom\n")
         return {"message": "Vector stored"}
 
@@ -231,6 +232,7 @@ def test_keywords_are_recomputed_for_unstored_chunk(experiment, tmp_path, monkey
     {"chunking": {"strategy": "recursive", "parameters": {"separators": [42, ""]}}},
     {"enrichment": {"strategy": "keywords", "parameters": {"prompt": "unknown"}}},
     {"embedding": {"model": "x", "dimensions": 768}},
+    {"embedding": {"model": "x", "normalize": False}},
 ])
 def test_invalid_configuration_stops_before_import(experiment, tmp_path, override):
     source, config = experiment
@@ -296,11 +298,11 @@ def test_start_hint_retries_first_unconfirmed_chunk(experiment, tmp_path, monkey
             if interrupted and failure == "cleanup":
                 raise pipeline.requests.Timeout()
             return {"deleted": 2}
-        if url.endswith("/api/embeddings"):
-            embedded.append(payload["prompt"])
+        if url.endswith("/api/embed"):
+            embedded.append(payload["input"])
             if interrupted and failure == "embedding" and len(embedded) == 2:
                 raise pipeline.requests.Timeout()
-            return {"embedding": [1] + [0] * 1023}
+            return {"embeddings": [[1] + [0] * 1023]}
         writes.append(payload["chunk_id"])
         if interrupted and failure == "storage" and len(writes) == 2:
             raise pipeline.requests.Timeout("private provider details")
@@ -326,6 +328,47 @@ def test_start_hint_retries_first_unconfirmed_chunk(experiment, tmp_path, monkey
     assert writes == ([] if failure == "cleanup" else ["rom.band1-2", "rom.band1-3"])
     assert embedded == ([] if failure == "cleanup" else ["ijklmnopqr", "qrstuvwxyz"])
     assert trims[-1] == {"embedding_set_id": "test-v1", "document_id": "rom.band1", "from": 4}
+
+
+def test_cleanup_retry_requires_new_output_directory(experiment, tmp_path, monkeypatch, capsys):
+    source, config = experiment
+    calls = []
+    cleanup_unavailable = True
+
+    def request(send, url, payload, timeout, status):
+        calls.append((send, payload))
+        if send is pipeline.requests.delete:
+            if cleanup_unavailable:
+                raise pipeline.requests.Timeout()
+            return {"deleted": 0}
+        if url.endswith("/api/embed"):
+            return {"embeddings": [[1] + [0] * 1023]}
+        return {"message": "Vector stored"}
+
+    monkeypatch.setattr(pipeline, "request_json", request)
+    args = ["--file", str(source), "--config", str(config)]
+    original = tmp_path / "original"
+    assert pipeline.main([*args, "--output-dir", str(original)]) == 1
+    message = capsys.readouterr().err
+    assert "cleanup at chunk 4 (Timeout). Continue with --start 4." in message
+    assert "Choose a new path with --output-dir." in message
+    artifact = (original / "chunks.json").read_bytes()
+
+    calls.clear()
+    resume = [*args, "--start", "4", "--output-dir"]
+    assert pipeline.main([*resume, str(original)]) == 1
+    message = capsys.readouterr().err
+    assert f"Output path already exists: {original}." in message
+    assert "Choose a new path with --output-dir." in message
+    assert "Continue with" not in message
+    assert calls == []
+    assert (original / "chunks.json").read_bytes() == artifact
+
+    cleanup_unavailable = False
+    assert pipeline.main([*resume, str(tmp_path / "retry")]) == 0
+    assert calls == [(pipeline.requests.delete, {
+        "embedding_set_id": "test-v1", "document_id": "rom.band1", "from": 4,
+    })]
 
 
 @pytest.mark.parametrize("start", ["0", "5"])
@@ -383,8 +426,8 @@ def test_enrichment_variants_share_chunks_and_can_be_imported(experiment, tmp_pa
         if send is pipeline.requests.delete and url.endswith("/chunks"):
             return {"deleted": 0}
         if status == 200:
-            assert payload["prompt"].startswith("Rom, Karthago\n")
-            return {"embedding": [1.0] + [0.0] * 1023}
+            assert payload["input"].startswith("Rom, Karthago\n")
+            return {"embeddings": [[1.0] + [0.0] * 1023]}
         assert payload["chunktext"].startswith("Rom, Karthago\n")
         return {"message": "Vector stored"}
 

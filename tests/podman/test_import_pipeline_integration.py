@@ -28,10 +28,10 @@ def test_pipeline_keeps_committed_chunks_and_trims_after_suffix_import(
     interrupt_at = None
 
     def post(send, url, payload, timeout, status):
-        if url.endswith("/api/embeddings"):
-            if payload["prompt"] == interrupt_at:
+        if url.endswith("/api/embed"):
+            if payload["input"] == interrupt_at:
                 raise pipeline.requests.Timeout()
-            return {"embedding": vector}
+            return {"embeddings": [vector]}
         return real_request(send, url, payload, timeout, status)
 
     def stored(chunk_id, target_set=set_id, expected=200):

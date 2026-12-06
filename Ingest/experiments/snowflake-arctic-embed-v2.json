@@ -10,5 +10,5 @@
     "strategy": "keywords",
     "parameters": {"model": "gemma3:4b", "prompt": "keywords-v1"}
   },
-  "embedding": {"model": "snowflake-arctic-embed2", "normalize": true, "dimensions": 1024}
+  "embedding": {"model": "snowflake-arctic-embed2", "dimensions": 1024}
 }

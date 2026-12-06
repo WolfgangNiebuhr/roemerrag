@@ -24,6 +24,8 @@ Jeder Lauf benötigt ein neues Ausgabeverzeichnis. Beim Retrieval die `embedding
 
 Alle drei Beispiele verwenden `snowflake-arctic-embed2` mit 1.024 Dimensionen und L2-Normalisierung. Für eigene Versuche eine Konfiguration kopieren und bei geänderter Verarbeitung eine eigene Set-ID vergeben. Die Zuordnung wird im [Set-Verzeichnis](../docs/8-2-embedding-sets.md) gepflegt.
 
+Der Import verwendet Ollamas `POST /api/embed` mit `truncate: false`. Überschreitet der vollständige Chunktext das Kontextlimit, bricht der Import vor dem Speichern dieses Chunks ab. Bestehende Konfigurationen mit `embedding.normalize: true` bleiben gültig. `embedding.normalize: false` wird als Konfigurationsfehler gemeldet.
+
 Unter `chunking.parameters.separators` kann eine geordnete Liste literaler Trennzeichen angegeben werden. Standard ist `["\n\n", ".\n", ". ", ""]`. Ein leeres letztes Element aktiviert den Zeichen-Fallback. Ohne dieses Element können lange ungetrennte Passagen die konfigurierte Chunkgröße überschreiten. Für Keywords `enrichment.strategy` auf `keywords` setzen. `enrichment.parameters.model` und `enrichment.parameters.prompt` wählen das Modell und die Promptversion.
 
 ## Chunking und Wiederverwendung
@@ -71,7 +73,7 @@ Python kann `localhost` zuerst zu `::1` auflösen. Ist der veröffentlichte Podm
 
 Die Pipeline berechnet und speichert jeden Chunk einzeln. Bei einem Fehler bricht sie sofort ab. Bereits gespeicherte Chunks sind abrufbar. Bis ein Lauf erfolgreich beendet ist, kann die Datenbank sowohl alte als auch neue Chunks enthalten.
 
-Beim Abbruch gibt die Pipeline die Nummer des ersten noch nicht bestätigten Chunks aus. Starte mit dem angezeigten `--start`, derselben Eingabe und Konfiguration, derselben Vector-API-Adresse und einem neuen Ausgabeverzeichnis. Nach einer verlorenen Speicherantwort kann der betroffene Chunk erneut per Upsert geschrieben werden. Wenn sich die Quelldatei seit dem Abbruch geändert hat, kannst du das im bisherigen Ausgabeverzeichnis gespeicherte `chunks.json` mit `--from chunks --input …` verwenden. Bei einem Import aus `enriched.json` verwende wieder dasselbe Anreicherungsartefakt.
+Beim Abbruch gibt die Pipeline die Nummer des ersten noch nicht bestätigten Chunks aus und weist auf ein neues Ziel für `--output-dir` hin. Starte mit dem angezeigten `--start`, derselben Eingabe und Konfiguration, derselben Vector-API-Adresse und einem neuen Ausgabeverzeichnis. Ein bereits vorhandenes Ziel führt vor dem ersten Dienstaufruf zu einer eigenen Fehlermeldung. Nach einer verlorenen Speicherantwort kann der betroffene Chunk erneut per Upsert geschrieben werden. Wenn sich die Quelldatei seit dem Abbruch geändert hat, kannst du das im bisherigen Ausgabeverzeichnis gespeicherte `chunks.json` mit `--from chunks --input …` verwenden. Bei einem Import aus `enriched.json` verwende wieder dasselbe Anreicherungsartefakt.
 
 Für einen **neuen Lauf ab Chunk 5**, auch nach einem erfolgreichen Import:
 

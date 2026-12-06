@@ -162,10 +162,12 @@ def resolve_config(config, *, chunk_only=False, enrichment_only=False):
     require(nonempty(config.get("name")) and nonempty(config.get("embedding_set_id")),
             "Expected a name and embedding_set_id")
     embedding = fields(config.get("embedding"), "model normalize dimensions")
-    embedding = {"normalize": True, "dimensions": VECTOR_DIMENSIONS, **embedding}
-    require(nonempty(embedding.get("model")) and type(embedding["normalize"]) is bool
+    embedding = {"dimensions": VECTOR_DIMENSIONS, **embedding}
+    require(embedding.pop("normalize", True) is True,
+            "embedding.normalize must be true when specified; raw embeddings are not supported")
+    require(nonempty(embedding.get("model"))
             and type(embedding["dimensions"]) is int and embedding["dimensions"] == VECTOR_DIMENSIONS,
-            f"Expected an embedding model, boolean normalize and {VECTOR_DIMENSIONS} dimensions")
+            f"Expected an embedding model and {VECTOR_DIMENSIONS} dimensions")
     return {**result, "name": config["name"], "embedding_set_id": config["embedding_set_id"],
             "embedding": embedding}
 
@@ -244,13 +246,15 @@ def validate_artifact(data, stage, config):
 
 # Ruft das Embedding ab, prueft den Vektor und normalisiert ihn bei Bedarf.
 def embed(text, config, ollama, timeout):
-    data = request_json(requests.post, ollama + "/api/embeddings",
-                {"model": config["model"], "prompt": text}, timeout, 200)
-    vector = data.get("embedding") if isinstance(data, dict) else None
+    data = request_json(requests.post, ollama + "/api/embed",
+                        {"model": config["model"], "input": text, "truncate": False}, timeout, 200)
+    vectors = data.get("embeddings") if isinstance(data, dict) else None
+    require(isinstance(vectors, list) and len(vectors) == 1,
+            "Expected one embedding for a single chunk")
+    vector = vectors[0]
     try:
         norm = embedding_norm(vector, dimensions=config["dimensions"])
-        if config["normalize"]:
-            vector = [x / norm for x in vector]
+        vector = [x / norm for x in vector]
         return parse_vector(vector, dimensions=config["dimensions"], require_nonzero=True)
     except VectorInputError as error:
         raise ValueError(f"Invalid embedding: {error}") from error
@@ -287,7 +291,12 @@ def run(args, config, artifact, start, vector_url):
                 "HTTP timeouts must be positive and finite")
 
         output = args.output_dir
-        output.mkdir(parents=True, exist_ok=False)
+        try:
+            output.mkdir(parents=True, exist_ok=False)
+        except FileExistsError:
+            print(f"Output path already exists: {output}. Choose a new path with --output-dir.",
+                  file=sys.stderr)
+            return 1
         write_json(output / f"{artifact['stage']}.json", artifact)
         for number, source in enumerate(artifact["chunks"][start - 1:], start):
             chunk_id = source["chunk_id"]
@@ -323,7 +332,8 @@ def run(args, config, artifact, start, vector_url):
                 "Invalid Vector API cleanup acknowledgement")
     except (OSError, ValueError, OverflowError, KeyboardInterrupt) as error:
         print(f"Import failed in {phase} at chunk {next_chunk} ({type(error).__name__}). "
-              f"Continue with --start {next_chunk}.", file=sys.stderr)
+              f"Continue with --start {next_chunk}. Choose a new path with --output-dir.",
+              file=sys.stderr)
         return 1
     return 0
 

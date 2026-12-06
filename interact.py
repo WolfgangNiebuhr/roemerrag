@@ -4,6 +4,8 @@ from rag_common.cli_http import REQUEST_TIMEOUT, get_json, post_json, rag_api_ba
 import argparse
 import json
 import os
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 from urllib.parse import quote
 from rag.embedding_config import EMBEDDING_SET_ID
 
@@ -12,21 +14,27 @@ VECTOR_API_BASE_URL = os.getenv("VECTOR_API_BASE_URL", "http://127.0.0.1:5500").
 
 def export_results(query, results, filename="search_results.json"):
     """Exportiert Query und Suchergebnisse in eine JSON-Datei."""
+    temporary = None
     try:
-        # Erstelle das Export-Datenformat
+        destination = Path(filename)
         export_data = {
             "query": query,
-            "passages": [(result["chunk_id"],result["chunktext"]) for result in results]
+            "passages": [(result["chunk_id"], result["chunktext"]) for result in results]
         }
 
-        # Schreibe JSON-Datei mit UTF-8 Encoding und ensure_ascii=False für Sonderzeichen
-        with open(filename, 'w', encoding='utf-8') as f:
-            json.dump(export_data, f, ensure_ascii=False, indent=2)
+        with NamedTemporaryFile(mode="w", encoding="utf-8", dir=destination.parent,
+                                delete=False) as file:
+            temporary = Path(file.name)
+            json.dump(export_data, file, ensure_ascii=False, indent=2)
+        temporary.replace(destination)
 
         print(f"Ergebnisse erfolgreich nach '{filename}' exportiert.")
 
     except Exception as e:
         raise RuntimeError("Export fehlgeschlagen: " + str(e)) from e
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
 
 class GermanArgumentParser(argparse.ArgumentParser):
     """Keep argparse diagnostics local to this CLI, without global translations."""

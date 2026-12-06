@@ -43,7 +43,7 @@ Ein aktueller Codezustand belegt nicht die historische Herkunft bereits gespeich
 | Keyword-Anzahl | Aus der Länge des ursprünglichen Chunks: unter 200 Zeichen Aufforderung zu einem Keyword; 200–399 zu 1, 400–599 zu 2, 600–799 zu 3, ab 800 zu 4 Keywords |
 | Keyword-Prompts | Momentaufnahme unten; Implementierung: [keywords.py](../Ingest/utils/keywords.py) |
 | Eingabe fürs Embedding | Unveränderte Keyword-Antwort + `"\n"` + ursprünglicher Chunk; kein zusätzlicher Embedding-Prompt oder Präfix |
-| Embeddingmodell | `snowflake-arctic-embed2`, Ollama `/api/embeddings`; tatsächliche Modellrevision unbekannt |
+| Embeddingmodell | `snowflake-arctic-embed2`, für den historischen Bestand Ollama `/api/embeddings`, für neue Importe `/api/embed`. Modellrevision des historischen Bestands unbekannt. |
 | Normalisierung | Division durch die L2-Norm des Embeddingvektors vor Speicherung |
 | Dimension | 1024 laut Datenbankschema; Modell-/Dimensionswechsel benötigen gesonderte Prüfung |
 | Gespeicherter Text | `chunktext` enthält denselben angereicherten Text, der eingebettet wird |

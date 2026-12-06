@@ -229,15 +229,15 @@ Der [E2E-Test](../tests/podman/test_rag_e2e.py) importiert selbst und umgeht Imp
 
 #### Noch offen
 
-- Repräsentative Lastprofile festlegen und das Suchverhalten bei größeren Beständen und parallelen Anfragen prüfen. Für den aktuellen Bestand liegt ein Suchplanvergleich aus [TS-16](#ts-16--indexstrategie-passt-nicht-zu-allen-suchmetriken) vor.
-- Den bestehenden Ende-zu-Ende-Fall um einen versionierten Referenzkorpus mit mehreren Dokumenten zur römischen Geschichte und fachlich annotierten Fragen erweitern. Benötigt werden Fragen mit einem eindeutigen Beleg, Fragen mit Belegen aus mehreren Passagen und Fragen, die bei vorhandenem, thematisch ähnlichem Kontext unbeantwortbar sind.
-- Je Frage die relevanten Passagen über Dokument und Textstelle festhalten, damit die Referenz bei geändertem Chunking gültig bleibt. Für jede Importvariante die Passagen den tatsächlich erzeugten Chunks zuordnen. Für beantwortbare Fragen die erwarteten Kernaussagen und Belege hinterlegen. Für unbeantwortbare Fragen festhalten, dass die Antwort auf die fehlende Grundlage hinweist.
+- Repräsentative Lastprofile für parallele Suchanfragen auf größeren Beständen festlegen und damit das Suchverhalten prüfen. Vorhanden sind der Suchplanvergleich für den damaligen Bestand und ein Integrationstest mit sechs parallelen Upserts auf denselben Schlüssel. [TS-16](#ts-16--indexstrategie-passt-nicht-zu-allen-suchmetriken) · [Vector-Integrationstests](../tests/podman/test_vector_api.py#L173)
+- Den Ende-zu-Ende-Fall zu einem versionierten, fachlich annotierten Referenzkorpus mit mehreren Dokumenten zur römischen Geschichte ausbauen. Der bestehende Test importiert ein Dokument mit Keyword-Anreicherung und prüft für eine beantwortbare Frage einen erwarteten Chunk und die Nennung Karthagos. Offen sind weitere annotierte Fragen mit einem eindeutigen Beleg, Fragen mit Belegen aus mehreren Passagen und unbeantwortbare Fragen bei vorhandenem, thematisch ähnlichem Kontext. [RAG-Ende-zu-Ende-Test](../tests/podman/test_rag_e2e.py#L90)
+- Relevante Passagen je Frage über Dokument und Textstelle referenzieren und pro Importvariante den erzeugten Chunks zuordnen. Darauf aufbauend die Abdeckung der Referenzpassagen unter den ersten k Treffern vor und nach Reranking auswerten. Erwartete Kernaussagen und Belege hinterlegen und prüfen, ob Antworten auf unbeantwortbare Fragen die fehlende Grundlage benennen. Der vorhandene verkettete Evaluationstest prüft unter anderem die Erzeugung von Referenzdistanzen für einen einzelnen gespeicherten Chunk. [Evaluationstest](../tests/podman/test_rag_e2e.py#L183)
 
 **Lösungsvorschlag**
 
 Deterministische Schnittstellentests und Qualitätsläufe mit echten Modellen getrennt halten. Für jeden Qualitätslauf Korpusversion, Importkonfiguration und Set-ID, Suchmetrik und Treffergrenze sowie Modell- und Promptkonfiguration erfassen. Den Anteil gefundener Referenzpassagen unter den ersten k Treffern vor und nach optionalem Reranking ausweisen. Antworten anhand der belegten Kernaussagen, unbelegter Behauptungen und des Verhaltens bei unbeantwortbaren Fragen bewerten. Ergebnisse pro Frage und zusammengefasst über den Korpus ausgeben.
 
-[Qualitätsprüfungen mit Referenzkorpus](8-1-testkonzept.md#offene-testziele)
+[Qualitätsprüfungen mit Referenzkorpus](8-1-testkonzept.md#qualitätsprüfungen-mit-referenzkorpus)
 
 [Abnahmekriterien für den Import](8-4-importkonzept.md#849-einfuehrung-und-abnahme)
 
@@ -524,3 +524,59 @@ Der RAG-Providertransport erhält die Request-ID für den ausgehenden Aufruf, pr
 **Lösungsvorschlag**
 
 Retry- und Fehlerereignisse an der jeweils verantwortlichen Grenze mit den vorgesehenen Diagnosefeldern protokollieren. Die Korrelation eines Retries und eines erwarteten Abhängigkeitsfehlers über die Request-ID prüfen und doppelte Protokollierung vermeiden.
+
+### TS-37 – Wiederaufnahmehinweis des Imports lässt das Ausgabeverzeichnis aus
+
+**Status** · behoben
+
+**Schweregrad** · P1
+
+**Problembeschreibung**
+
+Nach einem Fehler in der Anreicherung, beim Embedding, beim Speichern oder bei der Bereinigung nennt die Pipeline nur die nächste Chunknummer und `--start`. Das Ausgabeverzeichnis wurde zu diesem Zeitpunkt bereits angelegt. Wer den ursprünglichen Befehl nur um `--start` ergänzt, erhält im Setup einen `FileExistsError` und erneut denselben Fortsetzungshinweis. Das betrifft auch die Wiederaufnahme nach einem reinen Bereinigungsfehler. [Importpipeline](../Ingest/pipeline.py) · [Wiederaufnahme](8-4-importkonzept.md#848-fehler-wiederaufnahme-und-metriken)
+
+**Lösungsvorschlag**
+
+Den Fortsetzungshinweis um die erforderliche Wahl eines neuen `--output-dir` ergänzen. Ein bereits vorhandenes Ziel im Setup mit einer eigenen Meldung erklären. Den Hinweis und den erfolgreichen Folgeaufruf nach einem simulierten Fehler über den CLI-Einstieg prüfen.
+
+### TS-38 – Unterschiedliche Ollama-Schnittstellen für Dokument- und Fragevektoren
+
+**Status** · behoben
+
+**Schweregrad** · P2
+
+**Problembeschreibung**
+
+Der Dokumentimport sendet `prompt` an `/api/embeddings` und erwartet `embedding`. RAG sendet `input` und `truncate: false` an `/api/embed` und liest `embeddings`. Der reguläre Betrieb hängt damit von zwei Anfrage- und Antwortformaten ab. Die Ablehnung überlanger Eingaben wird nur für Fragen explizit angefordert. Das Verhalten für überlange Dokument-Chunks muss separat abgesichert werden, damit gespeicherter Text und tatsächlich eingebetteter Text bei Experimenten nachvollziehbar bleiben. [Dokumentembedding](../Ingest/pipeline.py) · [Frageembedding](../rag/embedding.py) · [Ollama-API für Embeddings](https://docs.ollama.com/api/embed)
+
+**Lösungsvorschlag**
+
+Das Verhalten bei Eingaben am Kontextlimit mit dem im Projekt eingesetzten Ollama und den verwendeten Embeddingmodellen prüfen. Die Nutzung von `/api/embed` für den Import bewerten und dabei das Verhalten für Überlänge, die Vergleichbarkeit mit bestehenden Vektoren und die Behandlung vorhandener Sets klären.
+
+### TS-39 – Ein abgebrochener CLI-Export kann das letzte Ergebnis beschädigen
+
+**Status** · behoben
+
+**Schweregrad** · P2
+
+**Problembeschreibung**
+
+`interact.py` öffnet `search_results.json` direkt im Schreibmodus. Das kürzt eine vorhandene Datei vor der Serialisierung. Ein Schreibfehler nach dem Öffnen kann das vorherige Ergebnis durch unvollständiges JSON ersetzen. Die CLI meldet den Exportfehler, das vorherige Ergebnis ist zu diesem Zeitpunkt bereits verloren. [Abfrage-CLI](../interact.py) · [Verhalten des Exports](../README.md)
+
+**Lösungsvorschlag**
+
+Den Export zunächst in eine temporäre Datei im Zielverzeichnis schreiben und das Ziel nach erfolgreichem Abschluss atomar ersetzen. Die atomare Artefaktablage des Imports zeigt das entsprechende Verfahren. Im CLI-Test bei einem Schreibfehler den vorherigen Dateiinhalt und den Fehler-Exitcode prüfen. [Artefaktablage](../Ingest/pipeline.py)
+
+### TS-40 – Generierte Python-Dateien und lokale Ausgaben verschmutzen den Arbeitsbaum
+
+**Status** · behoben
+
+**Schweregrad** · P3
+
+**Problembeschreibung**
+
+Die projektweite `.gitignore` enthält keine Regeln für `__pycache__`, `*.pyc` oder den standardmäßig erzeugten CLI-Export im Projektstamm. Ein Import von Python-Modulen oder eine reguläre CLI-Abfrage kann dadurch generierte Dateien im Git-Status hinterlassen. Python-Bytecode steht bereits im Git-Index. Das erschwert es, tatsächliche Quellcodeänderungen von lokalen Laufzeitausgaben zu unterscheiden. [Ignore-Regeln](../.gitignore) · [Abfrage-CLI](../interact.py)
+
+**Lösungsvorschlag**
+
+Gezielte Ignore-Regeln für Python-Bytecode und den lokalen Standardexport ergänzen. Bereits erfassten Bytecode gezielt aus der Versionsverwaltung entfernen. Bei JSON-Dateien zunächst prüfen, welche als Testdaten oder Beispiel zum Projekt gehören.

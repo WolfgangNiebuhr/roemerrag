@@ -63,8 +63,11 @@ def test_retrieve_embed_metrics_and_legacy_vector_compatibility(
     query = "Wer war Hannibal?"
     model = "snowflake-arctic-embed2"
     variant = "legacy-vector-" + test_id
-    legacy = pipeline.embed(query, {"model": model, "dimensions": 1024, "normalize": True},
-                            e2e_ollama_url, (5, 120))
+    legacy_raw = request(e2e_ollama_url, "/api/embeddings", "POST", {
+        "model": model, "prompt": query,
+    }, timeout=120)["embedding"]
+    legacy_norm = math.hypot(*legacy_raw)
+    legacy = [value / legacy_norm for value in legacy_raw]
     request(vector_url, "/vectors", "POST", {
         "embedding_set_id": variant, "chunk_id": f"{variant}-1", "chunktext": query, "vector": legacy,
     }, expected=201)
