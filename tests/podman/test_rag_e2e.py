@@ -134,33 +134,38 @@ def test_rag_reranking_through_api(vector_url, rag_url, test_id, e2e_ollama_url)
 @pytest.mark.ollama
 def test_evaluation_endpoints_chain(vector_url, rag_url, test_id, e2e_ollama_url):
     variant = 'evaluation-' + test_id
+    query = 'Wer beherrschte das westliche Mittelmeer?'
     chunk = {'chunk_id':f'{variant}-1', 'embedding_set_id':variant,
              'vector':[1.0]+[0.0]*1023, 'chunktext':'Karthago beherrschte das westliche Mittelmeer.'}
     try:
         request(vector_url, '/vectors', 'POST', chunk, 201)
         retrieved = request(rag_url, '/evaluate/retrieve', 'POST', {
-            'query':'Wer beherrschte das westliche Mittelmeer?', 'embedding_set_id':variant,
-            'top_k':1, 'answer_model':'phi3:mini', 'include_distances':True, 'include_query_vector':True,
+            'query':query, 'embedding_set_id':variant,
+            'include_distances':True, 'include_query_vector':True,
             'reference_text':chunk['chunktext']}, timeout=600)
         assert retrieved['results'][0]['chunk_id'] == chunk['chunk_id']
         assert len(retrieved['vector']) == 1024
         assert 'vector' not in retrieved['results'][0]
-        assert 'vector' not in retrieved['next_request']
+        assert {'query', 'next_request'}.isdisjoint(retrieved)
         assert 'distance' in retrieved['results'][0]
         assert retrieved['diagnostics']['hits'][0]['chunk_id'] == chunk['chunk_id']
         assert -1 <= retrieved['diagnostics']['reference']['cosine_similarity'] <= 1
         assert retrieved['diagnostics']['reference']['euclidean_distance'] >= 0
         assert retrieved['timings']['retrieval_duration'] >= 0
-        ranked = request(rag_url, '/evaluate/rerank', 'POST', retrieved['next_request'], timeout=600)
+        ranked = request(rag_url, '/evaluate/rerank', 'POST', {
+            'query': query, 'results': retrieved['results'], 'top_k': 1,
+        }, timeout=600)
         assert ranked['results'][0]['chunk_id'] == chunk['chunk_id']
         assert isinstance(ranked['results'][0]['rerank_score'], (int,float))
-        generated = request(rag_url, '/evaluate/generate', 'POST', ranked['next_request'], timeout=1000)
+        assert {'query', 'top_k', 'next_request'}.isdisjoint(ranked)
+        generation_payload = {'query': query, 'results': ranked['results'], 'answer_model': 'phi3:mini'}
+        generated = request(rag_url, '/evaluate/generate', 'POST', generation_payload, timeout=1000)
         assert generated['status'] == 'ok'
         assert generated['response'].strip()
         assert generated['chunks'] == [chunk["chunk_id"]]
         assert generated['metrics']['generation_duration'] >= 0
-        # The stored generation request can be replayed independently.
-        assert generated['request'] == ranked['next_request']
+        assert generated['answer_model'] == generation_payload['answer_model']
+        assert {'query', 'results', 'request'}.isdisjoint(generated)
     finally:
         request(vector_url, '/chunks', 'DELETE', {
             'document_id': variant, 'embedding_set_id': variant, 'from': 1,

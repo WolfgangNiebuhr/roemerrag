@@ -58,8 +58,6 @@ def main(argv=None):
     payload = {"query": args.query, "metric": args.metric, "num_results": args.num_results, "include_distances": True}
     if args.embedding_set_id is not None:
         payload["embedding_set_id"] = args.embedding_set_id
-    if args.answer_model is not None:
-        payload["answer_model"] = args.answer_model
     gold_chunk_id = args.compare_gold if isinstance(args.compare_gold, str) else None
     if gold_chunk_id is not None and not gold_chunk_id.strip():
         parser.error("--compare-gold erwartet eine nichtleere Chunk-ID.")
@@ -81,8 +79,8 @@ def main(argv=None):
 
         retrieved = post_json(f"{base_url}/evaluate/retrieve", payload, "Retrieval", REQUEST_TIMEOUT)
         diagnostics = retrieved["diagnostics"]
-        next_request = retrieved["next_request"]
-        if not isinstance(diagnostics["hits"], list) or not isinstance(next_request, dict):
+        results = retrieved["results"]
+        if not isinstance(diagnostics["hits"], list) or not isinstance(results, list):
             raise RuntimeError("Retrieval: Ungültige Antwort.")
 
         print("Frage:", args.query)
@@ -94,7 +92,10 @@ def main(argv=None):
             print(f"{index}. {hit['chunk_id']} (Rankingdistanz: {hit['distance']})")
             print_distances(hit)
 
-        generated = post_json(f"{base_url}/evaluate/generate", next_request, "Generierung", REQUEST_TIMEOUT)
+        generation_payload = {"query": args.query, "results": results}
+        if args.answer_model is not None:
+            generation_payload["answer_model"] = args.answer_model
+        generated = post_json(f"{base_url}/evaluate/generate", generation_payload, "Generierung", REQUEST_TIMEOUT)
         if generated["status"] not in ("ok", "no_context") or not isinstance(generated["response"], str):
             raise RuntimeError("Generierung: Ungültige Antwort.")
         print("\nAntwort:")

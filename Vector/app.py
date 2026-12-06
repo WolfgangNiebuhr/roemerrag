@@ -27,9 +27,6 @@ install_actuator(app, check=vector_business.check_database_ready, info=vector_bu
 
 
 def resolve_set_id(data, *, required=False, query_parameter=False):
-    if "embedding" in data:
-        invalid_request("Verwende embedding_set_id als Set-Kennung.", "embedding",
-                        query_parameter=query_parameter)
     return text_field(
         data, "embedding_set_id",
         required=required, query_parameter=query_parameter,

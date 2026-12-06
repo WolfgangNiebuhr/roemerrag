@@ -165,11 +165,11 @@ Die getrennten Endpunkte machen einzelne Verarbeitungsschritte mit kontrollierte
 
 ### Entscheidung
 
-Retrieval, Reranking und Generierung sind über eigene zustandslose Evaluationsendpunkte aufrufbar. Sie nutzen die gemeinsame RAG-Verarbeitung. Jede Anfrage enthält die Eingaben für ihren Schritt, sodass der Server keinen Sitzungszustand speichern muss.
+Retrieval, Reranking und Generierung sind über eigene zustandslose Evaluationsendpunkte aufrufbar. Sie nutzen die gemeinsame RAG-Verarbeitung. Jede Anfrage enthält die Eingaben für ihren Schritt, sodass der Server keinen Sitzungszustand speichern muss. Die Antwort enthält das Ergebnis des Schritts. Aufrufer bestimmen die Eingabestruktur und Optionen der Folgeanfragen.
 
 ### Konsequenzen
 
-Aufrufer steuern die Abfolge und verwalten die Zwischenergebnisse. Einheitliche Chunkobjekte erhalten dabei die Chunk-ID, Distanzen und vorhandene Scores.
+Aufrufer steuern die Abfolge und verwalten die Eingaben und Zwischenergebnisse für Wiederholungen. Einheitliche Chunkobjekte erhalten dabei die Chunk-ID, Distanzen und vorhandene Scores. Neue Optionen eines Schritts können im Experimentclient und am betreffenden Endpunkt eingeführt werden.
 
 ## 9.7 Lokale Referenzumgebung
 

@@ -87,24 +87,24 @@ Die Antwort enthält `response`, `chunks`, `metrics` sowie getrennte `retrieved_
 
 `POST /process` ruft die Business-Funktionen für Frageembedding, Retrieval, Trefferauswahl und Generierung in dieser Reihenfolge auf. Die Evaluationsendpunkte `POST /evaluate/retrieve`, `POST /evaluate/rerank` und `POST /evaluate/generate` rufen dieselben Funktionen für ihre jeweiligen Schritte auf. Retrieval und Kontextbildung verwenden dieselbe Regel für leere Texte. Reranking übernimmt die vom Aufrufer vorgegebene Treffermenge, damit Experimente unterschiedliche Filterregeln abbilden können. Der Generierungsschritt liefert bei fehlendem Kontext die Ersatzantwort. Die HTTP-Handler validieren Eingaben und formatieren die jeweilige Antwort.
 
-`next_request` verbindet die Evaluationsschritte über serialisierbare Eingaben. Trefferidentität und die vereinbarten Trefferfelder bleiben erhalten. `/evaluate/retrieve` fordert Treffervektoren nur für `include_distances: true` an und liefert daraus berechnete Diagnosen. Der Fragevektor ist mit `include_query_vector: true` abrufbar. Trefferausgabe und Folgeaufrufe aus Retrieve enthalten keine Vektoren. Die Endpunkte speichern weder Vektoren noch Sitzungszustand.
+Aufrufer setzen Folgeanfragen aus den Schrittergebnissen und den Parametern ihres Versuchs zusammen. Trefferidentität und die vereinbarten Trefferfelder bleiben erhalten. `/evaluate/retrieve` fordert Treffervektoren nur für `include_distances: true` an und liefert daraus berechnete Diagnosen. Der Fragevektor ist mit `include_query_vector: true` abrufbar. Die Trefferobjekte enthalten keine Vektoren. Die Endpunkte speichern weder Vektoren noch Sitzungszustand.
 
-`interact.py` validiert CLI-Argumente, ruft `/process` auf und übernimmt Ausgabe und lokalen Export. `analyze.py` ruft `/evaluate/retrieve` mit Distanzdiagnostik auf und übergibt `next_request` an `/evaluate/generate`. RAG berechnet Cosinus-Ähnlichkeit und euklidischen Abstand für die Treffer und optional für den vom Analysewerkzeug übergebenen Gold-Chunk. Die [Laufzeitsicht](6-laufzeitsicht.md) beschreibt Aufrufreihenfolge und Netzwerk. [Zeitlimits und Wiederholungsregeln](8-3-error-handling.md#834-timeouts-und-wiederholungen)
+`interact.py` validiert CLI-Argumente, ruft `/process` auf und übernimmt Ausgabe und lokalen Export. `analyze.py` ruft `/evaluate/retrieve` mit Distanzdiagnostik auf und sendet Frage, gefundene Treffer und optional die in der CLI gewählte Modellkennung an `/evaluate/generate`. RAG berechnet Cosinus-Ähnlichkeit und euklidischen Abstand für die Treffer und optional für den vom Analysewerkzeug übergebenen Gold-Chunk. Die [Laufzeitsicht](6-laufzeitsicht.md) beschreibt Aufrufreihenfolge und Netzwerk. [Zeitlimits und Wiederholungsregeln](8-3-error-handling.md#834-timeouts-und-wiederholungen)
 
 #### Eingaben und Ausgaben der RAG-Endpunkte
 
-Jeder RAG-Endpunkt verarbeitet die Frage und die Optionen seines Schritts. Übergabeoptionen werden validiert, wenn der Endpunkt sie in einen Folgeaufruf übernimmt.
+Jeder RAG-Endpunkt validiert die Frage und die Optionen seines Schritts.
 
-| Endpunkt | Eigene Eingaben zusätzlich zu `query` | Optionen für Folgeschritte |
-|---|---|---|
-| `/evaluate/retrieve` | Set, Suchmetrik, Treffergrenze, optional Fragevektor und Diagnostikoptionen | Reranker-Modell und `top_k` für Rerank, Antwortmodell und Promptvorlagen für Generate |
-| `/evaluate/rerank` | Treffer, Reranker-Modell und `top_k` | Antwortmodell und Promptvorlagen für Generate |
-| `/evaluate/generate` | Treffer, Antwortmodell und Promptvorlagen | Der wiederholbare Request enthält Generierungsfelder |
-| `/process` | Set, Suchmetrik, Treffergrenze, Reranker-Modell, `top_k` und Antwortmodell | Der Endpunkt steuert den vollständigen Ablauf |
+| Endpunkt | Eigene Eingaben zusätzlich zu `query` |
+|---|---|
+| `/evaluate/retrieve` | Set, Suchmetrik, Treffergrenze, optional Fragevektor und Diagnostikoptionen |
+| `/evaluate/rerank` | Treffer, Reranker-Modell und `top_k` |
+| `/evaluate/generate` | Treffer, Antwortmodell und Promptvorlagen |
+| `/process` | Set, Suchmetrik, Treffergrenze, Reranker-Modell, `top_k` und Antwortmodell |
 
-Für zusätzliche Felder gilt je Endpunkt eine dokumentierte Regel. Jeder zugesicherte Folgeaufruf muss mit der dafür ausgegebenen Eingabe funktionieren. Dazu gehört die direkte Übergabe von `next_request` aus Retrieve an Generate.
+Die Endpunkte ignorieren zusätzliche Eingabefelder auf oberster Ebene. Frage und Reranking-Grenze gehören ausschließlich zur Eingabe. Generate meldet das ausgewählte Antwortmodell in `answer_model` und die verwendeten Chunk-IDs in `chunks` in Kontextreihenfolge. Vollständige Trefferobjekte gibt die Evaluation in Retrieve und Rerank aus. Aufrufer verwalten die Eingaben für Wiederholungen.
 
-Der Retrieval-Adapter übersetzt Vector-Suchtreffer in RAG-Treffer. Für Treffer mit nutzbarem Text prüft er, ob die Set-ID zur Anfrage passt und die Rankingdistanz eine endliche Zahl ist. Ungültige Providerwerte führen zu HTTP 502. `/evaluate/retrieve` gibt in `results` und `next_request.results` ausschließlich `embedding_set_id`, `chunk_id`, `chunktext` und `distance` aus. `/process` gibt pro Treffer `chunk_id` und `chunktext` aus. Rerank und Generate akzeptieren bei direktem Aufruf weiterhin Treffer mit `chunk_id` und `chunktext`. Rerank ergänzt bei aktivem Reranking `rerank_score` und `original_index`.
+Der Retrieval-Adapter übersetzt Vector-Suchtreffer in RAG-Treffer. Für Treffer mit nutzbarem Text prüft er, ob die Set-ID zur Anfrage passt und die Rankingdistanz eine endliche Zahl ist. Ungültige Providerwerte führen zu HTTP 502. `/evaluate/retrieve` gibt in `results` ausschließlich `embedding_set_id`, `chunk_id`, `chunktext` und `distance` aus. `/process` liefert die gefundenen Treffer in `retrieved_results` und die zur Kontextbildung verwendeten Treffer in `selected_results`, jeweils mit `chunk_id` und `chunktext`. Rerank und Generate akzeptieren Treffer mit `chunk_id` und `chunktext`. Rerank ergänzt bei aktivem Reranking `rerank_score` und `original_index`.
 
 Die Evaluationsantworten melden lokale Laufzeiten in Sekunden unter `timings`. Retrieve meldet Embedding-, Retrieval- und Gesamtdauer. Rerank meldet die Schrittdauer und in `reranker_duration` die Dauer der Reranking-Operation, sofern sie ausgeführt wurde. Generate meldet die Dauer des Generierungsschritts. `metrics` enthält die verfügbaren Ollama-Zeiten in Sekunden und Tokenzahlen für Embedding und Generierung. Fehlende Providerwerte sind `null`. Der aktuelle Reranker meldet keine Tokenzahlen.
 
@@ -130,6 +130,8 @@ Die Vector-API initialisiert den `ThreadedConnectionPool` beim ersten Datenbankz
 | `GET /find?query=...&embedding_set_id=...` | Chunk-IDs im angegebenen Set anhand eines case-insensitiven Musters in `chunktext` (`ILIKE`) finden |
 | `DELETE /chunks` | Kanonische Chunknummern in einem Dokument und Set im inklusiven Bereich `from` bis `to` löschen |
 | `POST /search` | Suche mit `vector`, `embedding_set_id`, optional `metric`, `num_results` und boolesches `include_vector`; `euclidean` (`<->`) und `cosine` (`<=>`) werden unterstützt, ungültige Metriken liefern HTTP 400 |
+
+Nur die Zählabfrage erlaubt das Weglassen von `embedding_set_id` und zählt dann alle Datensätze. `embedding` wird als zusätzlicher Query-Parameter oder zusätzliches JSON-Feld ignoriert.
 
 Die Flask-Handler validieren die Anfragen und erstellen die HTTP-Antworten. Die Datenbankfunktionen verwalten den Verbindungspool und führen die Abfragen in Transaktionen aus. Bei `POST /search` wählt `search_vector_hits()` den pgvector-Operator und liefert die Treffer als Python-Daten an den Handler. Der Handler gibt pro Treffer `id`, `chunk_id`, `embedding_set_id`, `chunktext` und `distance` aus. Bei `include_vector: true` kommt `vector` hinzu. [Flask-Handler](../Vector/app.py) · [Datenbankfunktionen](../Vector/vector_business.py)
 

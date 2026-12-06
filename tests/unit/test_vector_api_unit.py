@@ -222,17 +222,43 @@ def test_api_recovers_when_database_becomes_available(vector_module, monkeypatch
     assert client.get("/chunks").status_code == 200
     factory.assert_called_once()
 
-@pytest.mark.parametrize("path,method", [("/chunks", "get"), ("/chunks/c", "get"), ("/find", "get"), ("/vectors", "post"), ("/chunks", "delete"), ("/search", "post")])
-def test_legacy_embedding_parameter_is_rejected_before_sql(database, path, method):
+@pytest.mark.parametrize("path,method", [
+    ("/chunks/c", "get"), ("/find", "get"), ("/vectors", "post"), ("/chunks", "delete"), ("/search", "post"),
+])
+def test_legacy_embedding_does_not_satisfy_required_set_id(database, path, method):
     module, pool, _, _ = database
     client = module.app.test_client()
     fields = {"embedding": "b", "query": "rom", "chunk_id": "c", "document_id": "rom",
               "from": 1, "vector": [1] * 1024}
     response = getattr(client, method)(path, **({"query_string": fields} if method == "get" else {"json": fields}))
     assert response.status_code == 400
-    location = {"parameter": "embedding"} if method == "get" else {"pointer": "/embedding"}
+    location = {"parameter": "embedding_set_id"} if method == "get" else {"pointer": "/embedding_set_id"}
     assert response.get_json()["errors"][0].items() >= location.items()
     pool.getconn.assert_not_called()
+
+
+@pytest.mark.parametrize("set_id", [None, "chosen"])
+def test_count_ignores_legacy_embedding_query_parameter(vector_module, monkeypatch, set_id):
+    count = MagicMock(return_value=7)
+    monkeypatch.setattr(vector_module.vector_business, "count_stored_chunks", count)
+    fields = {"embedding": "old"}
+    if set_id is not None:
+        fields["embedding_set_id"] = set_id
+    response = vector_module.app.test_client().get("/chunks", query_string=fields)
+    assert response.status_code == 200
+    assert response.get_json() == {"chunks": 7}
+    count.assert_called_once_with(set_id)
+
+
+def test_search_ignores_legacy_embedding_body_field(vector_module, monkeypatch):
+    search = MagicMock(return_value=[])
+    monkeypatch.setattr(vector_module.vector_business, "search_vector_hits", search)
+    response = vector_module.app.test_client().post("/search", json={
+        "embedding": "old", "embedding_set_id": "chosen", "vector": [1] * 1024,
+    })
+    assert response.status_code == 200
+    search.assert_called_once()
+    assert search.call_args.kwargs["embedding_set_id"] == "chosen"
 
 
 def test_write_uses_set_id_database_column(database):

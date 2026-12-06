@@ -401,7 +401,7 @@ Die Zeichenmenge für Leertext verbindlich definieren, die Prüfung an Import-, 
 
 ### TS-29 – Evaluationsschritte validieren fachfremde Optionen
 
-**Status** · offen
+**Status** · behoben
 
 **Schweregrad** · P2
 
@@ -411,7 +411,7 @@ Die Zeichenmenge für Leertext verbindlich definieren, die Prüfung an Import-, 
 
 **Lösungsvorschlag**
 
-Je Verarbeitungsschritt die eigenen Eingaben festlegen. Mitgeführte Optionen für Folgeaufrufe explizit modellieren und eine einheitliche Regel für zusätzliche Eingabefelder definieren.
+Je Verarbeitungsschritt die eigenen Eingaben festlegen und zusätzliche Felder ignorieren. Aufrufer stellen Folgeanfragen aus Schrittergebnissen und Versuchsoptionen zusammen.
 
 [Eingaben und Ausgaben der RAG-Endpunkte](5-bausteinsicht.md#eingaben-und-ausgaben-der-rag-endpunkte) · [Grenzfallprüfungen für RAG und CLI](8-1-testkonzept.md#grenzfälle-für-rag-und-cli)
 

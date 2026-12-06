@@ -5,7 +5,7 @@ from uuid import UUID
 
 import pytest
 from flask import Flask
-from rag import app as rag, embedding, generation, reranking, retrieval
+from rag import app as rag, embedding, retrieval
 from reranker import app as reranker
 from rag_common.http_errors import install
 from test_vector_api_unit import vector_module, database
@@ -59,25 +59,21 @@ def test_rag_validation_precedes_embedding(monkeypatch, payload):
 
 
 @pytest.mark.parametrize('path', ['/process', '/evaluate/retrieve', '/evaluate/rerank', '/evaluate/generate'])
-@pytest.mark.parametrize('fields', [{'filter': 'old'}, {'filter': 'old', 'embedding_set_id': 'old'}])
-def test_rag_rejects_removed_set_alias_before_provider_call(monkeypatch, path, fields):
-    embed = Mock()
-    search = Mock()
-    rerank = Mock()
-    generate = Mock()
-    monkeypatch.setattr(embedding, 'generate_embedding', embed)
+@pytest.mark.parametrize('set_options', [{}, {'embedding_set_id': 'chosen'}])
+def test_rag_ignores_removed_set_alias(monkeypatch, path, set_options):
+    query_vector = object()
+    search = Mock(return_value=[])
+    monkeypatch.setattr(embedding, 'embed_query', Mock(return_value=(query_vector, None)))
     monkeypatch.setattr(retrieval, 'retrieve_hits', search)
-    monkeypatch.setattr(reranking, 'rerank_results', rerank)
-    monkeypatch.setattr(generation, 'generate_answer', generate)
     response = rag.app.test_client().post(path, json={
-        'query': 'q', 'results': [{'chunk_id': 'c', 'chunktext': 'Text'}], **fields,
+        'query': 'q', 'results': [], 'filter': 'old', **set_options,
     })
-    body = problem(response, 400, 'urn:rag:problem:invalid-request')
-    assert body['errors'] == [{'pointer': '/filter', 'detail': body['detail']}]
-    embed.assert_not_called()
-    search.assert_not_called()
-    rerank.assert_not_called()
-    generate.assert_not_called()
+    assert response.status_code == 200
+    if path in ('/process', '/evaluate/retrieve'):
+        search.assert_called_once()
+        assert search.call_args.args[1] == set_options.get('embedding_set_id', rag.EMBEDDING_SET_ID)
+    else:
+        search.assert_not_called()
 
 
 @pytest.mark.parametrize('payload', [123, {}, {'query': ' ', 'documents': []},

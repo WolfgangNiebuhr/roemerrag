@@ -14,19 +14,20 @@ def response(status, body):
 @pytest.mark.parametrize("compare_gold", [False, True])
 def test_analysis_uses_only_evaluate_endpoints(monkeypatch, capsys, compare_gold):
     monkeypatch.setenv("RAG_API_BASE_URL", "http://rag.example/prefix/")
-    next_request = {"query": "Frage", "results": [{"chunk_id": "c", "chunktext": "Kontext"}], "answer_model": "m"}
+    results = [{"chunk_id": "c", "chunktext": "Kontext"}]
+    generation_payload = {"query": "Frage", "results": results, "answer_model": "m"}
     diagnostics = {"hits": [{"chunk_id": "c", "distance": 0.25,
                              "cosine_similarity": 0.75, "euclidean_distance": 1.5}]}
     if compare_gold:
         diagnostics["reference"] = {"cosine_similarity": 0.5, "euclidean_distance": 2.0}
     post = Mock(side_effect=[
-        response(200, {"diagnostics": diagnostics, "next_request": next_request}),
+        response(200, {"diagnostics": diagnostics, "results": results}),
         response(200, {"status": "ok", "response": "Antworttext", "metrics": {"answer_tokens": 3}}),
     ])
     monkeypatch.setattr("requests.post", post)
     arguments = ["--query", "Frage", "--num_results", "3", "--embedding-set-id", "set", "--answer-model", "m"]
     payload = {"query": "Frage", "metric": "cosine", "num_results": 3, "include_distances": True,
-               "embedding_set_id": "set", "answer_model": "m"}
+               "embedding_set_id": "set"}
     if compare_gold:
         arguments.append("--compare-gold")
         payload["reference_text"] = analyze.GOLDCHUNK
@@ -38,7 +39,7 @@ def test_analysis_uses_only_evaluate_endpoints(monkeypatch, capsys, compare_gold
     assert [call.args[0] for call in post.call_args_list] == [
         "http://rag.example/prefix/evaluate/retrieve", "http://rag.example/prefix/evaluate/generate",
     ]
-    assert [call.kwargs["json"] for call in post.call_args_list] == [payload, next_request]
+    assert [call.kwargs["json"] for call in post.call_args_list] == [payload, generation_payload]
     output = capsys.readouterr().out
     assert ("Gold-Chunk:" in output) is compare_gold
     assert "Rankingdistanz: 0.25" in output and "Cosinus-Ähnlichkeit: 0.75" in output
@@ -47,12 +48,12 @@ def test_analysis_uses_only_evaluate_endpoints(monkeypatch, capsys, compare_gold
 
 def test_analysis_preserves_no_context(monkeypatch, capsys):
     post = Mock(side_effect=[
-        response(200, {"diagnostics": {"hits": []}, "next_request": {"query": "q", "results": []}}),
+        response(200, {"diagnostics": {"hits": []}, "results": []}),
         response(200, {"status": "no_context", "response": "Kein Kontext", "metrics": None}),
     ])
     monkeypatch.setattr("requests.post", post)
     assert analyze.main(["--query", "q"]) == 0
-    assert post.call_args.kwargs["json"]["results"] == []
+    assert post.call_args.kwargs["json"] == {"query": "q", "results": []}
     assert "Kein Kontext" in capsys.readouterr().out
 
 
@@ -73,7 +74,7 @@ def test_analysis_uses_stored_gold_chunk(monkeypatch, capsys, explicit_set):
     get = Mock(return_value=response(200, {"chunk_id": "gold-42", "chunktext": chunktext}))
     reference = {"cosine_similarity": 0.5, "euclidean_distance": 2.0}
     post = Mock(side_effect=[
-        response(200, {"diagnostics": {"hits": [], "reference": reference}, "next_request": {}}),
+        response(200, {"diagnostics": {"hits": [], "reference": reference}, "results": []}),
         response(200, {"status": "no_context", "response": "Kein Kontext", "metrics": None}),
     ])
     monkeypatch.setattr("requests.get", get)

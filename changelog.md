@@ -17,6 +17,48 @@ Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge fo
 
 ## 2026-12-06
 
+### Vector-API und RAG-API mit den entkoppelten Evaluationsschnittstellen ausgerollt
+
+Im Pod `vectorpod` laufen Vector-API und RAG-API mit dem Image-Tag `update-2026-12-06T15-02-37.924Z`. Mit diesen Images bestanden 16 isolierte Integrationstests. Vier Tests mit Reranker-Markierung waren für den auf Vector-API und RAG-API begrenzten Rollout abgewählt.
+
+Alle drei APIs meldeten `UP`. PostgreSQL und Reranker behielten Container-ID, Image, Startzeit und Mounts. Die Vector-API meldete weiterhin 21.616 Chunks in fünf Embedding-Sets. Die Live-Prüfung bestätigte den Umgang mit dem früheren Vector-Parameter `embedding`, beide Evaluationsketten, den `/process`-Vertrag mit aktivem Reranking und einen regulären Aufruf von `analyze.py` mit `phi3:mini`.
+
+### RAG-Evaluationsantworten gestrafft
+
+Die Evaluationsendpunkte geben `query` nicht mehr aus. Rerank lässt `top_k` in der Antwort weg. Generate liefert Kontext und verwendete Chunk-IDs ohne die Trefferobjekte in `results`. Der `/process`-Vertrag für `interact.py` bleibt erhalten.
+
+Alle 380 Unit-Tests und sechs gezielte Podman-Integrationstests für die RAG-API und die Evaluationsabläufe mit Ollama und Reranker bestanden.
+
+### Feld `request` aus der Generate-Antwort entfernt
+
+`/evaluate/generate` liefert die Modellkennung weiterhin in `answer_model`. Aufrufer speichern für Wiederholungen ihren eigenen Anfrage-Body. Das bisherige Antwortfeld `request` entfällt.
+
+Alle 380 Unit-Tests und sechs gezielte Podman-Integrationstests für die RAG-API und die Evaluationsabläufe mit Ollama und Reranker bestanden.
+
+### Folgeanfragen der RAG-Evaluation in den Aufrufer verlagert
+
+Retrieve und Rerank liefern Schrittergebnisse ohne `next_request` und validieren ihre eigenen Eingaben. `analyze.py` erstellt die Generate-Anfrage aus der CLI-Frage, den Suchtreffern und der optionalen Modellwahl. Generate liefert weiterhin `request` zur Wiederholung desselben Schritts.
+
+Alle 380 Unit-Tests und alle 20 isolierten Podman-Integrationstests mit RAG, Reranker und Ollama bestanden.
+
+### Sonderbehandlung für früheren Vector-Parameter `embedding` entfernt
+
+Die Vector-API ignoriert `embedding` in Query-Parametern und JSON. Eine fehlende verpflichtende Set-ID führt weiterhin zu HTTP 400 für `embedding_set_id`. `GET /chunks` zählt ohne Set-ID alle Datensätze.
+
+Alle 382 Unit-Tests und alle 20 isolierten Podman-Integrationstests mit RAG, Reranker und Ollama bestanden.
+
+### Sonderbehandlung für früheres RAG-Feld `filter` entfernt
+
+Alle vier RAG-Endpunkte ignorieren `filter` wie andere zusätzliche Eingabefelder. Retrieve und `/process` wählen das Set anhand von `embedding_set_id` oder verwenden bei fehlender Angabe das konfigurierte Standard-Set.
+
+Alle 380 Unit-Tests und die sieben ausgewählten Podman-Integrationstests für HTTP-Verträge, RAG und die Evaluationsabläufe mit Ollama und Reranker bestanden.
+
+### TS-29 – Eingabevalidierung je RAG-Endpunkt
+
+Die RAG-Endpunkte validieren die von ihnen verwendeten oder weitergegebenen Optionen. Die HTTP-Regressionstests prüfen das Ignorieren fachfremder Optionen, die frühe Ablehnung ungültiger Übergabeoptionen, beide Aufrufketten bis Generate und die Wiederholung der Generierung. Das frühere Feld `filter` wird weiterhin an allen RAG-Endpunkten mit HTTP 400 abgewiesen.
+
+Alle 380 containerfreien Unit-Tests und alle 20 isolierten Podman-Integrationstests mit RAG, Reranker und Ollama bestanden.
+
 ### RAG-Fragevektoren über Ollama `/api/embed`
 
 Der RAG-Embedding-Adapter sendet `truncate: false`, erwartet einen einzelnen Vektor mit 1024 Komponenten und normalisiert ihn weiterhin per L2-Norm. Der Import verwendet weiter `/api/embeddings`. Die vorhandenen Embeddings wurden unverändert weiterverwendet.

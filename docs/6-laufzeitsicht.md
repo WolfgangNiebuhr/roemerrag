@@ -60,9 +60,11 @@ Die Werte stehen in ungerundeten Sekunden. `metrics.generation_duration` stammt 
 
 ### Schrittweise Evaluation
 
-`POST /evaluate/retrieve` erzeugt ein Embedding oder verwendet einen übergebenen Fragevektor. Die gemessene Retrievalzeit umfasst Suche, Validierung und Textfilterung. Die gefilterten Treffer stehen in `results` und `next_request`. Bei `include_distances: true` lädt RAG die gespeicherten Vektoren und berechnet Distanzdiagnosen für die ausgegebenen Treffer nach der Retrievalmessung. `include_query_vector: true` gibt den Fragevektor für Wiederholungsversuche separat aus.
+`POST /evaluate/retrieve` erzeugt ein Embedding oder verwendet einen übergebenen Fragevektor. Die gemessene Retrievalzeit umfasst Suche, Validierung und Textfilterung. Die gefilterten Treffer stehen in `results`. Bei `include_distances: true` lädt RAG die gespeicherten Vektoren und berechnet Distanzdiagnosen für die ausgegebenen Treffer nach der Retrievalmessung. `include_query_vector: true` gibt den Fragevektor für Wiederholungsversuche separat aus.
 
-`POST /evaluate/rerank` validiert die Trefferstruktur und sendet bei aktiver Sortierung die übergebenen Texte unverändert in Eingabereihenfolge an den Reranker. `original_index` bezieht sich auf diese Eingabeliste. Die API erhält die Trefferfelder, ergänzt Scores und liefert die Generierungseingabe in `next_request`. Eine leere Trefferliste oder `top_k: 0` überspringt den Reranker. `POST /evaluate/generate` verwendet die übergebene Frage, Modellwahl und Promptvorlagen und entfernt leere Treffertexte bei der Kontextbildung. Bei leerem Kontext überspringt der Schritt den Modelldienst. Jeder Schritt kann unabhängig wiederholt werden. Zeiten werden je Aufruf gemessen.
+Aufrufer erstellen die Rerank-Anfrage aus der Frage, den Suchtreffern und ihren Rerankingoptionen. `POST /evaluate/rerank` validiert die Trefferstruktur und sendet bei aktiver Sortierung die übergebenen Texte unverändert in Eingabereihenfolge an den Reranker. `original_index` bezieht sich auf diese Eingabeliste. Die Antwort erhält die Trefferfelder und ergänzt Scores. Eine leere Trefferliste oder `top_k: 0` überspringt den Reranker.
+
+Für die Generierungsanfrage verwenden Aufrufer die Frage, die Treffer aus Retrieve oder Rerank und ihre Generierungsoptionen. `POST /evaluate/generate` verwendet die übergebene Frage, Modellwahl und Promptvorlagen und entfernt leere Treffertexte bei der Kontextbildung. Bei leerem Kontext überspringt der Schritt den Modelldienst. Jeder Schritt kann unabhängig wiederholt werden. Zeiten werden je Aufruf gemessen.
 
 ## 6.2 Dokumentimport
 

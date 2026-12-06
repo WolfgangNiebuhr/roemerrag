@@ -118,7 +118,7 @@ podman run -d --name rag-api --pod vectorpod -e VECTOR_API_URL=http://127.0.0.1:
 
 Für die RAG-API gelten die unabhängig konfigurierbaren Defaults `EMBEDDING_MODEL=snowflake-arctic-embed2` und `EMBEDDING_SET_ID=snowflake-arctic-embed2-v2`. Auch `interact.py` liest seinen Set-Default aus `EMBEDDING_SET_ID`. Die Importpipeline liest Modell und Set-Kennung aus ihrer Versuchskonfiguration. Die Set-Kennung wählt gespeicherte Daten und legt kein Modell fest.
 
-Die Vector-API verwendet `embedding_set_id` in Anfragen und Antworten. Der frühere Parameter `embedding` führt zu HTTP 400. Einzelabruf, Textsuche und Vektorsuche benötigen eine Set-ID. Nur `GET /chunks` zählt bei fehlender Set-ID alle Datensätze. RAG verwendet `embedding_set_id` und setzt ohne Angabe das konfigurierte Standard-Set ein. Der frühere Parameter `filter` führt bei `/process` und den Evaluationsendpunkten zu HTTP 400. Die CLI wählt das Set über `--embedding-set-id`.
+Die Vector-API verwendet `embedding_set_id` in Anfragen und Antworten. Der frühere Parameter `embedding` wird ignoriert. Einzelabruf, Textsuche, Vektorsuche, Upsert und Löschen erfordern `embedding_set_id` und melden bei fehlender Angabe HTTP 400. `GET /chunks` zählt bei fehlender Set-ID alle Datensätze. RAG verwendet `embedding_set_id` und setzt ohne Angabe das konfigurierte Standard-Set ein. Zusätzliche RAG-Eingabefelder wie `filter` werden ignoriert. Die CLI wählt das Set über `--embedding-set-id`.
 
 Gespeicherte Vektoren liefert die Vector-API ebenso wie den RAG-Fragevektor auf Anfrage als JSON-Zahlenlisten. Beim Einzelabruf `include_vector=true` in der URL setzen, etwa `GET /chunks/pg3060-1?embedding_set_id=snowflake-arctic-embed2-v2&include_vector=true`. Bei `POST /search` den booleschen Wert `include_vector: true` im JSON-Body setzen. Ohne Opt-in fehlt `vector` in diesen Antworten.
 
@@ -311,7 +311,7 @@ Die bisherige Ollama-Gesamtdauer heisst `metrics.generation_duration` und ersche
 
 ## Einzelne RAG-Schritte evaluieren
 
-An den Evaluationsendpunkten kann `analyze.py` Distanzdiagnostik abrufen und aus den Treffern eine Antwort erzeugen. Es ruft `/evaluate/retrieve` auf und übergibt `next_request` an `/evaluate/generate`. Die Basisadresse `RAG_API_BASE_URL` ist standardmäßig `http://127.0.0.1:5600`. `--compare-gold` aktiviert den Vergleich mit dem im Skript hinterlegten vollständigen Gold-Chunk. `--metric`, `--num_results`, `--embedding-set-id` und `--answer-model` steuern die Analyse.
+An den Evaluationsendpunkten kann `analyze.py` Distanzdiagnostik abrufen und aus den Treffern eine Antwort erzeugen. Es ruft `/evaluate/retrieve` auf und erstellt aus der Frage, den gefundenen Treffern und der optionalen Modellwahl die Anfrage an `/evaluate/generate`. Die Basisadresse `RAG_API_BASE_URL` ist standardmäßig `http://127.0.0.1:5600`. `--compare-gold` aktiviert den Vergleich mit dem im Skript hinterlegten vollständigen Gold-Chunk. `--metric`, `--num_results`, `--embedding-set-id` und `--answer-model` steuern die Analyse.
 
 ```powershell
 python analyze.py --query "Was ist Rom?" --metric cosine --compare-gold
@@ -323,38 +323,47 @@ Die RAG-API bietet drei POST-Endpunkte für getrennte Evaluationsschritte. Sie n
 
 | Endpunkt | Eingabe | Ausgabe und Weiterverwendung |
 |---|---|---|
-| `/evaluate/retrieve` | query, optional embedding_set_id, metric (Standard euclidean), num_results (5), vector, include_distances, include_query_vector, reference_text | Treffer mit Rankingdistanz, optionaler Fragevektor, Modell/Set/Metrik, Laufzeiten, Trefferzahl und optionale Diagnostik. next_request kann an rerank oder generate gesendet werden. |
-| `/evaluate/rerank` | query, results (Liste von Chunkobjekten), optional reranker und top_k (5) | results in neuer Reihenfolge, erhaltene Trefferfelder sowie rerank_score und original_index; Modell, ausgewaehlte Anzahl und Laufzeit. next_request kann direkt an generate gesendet werden. |
-| `/evaluate/generate` | query, results, optional answer_model, system_prompt, user_prompt | Antwort, Kontext, Chunk-IDs, ausgewaehlte Texte, Modell, Ollama-Metriken und serverseitige Laufzeit; request erlaubt Wiederholung der Generierung. |
+| `/evaluate/retrieve` | query, optional embedding_set_id, metric (Standard euclidean), num_results (5), vector, include_distances, include_query_vector, reference_text | Treffer mit Rankingdistanz, optionaler Fragevektor, Modell/Set/Metrik, Laufzeiten, Trefferzahl und optionale Diagnostik. |
+| `/evaluate/rerank` | query, results (Liste von Chunkobjekten), optional reranker und top_k (5) | results in neuer Reihenfolge, erhaltene Trefferfelder sowie rerank_score und original_index; Modell, ausgewaehlte Anzahl und Laufzeit. |
+| `/evaluate/generate` | query, results, optional answer_model, system_prompt, user_prompt | Antwort, Kontext, verwendete Chunk-IDs in `chunks`, Modellkennung in `answer_model`, Status, Ollama-Metriken und serverseitige Laufzeit. |
 
-results enthalten mindestens `chunk_id` und `chunktext`. Zum Ueberspringen von Reranking kann der Retrieve-next_request auch direkt an generate gesendet werden (zusaetzliche Felder werden ignoriert). answer_model sowie eigene Promptvorlagen koennen bereits beim Retrieval angegeben werden und werden im next_request bis zur Generierung weitergereicht. Jeder Schritt kann ebenso mit einer gespeicherten oder von Hand erstellten Eingabe aufgerufen werden. Es gibt keinen serverseitigen Sitzungszustand und keine impliziten Folgeaufrufe.
+`results` enthalten mindestens `chunk_id` und `chunktext`. Jeder Endpunkt validiert die eigenen Eingabefelder vor dem ersten Dienstaufruf und ignoriert zusätzliche Felder auf oberster Ebene. Der Aufrufer erstellt jede Folgeanfrage aus seiner ursprünglichen Frage, den ausgewählten Treffern und den Optionen für diesen Schritt. `query` gehört zur Eingabe aller drei Schritte, `top_k` zur Eingabe von Rerank. Die Antworten enthalten diese Felder nicht. Zum Überspringen von Reranking kann der Aufrufer die Retrieve-Treffer direkt für die Generate-Anfrage verwenden. Jeder Schritt kann ebenso mit einer gespeicherten oder von Hand erstellten Eingabe aufgerufen werden. Es gibt keinen serverseitigen Sitzungszustand und keine impliziten Folgeaufrufe.
+
+Für eine Wiederholung der Generierung speichert der Aufrufer seinen Anfrage-Body. Wenn er das Modell ursprünglich dem Serverstandard überlassen hat, kann er die ausgegebene Modellkennung als `answer_model` in die neue Anfrage übernehmen.
 
 Beispiel in PowerShell:
 
 ```powershell
 $base = 'http://127.0.0.1:5600'
+$query = 'Wer beherrschte das westliche Mittelmeer?'
 $retrieved = Invoke-RestMethod "$base/evaluate/retrieve" -Method Post -ContentType 'application/json' -Body (@{
-    query = 'Wer beherrschte das westliche Mittelmeer?'
+    query = $query
     embedding_set_id = 'snowflake-arctic-embed2-v2'
     num_results = 5
-    top_k = 2
-    answer_model = 'gemma4:e4b'
 } | ConvertTo-Json)
 # Objekte fuer spaetere Versuchsreihen speichern, statt Retrieval zu wiederholen.
 $retrieved | ConvertTo-Json -Depth 30 | Set-Content retrieved.json -Encoding utf8
-$ranked = Invoke-RestMethod "$base/evaluate/rerank" -Method Post -ContentType 'application/json' -Body ($retrieved.next_request | ConvertTo-Json -Depth 30)
-$answer = Invoke-RestMethod "$base/evaluate/generate" -Method Post -ContentType 'application/json' -Body ($ranked.next_request | ConvertTo-Json -Depth 30)
+$ranked = Invoke-RestMethod "$base/evaluate/rerank" -Method Post -ContentType 'application/json' -Body (@{
+    query = $query
+    results = $retrieved.results
+    top_k = 2
+} | ConvertTo-Json -Depth 30)
+$answer = Invoke-RestMethod "$base/evaluate/generate" -Method Post -ContentType 'application/json' -Body (@{
+    query = $query
+    results = $ranked.results
+    answer_model = 'gemma4:e4b'
+} | ConvertTo-Json -Depth 30)
 $answer.response
 $answer.metrics
 ```
 
 Optionaler Retrieve-Vektor ist eine JSON-Zahlenliste mit 1024 Komponenten, die in `float32` endlich darstellbar sind. Für Cosinus muss nach der Konvertierung mindestens eine Komponente ungleich null sein. Ein bereitgestellter Vektor wird ohne erneute Normalisierung verwendet. Die Embedding-Erzeugung entfällt dann, `embedding_model` und `embedding_duration` sind null. Bei neuem Embedding sind vorhandene Ollama-Laufzeit-/Tokenmetriken unter metrics.embedding enthalten; fehlende Messwerte sind null und werden nicht als null Sekunden erfunden. Trefferzahl steht unter metrics.retrieved_count. Serverzeiten stehen in timings (embedding_duration/retrieval_duration/evaluation_duration beziehungsweise reranking_duration oder generation_request_duration), jeweils ungerundete Sekunden. Generierungsmetriken entsprechen `/process`.
 
-`include_query_vector: true` gibt den verwendeten Fragevektor als JSON-Zahlenliste im Feld `vector` aus. Das ist unabhängig von `include_distances`. Folgeaufrufe in `next_request` enthalten weder Frage- noch Treffervektoren.
+`include_query_vector: true` gibt den verwendeten Fragevektor als JSON-Zahlenliste im Feld `vector` aus. Das ist unabhängig von `include_distances`. Die Trefferobjekte enthalten keine Vektoren.
 
 `include_distances: true` liefert `diagnostics.hits` in der Reihenfolge der Suchtreffer. Jeder Eintrag enthält `chunk_id`, die Rankingdistanz `distance`, `cosine_similarity` und `euclidean_distance`. Die Cosinus-Ähnlichkeit für einen Nullvektor ist `null`. Ein nichtleerer `reference_text` liefert beide Vergleichswerte in `diagnostics.reference`. Der Dienst erzeugt dabei Frage- und Referenzembedding mit demselben Modell. Die Kombination von `reference_text` mit einem vom Client gelieferten `vector` ergibt HTTP 400.
 
-`/evaluate/retrieve` entfernt leere Treffertexte innerhalb der Retrievalzeit. `results`, `next_request` und die optionale Distanzdiagnostik beziehen sich auf die verbleibenden Treffer. Die Treffer in `results` und `next_request.results` enthalten `embedding_set_id`, `chunk_id`, `chunktext` und `distance`. Eine unpassende Set-ID oder ungültige Rankingdistanz in einem verbleibenden Treffer führt zu HTTP 502.
+`/evaluate/retrieve` entfernt leere Treffertexte innerhalb der Retrievalzeit. `results` und die optionale Distanzdiagnostik beziehen sich auf die verbleibenden Treffer. Die Treffer in `results` enthalten `embedding_set_id`, `chunk_id`, `chunktext` und `distance`. Eine unpassende Set-ID oder ungültige Rankingdistanz in einem verbleibenden Treffer führt zu HTTP 502.
 
 `/evaluate/rerank` validiert die Trefferstruktur und reicht die Texte in Eingabereihenfolge unverändert an den konfigurierten Reranker weiter. `original_index` bezieht sich auf diese Eingabeliste. Damit lassen sich eigene Filterregeln testen. Der mitgelieferte Reranker weist leere oder ausschließlich aus Whitespace bestehende Dokumenttexte bei aktivem Reranking zurück. Bei `top_k: 0` gibt die RAG-API alle übergebenen Treffer direkt zurück. Eine leere Trefferliste ergibt `no_context` ohne Provideraufruf. `/evaluate/generate` entfernt leere Texte bei der Kontextbildung und liefert bei leerem Kontext `no_context` und `metrics: null`.
 
@@ -362,7 +371,7 @@ Die drei Evaluationsendpunkte melden die Schrittlaufzeiten in Sekunden unter `ti
 
 Für Fragevektoren benötigt die RAG-API Ollamas `POST /api/embed`. Sie sendet `truncate: false`, damit überlange Fragen abgelehnt werden. Ollamas `prompt_eval_count` erscheint als `metrics.embedding.prompt_tokens`.
 
-Eigene `user_prompt`-Vorlagen erlauben ausschließlich `{context}` und `{question}` als Platzhalter. Literale Klammern müssen verdoppelt werden. Ohne eigene Vorlagen gelten dieselben Prompts wie bei `/process`.
+Eigene `user_prompt`-Vorlagen erlauben ausschließlich `{context}` und `{question}` als Platzhalter. Literale Klammern müssen verdoppelt werden. `/process` verwendet die Standardprompts und ignoriert `system_prompt` und `user_prompt`. Generate verwendet ohne eigene Vorlagen dieselben Standardprompts.
 
 Die Importpipeline bildet Chunk-IDs aus dem Dateistamm und der Chunknummer ab 1. Aus `rom.band1.txt` entsteht `rom.band1-1`, aus `rom` entsteht `rom-1`. Der Stamm muss innerhalb eines Embedding-Sets eindeutig sein; etwa `rom.txt` und `rom.md` kollidieren weiterhin (akzeptiertes Risiko R-02). Gegenueber alten Imports mehrteiliger Dateinamen entstehen andere IDs. Vor deren Wiederholungsimport den Altbestand pruefen und Bereinigung planen; alte Schluessel werden nicht automatisch entfernt oder migriert.
 
