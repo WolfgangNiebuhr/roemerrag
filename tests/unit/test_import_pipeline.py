@@ -1,5 +1,6 @@
 import hashlib
 import json
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -28,7 +29,8 @@ def test_import_excludes_blank_chunks_and_rejects_them_in_artifacts(
 ):
     source, config = experiment
     valid = "\t\u00a0Rom\n"
-    monkeypatch.setitem(pipeline.CHUNKERS, "recursive", lambda *args, **kwargs: [blank, valid])
+    monkeypatch.setitem(pipeline.CHUNKERS, "recursive", replace(
+        pipeline.CHUNKERS["recursive"], execute=lambda *args, **kwargs: [blank, valid]))
     artifact = tmp_path / "chunks.json"
     chunk.main(["--file", str(source), "--config", str(config), "--output", str(artifact)])
     data = pipeline.read_json(artifact)
@@ -86,6 +88,102 @@ def test_chunk_only_and_reuse_with_no_keywords(experiment, tmp_path, monkeypatch
     assert len(writes) == 3
     assert {path.name for path in output.iterdir()} == {"chunks.json", "enriched.json"}
     assert not (output / "run.json").exists()
+
+
+def test_registered_strategies_through_import_cli(experiment, tmp_path, monkeypatch, capsys):
+    source, config = experiment
+    settings = pipeline.read_json(config)
+    settings["chunking"] = {"strategy": "test-limit", "parameters": {"limit": 4}}
+    settings["enrichment"] = {"strategy": "test-label", "parameters": {"label": "Rom"}}
+    pipeline.write_json(config, settings)
+
+    def limit_parameters(params):
+        pipeline.fields(params, "limit")
+        limit = params.get("limit")
+        pipeline.require(type(limit) is int and limit > 0, "Expected positive limit")
+        return params
+
+    def label_parameters(params):
+        pipeline.fields(params, "label")
+        pipeline.require(pipeline.nonempty(params.get("label")), "Expected label")
+        return params
+
+    monkeypatch.setitem(pipeline.CHUNKERS, "test-limit", pipeline.ChunkStrategy(
+        lambda text, *, limit: [text[:limit]], limit_parameters))
+    label = pipeline.EnrichmentStrategy(
+        lambda text, *, label, ollama, timeout: (f"#{label}", None),
+        label_parameters,
+        lambda result: result.startswith("#"),
+    )
+    monkeypatch.setitem(pipeline.ENRICHERS, "test-label", label)
+
+    embedded = []
+    stored = []
+
+    def request(send, url, payload, timeout, status):
+        if send is pipeline.requests.delete:
+            return {"deleted": 0}
+        if url.endswith("/api/embeddings"):
+            embedded.append(payload["prompt"])
+            return {"embedding": [1.0] + [0.0] * (pipeline.VECTOR_DIMENSIONS - 1)}
+        stored.append(payload["chunktext"])
+        return {"message": "Vector stored"}
+
+    monkeypatch.setattr(pipeline, "request_json", request)
+    chunks = tmp_path / "chunks.json"
+    enriched = tmp_path / "enriched.json"
+    chunk_args = ["--file", str(source), "--config", str(config), "--output", str(chunks)]
+    enrich_args = ["--input", str(chunks), "--config", str(config), "--output", str(enriched)]
+    chunk.main(chunk_args)
+    assert enrich.main(enrich_args) == 0
+    assert pipeline.read_json(chunks)["chunking"] == settings["chunking"]
+    expected = pipeline.read_json(enriched)
+    assert expected["enrichment"] == settings["enrichment"]
+    assert [row["chunktext"] for row in expected["chunks"]] == ["#Rom\nabcd"]
+
+    def import_args(name, *args):
+        return [*args, "--config", str(config), "--output-dir", str(tmp_path / name)]
+
+    for name, args in (
+        ("full", ("--file", str(source))),
+        ("reuse-chunks", ("--from", "chunks", "--input", str(chunks))),
+        ("reuse-enriched", ("--from", "enriched", "--input", str(enriched))),
+    ):
+        assert pipeline.main(import_args(name, *args)) == 0
+        assert pipeline.read_json(tmp_path / name / "enriched.json") == expected
+    assert embedded == stored == ["#Rom\nabcd"] * 3
+    monkeypatch.setattr(pipeline, "request_json",
+                        lambda *args: pytest.fail("Unexpected external request"))
+
+    settings["chunking"]["parameters"]["unexpected"] = True
+    pipeline.write_json(config, settings)
+    with pytest.raises(SystemExit) as error:
+        chunk.main(chunk_args)
+    assert error.value.code == 2
+    with pytest.raises(SystemExit) as error:
+        pipeline.main(import_args("bad-params", "--file", str(source)))
+    assert error.value.code == 2
+    del settings["chunking"]["parameters"]["unexpected"]
+    settings["enrichment"]["parameters"]["label"] = "Latium"
+    pipeline.write_json(config, settings)
+    with pytest.raises(SystemExit) as error:
+        pipeline.main(import_args("mismatch", "--from", "enriched", "--input", str(enriched)))
+    assert error.value.code == 2
+    assert "Incompatible enrichment" in capsys.readouterr().err
+
+    settings["enrichment"]["parameters"]["label"] = "Rom"
+    pipeline.write_json(config, settings)
+    expected["chunks"][0].update(enrichment="Rom", chunktext="Rom\nabcd")
+    pipeline.write_json(enriched, expected)
+    with pytest.raises(SystemExit) as error:
+        pipeline.main(import_args("bad-artifact", "--from", "enriched", "--input", str(enriched)))
+    assert error.value.code == 2
+    assert "Invalid artifact enrichment" in capsys.readouterr().err
+
+    monkeypatch.setitem(pipeline.ENRICHERS, "test-label", replace(
+        label, execute=lambda *args, **kwargs: ("Rom", None)))
+    assert enrich.main(enrich_args) == 1
+    assert pipeline.main(import_args("bad-result", "--file", str(source))) == 1
 
 
 def test_keywords_are_recomputed_for_unstored_chunk(experiment, tmp_path, monkeypatch, capsys):
@@ -148,7 +246,8 @@ def test_make_chunks_filters_empty_output_before_numbering(experiment, monkeypat
     source, config_path = experiment
     config = pipeline.resolve_config(pipeline.read_json(config_path))
     chunks = [None, "", "  ", " \n\r ", " \r\nRom  ", "\t", "Karthago"]
-    monkeypatch.setitem(pipeline.CHUNKERS, "recursive", lambda source, **parameters: iter(chunks))
+    monkeypatch.setitem(pipeline.CHUNKERS, "recursive", replace(
+        pipeline.CHUNKERS["recursive"], execute=lambda source, **parameters: iter(chunks)))
 
     artifact = pipeline.make_chunks(source, config)
 

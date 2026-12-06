@@ -465,7 +465,7 @@ Eine gemeinsame Basisadresse mit Kompatibilität für die bestehenden Umgebungsv
 
 ### TS-33 – Import-Strategieregister erfüllt die Vorgaben für neue Strategien nur teilweise
 
-**Status** · offen
+**Status** · behoben
 
 **Schweregrad** · P3
 
@@ -475,7 +475,7 @@ Eine gemeinsame Basisadresse mit Kompatibilität für die bestehenden Umgebungsv
 
 **Lösungsvorschlag**
 
-Beim nächsten konkreten Strategiebedarf Ausführung, Parameterprüfung und Ergebnisregeln pro Strategie zusammenführen. Den Einstieg mit denselben Regeln für Einzelstufen und Komplettimport prüfen.
+Die Registereinträge bündeln Ausführung und Parameterauflösung einschließlich Defaults. Anreicherungsstrategien legen zusätzlich fest, welche Ergebnisse zulässig sind. Einzelstufen und Komplettimport verwenden diese Einträge für Konfiguration, Ausführung und Artefaktprüfung.
 
 [Vorgaben für Importstrategien](8-4-importkonzept.md#vorgaben-für-importstrategien) · [Grenzfallprüfungen für Importstrategien](8-1-testkonzept.md#grenzfälle-für-importstrategien)
 

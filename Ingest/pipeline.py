@@ -8,6 +8,8 @@ import json
 import math
 import os
 import sys
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from time import monotonic
@@ -74,10 +76,6 @@ def no_enrichment(text, *, ollama, timeout):
     return "", None
 
 
-CHUNKERS = {"recursive": recursive}
-ENRICHERS = {"none": no_enrichment, "keywords": keywords}
-
-
 def require(condition, message):
     if not condition:
         raise ValueError(message)
@@ -93,14 +91,8 @@ def nonempty(value):
     return isinstance(value, str) and bool(value.strip())
 
 
-# Validiert die Konfiguration und ergaenzt die Standardwerte der angeforderten Stufen.
-def resolve_config(config, *, chunk_only=False, enrichment_only=False):
-    fields(config, "format_version name embedding_set_id chunking enrichment embedding")
-    require(type(config.get("format_version")) is int and config["format_version"] == 1,
-            "Expected format_version 1")
-    chunking = fields(config.get("chunking"), "strategy parameters")
-    require(chunking.get("strategy") == "recursive", "Unknown chunking strategy")
-    params = fields(chunking.get("parameters", {}), "size overlap separators")
+def recursive_parameters(params):
+    fields(params, "size overlap separators")
     size, overlap = params.get("size", 1000), params.get("overlap", 150)
     require(type(size) is int and type(overlap) is int and 0 <= overlap < size,
             "Expected integer size > 0 and 0 <= overlap < size")
@@ -109,29 +101,62 @@ def resolve_config(config, *, chunk_only=False, enrichment_only=False):
             and all(isinstance(separator, str) for separator in separators)
             and "" not in separators[:-1],
             "Expected a nonempty list of literal separators with an optional final empty string")
-    result = {"format_version": 1, "chunking": {
-        "strategy": "recursive",
-        "parameters": {"size": size, "overlap": overlap, "separators": separators},
-    }}
+    return {"size": size, "overlap": overlap, "separators": separators}
+
+
+def keyword_parameters(params):
+    fields(params, "model prompt system_prompt")
+    params = {"model": "gemma3:4b", "prompt": "keywords-v1", **params}
+    require(nonempty(params["model"]) and nonempty(params["prompt"]),
+            "Expected a keyword model and a prompt version")
+    if "system_prompt" in params:
+        require(nonempty(params["system_prompt"]) and params["prompt"] not in KEYWORD_PROMPTS,
+                "A custom system prompt requires its own prompt version")
+    else:
+        require(params["prompt"] in KEYWORD_PROMPTS, "Unknown keyword prompt version")
+    return params
+
+
+@dataclass(frozen=True)
+class ChunkStrategy:
+    execute: Callable
+    resolve_parameters: Callable[[object], dict]
+
+
+@dataclass(frozen=True)
+class EnrichmentStrategy:
+    execute: Callable
+    resolve_parameters: Callable[[object], dict]
+    accepts_result: Callable[[object], bool]
+
+
+CHUNKERS = {"recursive": ChunkStrategy(recursive, recursive_parameters)}
+ENRICHERS = {
+    "none": EnrichmentStrategy(no_enrichment, lambda params: fields(params, ""),
+                               lambda result: result == ""),
+    "keywords": EnrichmentStrategy(keywords, keyword_parameters, nonempty),
+}
+
+
+def resolve_strategy(config, registry, stage):
+    fields(config, "strategy parameters")
+    name = config.get("strategy")
+    require(isinstance(name, str) and name in registry, f"Unknown {stage} strategy")
+    return {"strategy": name, "parameters": registry[name].resolve_parameters(
+        config.get("parameters", {}))}
+
+
+# Validiert die Konfiguration und ergaenzt die Standardwerte der angeforderten Stufen.
+def resolve_config(config, *, chunk_only=False, enrichment_only=False):
+    fields(config, "format_version name embedding_set_id chunking enrichment embedding")
+    require(type(config.get("format_version")) is int and config["format_version"] == 1,
+            "Expected format_version 1")
+    result = {"format_version": 1, "chunking": resolve_strategy(
+        config.get("chunking"), CHUNKERS, "chunking")}
     if chunk_only:
         return result
-    enrichment = fields(config.get("enrichment", {"strategy": "none"}), "strategy parameters")
-    strategy = enrichment.get("strategy")
-    require(isinstance(strategy, str) and strategy in ENRICHERS, "Unknown enrichment strategy")
-    params = enrichment.get("parameters", {})
-    if strategy == "keywords":
-        fields(params, "model prompt system_prompt")
-        params = {"model": "gemma3:4b", "prompt": "keywords-v1", **params}
-        require(nonempty(params["model"]) and nonempty(params["prompt"]),
-                "Expected a keyword model and a prompt version")
-        if "system_prompt" in params:
-            require(nonempty(params["system_prompt"]) and params["prompt"] not in KEYWORD_PROMPTS,
-                    "A custom system prompt requires its own prompt version")
-        else:
-            require(params["prompt"] in KEYWORD_PROMPTS, "Unknown keyword prompt version")
-    else:
-        fields(params, "")
-    result["enrichment"] = {"strategy": strategy, "parameters": params}
+    result["enrichment"] = resolve_strategy(
+        config.get("enrichment", {"strategy": "none"}), ENRICHERS, "enrichment")
     if enrichment_only:
         return result
     require(nonempty(config.get("name")) and nonempty(config.get("embedding_set_id")),
@@ -150,7 +175,7 @@ def make_chunks(path, config):
     raw = path.read_bytes()
     source = raw.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
     strategy = config["chunking"]
-    chunks = CHUNKERS[strategy["strategy"]](source, **strategy["parameters"])
+    chunks = CHUNKERS[strategy["strategy"]].execute(source, **strategy["parameters"])
     chunks = [chunk for chunk in chunks if has_chunk_text(chunk)]
     require(nonempty(path.stem) and bool(chunks), "Source has no document ID or text chunks")
     return {
@@ -166,11 +191,17 @@ def chunktext(row):
     return row["enrichment"] + "\n" + row["source_text"] if row["enrichment"] else row["source_text"]
 
 
+def validate_enrichment(entry, result):
+    require(isinstance(result, str) and entry.accepts_result(result), "Invalid artifact enrichment")
+
+
 # Wendet die Anreicherungsstrategie an und setzt den gemeinsamen Chunktext zusammen.
 def enrich_chunk(source, strategy, ollama, timeout):
-    enrichment, metrics = ENRICHERS[strategy["strategy"]](
+    entry = ENRICHERS[strategy["strategy"]]
+    enrichment, metrics = entry.execute(
         source["source_text"], **strategy["parameters"], ollama=ollama, timeout=timeout,
     )
+    validate_enrichment(entry, enrichment)
     row = {**source, "enrichment": enrichment, "enrichment_metrics": metrics}
     return {**row, "chunktext": chunktext(row)}
 
@@ -202,15 +233,13 @@ def validate_artifact(data, stage, config):
     require(isinstance(chunks, list) and bool(chunks), "Artifact has no chunks")
     if stage == "enriched":
         require(data.get("enrichment") == config["enrichment"], "Incompatible enrichment")
+        entry = ENRICHERS[config["enrichment"]["strategy"]]
     for index, row in enumerate(chunks, 1):
         require(isinstance(row, dict) and row.get("chunk_id") == f"{data['document_id']}-{index}"
                 and has_chunk_text(row.get("source_text")), "Invalid artifact chunk")
         if stage == "enriched":
-            enrichment = row.get("enrichment")
-            require(isinstance(enrichment, str)
-                    and (nonempty(enrichment) if config["enrichment"]["strategy"] == "keywords"
-                         else enrichment == "")
-                    and row.get("chunktext") == chunktext(row), "Invalid artifact enrichment")
+            validate_enrichment(entry, row.get("enrichment"))
+            require(row.get("chunktext") == chunktext(row), "Invalid artifact enrichment")
 
 
 # Ruft das Embedding ab, prueft den Vektor und normalisiert ihn bei Bedarf.

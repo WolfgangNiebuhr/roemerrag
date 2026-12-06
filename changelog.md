@@ -17,6 +17,16 @@ Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge fo
 
 ## 2026-12-06
 
+### Beispiel für einen neuen Chunker dokumentiert
+
+Das Importkonzept zeigt anhand fester Zeilengruppen, wie ein Chunker implementiert, registriert, per JSON ausgewählt und über die CLI verwendet wird.
+
+### TS-33 umgesetzt
+
+Die Import-Strategieregister bündeln Ausführung und Parameterauflösung einschließlich Defaults. Anreicherungsstrategien legen zusätzlich die Ergebnisprüfung fest, die sowohl nach der Ausführung als auch beim Wiedereinlesen eines Artefakts greift. Konfigurationen und Artefakte der Version 1 bleiben kompatibel.
+
+Alle 382 Unit-Tests und die drei gezielten Podman-Integrationstests der Importpipeline mit aktiviertem Ollama bestanden. Der neue CLI-Test registriert einen Chunker und einen Anreicherer mit eigenen Parametern und prüft Einzelstufen, Komplettimport und Wiederaufnahme aus beiden Artefaktstufen. Ungültige Parameter, abweichende Artefaktkonfiguration und ungültige Anreicherungsergebnisse werden vor Embedding und Speicherung abgewiesen.
+
 ### TS-36 ausgerollt
 
 Vector-API, RAG-API und Reranker laufen im Pod `vectorpod` mit dem Image-Tag `update-2026-12-06T15-41-51.107Z`. Beim ersten isolierten Testlauf schlug ein Ollama-Importtest beim Embedding fehl. Im Wiederholungslauf bestanden alle 21 Integrationstests mit denselben Image-IDs. Anschließend wurden diese Images über `-DeployTested` ausgerollt.

@@ -62,6 +62,51 @@ Die Pipeline weist unbekannte Strategien und Parameter vor externen Aufrufen zur
 
 Ein Strategieeintrag verbindet den über die Versuchskonfiguration erreichbaren Namen mit Ausführung, Parameterprüfung und Ergebnisregeln. Einzelstufen und vollständiger Import verwenden denselben Eintrag bei Auswahl, Ausführung und Prüfung kompatibler Artefakte. Ein neuer Strategiename mit eigenen Parametern soll ohne eine zusätzliche Fallunterscheidung in der Orchestrierung nutzbar sein. Interne Promptfunktionen liefern die Werte, die der aktive Anreicherungsaufrufer benötigt.
 
+### Beispiel für einen neuen Chunker
+
+Für einen Versuch mit festen Zeilengruppen liefert die Strategiefunktion jeweils drei aufeinanderfolgende Zeilen als Chunk. Der Parameter `lines_per_chunk` erlaubt andere Gruppengrößen. Ein kürzerer Rest bildet den letzten Chunk.
+
+1. **Algorithmus implementieren.** Lege die Textzerlegung in einem eigenen Python-Modul ab, beispielsweise in `Ingest/utils/fixed_lines.py`.
+
+   ```python
+   def fixed_lines(text, *, lines_per_chunk):
+       lines = text.splitlines()
+       return [
+           "\n".join(lines[start:start + lines_per_chunk])
+           for start in range(0, len(lines), lines_per_chunk)
+       ]
+   ```
+
+2. **Parameter prüfen und Strategie registrieren.** Importiere die Funktion in `Ingest/pipeline.py`, definiere die Parameterauflösung und ergänze den bestehenden Eintrag für `recursive` um den neuen Eintrag im Register `CHUNKERS`.
+
+   ```python
+   def fixed_lines_parameters(params):
+       fields(params, "lines_per_chunk")
+       count = params.get("lines_per_chunk", 3)
+       require(type(count) is int and count > 0,
+               "Expected a positive integer for lines_per_chunk")
+       return {"lines_per_chunk": count}
+
+
+   CHUNKERS = {
+       "recursive": ChunkStrategy(recursive, recursive_parameters),
+       "fixed-lines": ChunkStrategy(fixed_lines, fixed_lines_parameters),
+   }
+   ```
+
+3. **Strategie in der Versuchskonfiguration auswählen.** Kopiere eine vollständige Versuchskonfiguration und setze `chunking` wie im folgenden Ausschnitt. Vergib für den Vergleich eine eigene `embedding_set_id` und dokumentiere die Zuordnung vor dem Import. [Embedding-Sets in Kapitel 8.2](8-2-embedding-sets.md)
+
+   ```json
+   {
+     "chunking": {
+       "strategy": "fixed-lines",
+       "parameters": {"lines_per_chunk": 3}
+     }
+   }
+   ```
+
+4. **Chunkgrenzen prüfen und importieren.** Wähle die Versuchskonfiguration mit `--config` zunächst bei `Ingest.chunk`. Prüfe in `chunks.json` die Zeilengruppen und die gespeicherten Parameter. Verwende dieselbe Konfiguration mit `Ingest.pipeline` für den Komplettimport oder als Fortsetzung aus dem Chunk-Artefakt. [CLI-Aufrufe](#846-cli) · [Importanleitung](../Ingest/README.md)
+
 ## 8.4.4 Versuchskonfiguration
 
 Algorithmus und Versuch sind getrennt. Die Versuchskonfiguration verwendet JSON.
