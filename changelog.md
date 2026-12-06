@@ -17,6 +17,16 @@ Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge fo
 
 ## 2026-12-06
 
+### TS-34 umgesetzt
+
+Die Keyword-Promptfunktionen liefern Systemprompt und Nutzeranfrage. Bei aktivem Reranking gibt `/evaluate/rerank` weiterhin Scores und Eingabeindizes aus. `/process` reicht die sortierten, ausgewählten Treffer an die Generierung weiter. Die gemeinsame Validierung prüft in beiden Pfaden alle Scores vor der `top_k`-Auswahl.
+
+Alle 380 Unit-Tests und sieben gezielte, isolierte Podman-Integrationstests für die Importpipeline und den RAG-Ablauf mit Ollama und Reranker bestanden.
+
+### Lösungsvorschlag für TS-34 zur Trefferauswahl präzisiert
+
+Der [Lösungsvorschlag](docs/11-2-technische-schulden.md#ts-34--ungenutzte-rückgabewerte-und-varianten-an-internen-schnittstellen) sieht Scores und Eingabeindizes weiterhin für die Antwort von `/evaluate/rerank` vor. In `/process` gehen nur die sortierten, ausgewählten Treffer an die Generierung. Beide Pfade sollen weiterhin alle gelieferten Scores vor der Trefferauswahl validieren. Aufrufer, Fehlerkonzept und Diff wurden statisch geprüft. Unit- und Podman-Integrationstests entfielen bei dieser Dokumentationsänderung.
+
 ### Vector-API und RAG-API mit den entkoppelten Evaluationsschnittstellen ausgerollt
 
 Im Pod `vectorpod` laufen Vector-API und RAG-API mit dem Image-Tag `update-2026-12-06T15-02-37.924Z`. Mit diesen Images bestanden 16 isolierte Integrationstests. Vier Tests mit Reranker-Markierung waren für den auf Vector-API und RAG-API begrenzten Rollout abgewählt.

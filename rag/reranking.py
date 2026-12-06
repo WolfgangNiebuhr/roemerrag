@@ -43,9 +43,9 @@ def rerank_results(query, results, model, top_k, with_scores=False, *, post=upst
         raise InvalidProviderResponse("Reranking returned an invalid document mapping.") from exc
 
 
-def select_hits(query, results, model, top_k, *, post=upstream_post):
+def select_hits(query, results, model, top_k, *, with_scores, post=upstream_post):
     if not results or top_k == 0:
         return results, None
     started = time.monotonic()
-    selected = rerank_results(query, results, model, top_k, with_scores=True, post=post)
+    selected = rerank_results(query, results, model, top_k, with_scores=with_scores, post=post)
     return selected, {"model": model, "duration": time.monotonic() - started}

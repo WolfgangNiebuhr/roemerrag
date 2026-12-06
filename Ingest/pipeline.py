@@ -29,7 +29,6 @@ def concise_keyword_messages(text):
         "Extrahiere bis zu fuenf aussagekraeftige Stichwoerter aus dem Quelltext. "
         "Uebernimm ihre Schreibweise und gib ausschliesslich eine kommaseparierte Liste aus.",
         text,
-        None,
     )
 
 
@@ -50,7 +49,7 @@ def request_json(send, url, payload, timeout, status):
 # Ermittelt Keywords mit Ollama und erfasst die Anfrage- und Providermetriken.
 def keywords(text, *, model, prompt, ollama, timeout, system_prompt=None):
     if system_prompt is None:
-        system, query, _ = KEYWORD_PROMPTS[prompt](text)
+        system, query = KEYWORD_PROMPTS[prompt](text)
     else:
         system, query = system_prompt, text
     started = monotonic()

@@ -26,7 +26,7 @@ def get_keyword_question2(chunk):
 
 # Baut den Systemprompt und die kontextbezogene Keyword-Anfrage zusammen.
 def keyword_messages(chunk):
-    """Erstellt Systemprompt, Anfrage und Frage für einen Chunk."""
+    """Erstellt Systemprompt und Nutzeranfrage für einen Chunk."""
     system_prompt = (
         "Du bist ein Experte für die Analyse von Texten. Du extrahierst keywords aus Texten die als Kontext übergeben werden."
         "Priorität der keywords: "
@@ -46,4 +46,4 @@ def keyword_messages(chunk):
 
     query = f"<<BEGINN KONTEXT>>:\n{chunk}\n<<ENDE KONTEXT>>\nFrage: {question}\nBerücksichtige, dass als Antwort eusschließliche ien Mommaseparierte Liste von Keywords gewünscht ist, keine weiteren Erläuterungen oder Ergänzungen."
 
-    return system_prompt, query, question
+    return system_prompt, query

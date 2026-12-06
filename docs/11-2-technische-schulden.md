@@ -481,7 +481,7 @@ Beim nächsten konkreten Strategiebedarf Ausführung, Parameterprüfung und Erge
 
 ### TS-34 – Ungenutzte Rückgabewerte und Varianten an internen Schnittstellen
 
-**Status** · offen
+**Status** · behoben
 
 **Schweregrad** · P3
 
@@ -491,7 +491,9 @@ Die Keyword-Promptfunktionen liefern einen dritten Tupelwert, den `keywords()` v
 
 **Lösungsvorschlag**
 
-Die internen Vorgaben für Rückgabewerte auf die tatsächlich benötigten Werte reduzieren und die verbleibenden Aufrufer und Tests daran anpassen.
+Die Keyword-Promptfunktionen auf Systemprompt und Nutzeranfrage als Rückgabewerte beschränken und `keywords()` entsprechend anpassen.
+
+Den Rückgabemodus `with_scores` über `select_hits()` für beide Aufrufer zugänglich machen. Bei aktivem Reranking gibt `/evaluate/rerank` weiterhin `rerank_score` und `original_index` zu jedem ausgewählten Treffer zurück. `/process` gibt nur die sortierten, ausgewählten Treffer an die Generierung weiter. Die gemeinsame Validierung prüft in beiden Pfaden die Eingabeindizes und die Endlichkeit aller gelieferten Scores vor der `top_k`-Auswahl. Ungültige Indizes oder Scores führen weiterhin zu HTTP 502. Beide Pfade über ihre HTTP-Endpunkte prüfen. [Fehlerkonzept](8-3-error-handling.md)
 
 [Vorgaben für Importstrategien](8-4-importkonzept.md#vorgaben-für-importstrategien) · [Grenzfallprüfungen für Importstrategien](8-1-testkonzept.md#grenzfälle-für-importstrategien) · [Eingaben und Ausgaben der RAG-Endpunkte](5-bausteinsicht.md#eingaben-und-ausgaben-der-rag-endpunkte)
 

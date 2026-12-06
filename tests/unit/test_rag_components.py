@@ -361,7 +361,7 @@ def test_process_reranks_and_preserves_original_results(monkeypatch, selected):
     assert response.json['retrieved_results'] == rows
     assert response.json['selected_results'] == selected
     assert response.json['reranking']['model'] == 'rerank'
-    rerank.assert_called_once_with('q', rows, 'rerank', 1, with_scores=True, post=rag_app.upstream_post)
+    rerank.assert_called_once_with('q', rows, 'rerank', 1, with_scores=False, post=rag_app.upstream_post)
     if selected:
         generate.assert_called_once_with('second', 'q', 'answer-model', post=rag_app.upstream_post)
     else:

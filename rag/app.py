@@ -156,7 +156,7 @@ def evaluate_rerank():
     started = time.monotonic()
     g.stage = "reranking"
     selected, reranking_info = reranking.select_hits(
-        data["query"], data["results"], model, top_k, post=upstream_post,
+        data["query"], data["results"], model, top_k, with_scores=True, post=upstream_post,
     )
     return jsonify(results=selected, reranker=model,
                    status="ok" if selected else "no_context",
@@ -203,7 +203,7 @@ def process_request():
     timings["retrieval_duration"] = time.monotonic() - started
     g.stage = "reranking"
     selected, reranking_info = reranking.select_hits(
-        query, retrieved, model, top_k, post=upstream_post,
+        query, retrieved, model, top_k, with_scores=False, post=upstream_post,
     )
     g.stage = "generation"
     generated = generation.generate_from_hits(
