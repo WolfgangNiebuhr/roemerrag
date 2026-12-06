@@ -29,6 +29,8 @@ def test_rag_api_success_with_mocked_dependencies():
     ]
     ollama_embedding = Mock(status_code=200)
     ollama_embedding.json.return_value = {"embedding": vector}
+    for row in retrieved:
+        row.update(embedding_set_id=rag_app.EMBEDDING_SET_ID, distance=0.1)
     vector_response = Mock(status_code=200)
     vector_response.json.return_value = retrieved
     ollama_answer = Mock(status_code=200)
@@ -561,6 +563,8 @@ def test_process_and_evaluation_share_business_steps(
             {"chunk_id": "a", "chunktext": "first", "distance": 0.2},
             {"chunk_id": "b", "chunktext": "second", "distance": 0.3},
         ])
+    for row in rows:
+        row["embedding_set_id"] = rag_app.EMBEDDING_SET_ID
 
     def embed(query, with_metrics=False, *, post):
         vector = np.array([1.0])
@@ -644,7 +648,8 @@ def test_retrieval_timing_includes_text_filter(monkeypatch, endpoint, only_blank
     monkeypatch.setattr(rag_app, "time", SimpleNamespace(monotonic=lambda: elapsed))
     monkeypatch.setattr(embedding, "embed_query", Mock(return_value=(np.array([1.0]), {})))
     monkeypatch.setattr(generation, "generate_answer", Mock(return_value=("answer", {})))
-    usable = {"chunk_id": "text", "chunktext": " Text ", "distance": 0.2}
+    usable = {"chunk_id": "text", "chunktext": " Text ", "distance": 0.2,
+              "embedding_set_id": rag_app.EMBEDDING_SET_ID}
     rows = [{"chunk_id": "blank", "chunktext": "\t\u2003"}]
     if not only_blank:
         rows.append({**usable, "vector": [1]})
@@ -686,6 +691,99 @@ def test_retrieval_timing_includes_text_filter(monkeypatch, endpoint, only_blank
         assert [row["chunk_id"] for row in body["diagnostics"]["hits"]] == ([] if only_blank else ["text"])
         assert body["results"] == ([] if only_blank else [usable])
         assert body["next_request"]["results"] == body["results"]
+
+
+@pytest.mark.parametrize("reported_tokens", [0, 12, None])
+def test_evaluate_chain_preserves_hit_contract_and_metrics(monkeypatch, reported_tokens):
+    from types import SimpleNamespace
+
+    elapsed = 0
+    clock = SimpleNamespace(monotonic=lambda: elapsed)
+    monkeypatch.setattr(rag_app, "time", clock)
+    monkeypatch.setattr(reranking, "time", clock)
+    vector = [1.0] + [0.0] * 1023
+    hit = {"embedding_set_id": "set", "chunk_id": "c", "chunktext": "Text", "distance": 0.0}
+    token_counts = {} if reported_tokens is None else {"prompt_eval_count": reported_tokens}
+    responses = {
+        "embedding": (2, {"embedding": vector, "total_duration": 1_000_000_000, **token_counts}),
+        "retrieval": (3, [{**hit, "id": 42, "internal": "private", "vector": vector}]),
+        "reranking": (5, {"ranked_documents": [{"original_index": 0, "score": 0.9}]}),
+        "generation": (7, {"response": "Answer", "eval_duration": 2_000_000_000,
+                            "eval_count": 8, **token_counts}),
+    }
+
+    def post(url, payload, stage):
+        nonlocal elapsed
+        duration, body = responses[stage]
+        elapsed += duration
+        return Mock(status_code=200, json=Mock(return_value=body))
+
+    monkeypatch.setattr(rag_app, "upstream_post", post)
+    client = rag_app.app.test_client()
+    retrieved = client.post("/evaluate/retrieve", json={
+        "query": "q", "embedding_set_id": "set", "include_distances": True, "top_k": 1,
+    })
+    assert retrieved.status_code == 200
+    body = retrieved.json
+    assert body["results"] == body["next_request"]["results"] == [hit]
+    assert body["diagnostics"]["hits"][0]["distance"] == 0.0
+    assert body["timings"] == {"embedding_duration": 2, "retrieval_duration": 3, "evaluation_duration": 5}
+    assert body["metrics"]["embedding"]["prompt_tokens"] == reported_tokens
+    assert body["metrics"]["embedding"]["total_duration"] == 1
+
+    ranked = client.post("/evaluate/rerank", json=body["next_request"])
+    assert ranked.status_code == 200
+    selected = {**hit, "original_index": 0, "rerank_score": 0.9}
+    assert ranked.json["results"] == ranked.json["next_request"]["results"] == [selected]
+    assert ranked.json["timings"] == {"reranking_duration": 5, "reranker_duration": 5}
+    assert ranked.json["metrics"] == {"input_count": 1, "selected_count": 1}
+
+    for next_request, expected in [(body["next_request"], hit), (ranked.json["next_request"], selected)]:
+        generated = client.post("/evaluate/generate", json=next_request)
+        assert generated.status_code == 200
+        assert generated.json["results"] == generated.json["request"]["results"] == [expected]
+        assert generated.json["timings"] == {"generation_request_duration": 7}
+        assert generated.json["metrics"]["prompt_tokens"] == reported_tokens
+        assert generated.json["metrics"]["answer_tokens"] == 8
+        assert generated.json["metrics"]["eval_duration"] == 2
+        assert generated.json["metrics"]["answer_rate"] == 4
+
+
+@pytest.mark.parametrize("invalid_fields", [
+    {}, {"distance": "0"}, {"distance": True}, {"distance": float("inf")},
+    {"distance": float("nan")}, {"distance": 0, "embedding_set_id": "other"},
+])
+def test_evaluate_retrieve_rejects_invalid_vector_hit(monkeypatch, invalid_fields):
+    hit = {"chunk_id": "c", "chunktext": "Text", "embedding_set_id": "set", **invalid_fields}
+    monkeypatch.setattr(rag_app, "upstream_post", Mock(return_value=Mock(
+        status_code=200, json=Mock(return_value=[hit]),
+    )))
+    response = rag_app.app.test_client().post("/evaluate/retrieve", json={
+        "query": "q", "embedding_set_id": "set", "vector": [1.0] + [0.0] * 1023,
+    })
+    assert response.status_code == 502
+
+
+def test_evaluate_reports_timings_when_model_calls_are_skipped(monkeypatch):
+    post = Mock(return_value=Mock(status_code=200, json=Mock(return_value=[])))
+    monkeypatch.setattr(rag_app, "upstream_post", post)
+    client = rag_app.app.test_client()
+    retrieved = client.post("/evaluate/retrieve", json={
+        "query": "q", "vector": [1.0] + [0.0] * 1023, "top_k": 0,
+    })
+    assert retrieved.status_code == 200
+    assert retrieved.json["timings"]["embedding_duration"] is None
+    assert retrieved.json["metrics"]["embedding"] is None
+    ranked = client.post("/evaluate/rerank", json=retrieved.json["next_request"])
+    assert ranked.status_code == 200
+    assert ranked.json["timings"]["reranking_duration"] >= 0
+    assert ranked.json["timings"]["reranker_duration"] is None
+    generated = client.post("/evaluate/generate", json=ranked.json["next_request"])
+    assert generated.status_code == 200
+    assert generated.json["timings"]["generation_request_duration"] >= 0
+    assert generated.json["metrics"] is None
+    post.assert_called_once()
+    assert post.call_args.args[2] == "retrieval"
 
 
 @pytest.mark.parametrize("top_k", [0, 1])

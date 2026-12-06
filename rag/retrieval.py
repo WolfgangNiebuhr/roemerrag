@@ -1,3 +1,4 @@
+import math
 import os
 
 from rag_common.rag_results import usable_hits, validate_results
@@ -27,11 +28,27 @@ def retrieve_hits(embedding, embedding_set_id, metric, num_results, *, include_v
         results = response.json()
     except ValueError as error:
         raise InvalidProviderResponse("Retrieval returned invalid JSON.") from error
-    results = usable_hits(validate_results(results))
-    if not include_vector:
-        for row in results:
-            row.pop("vector", None)
-    return results
+    hits = []
+    for row in usable_hits(validate_results(results)):
+        if row.get("embedding_set_id") != embedding_set_id:
+            raise InvalidProviderResponse("Retrieval returned an invalid embedding set.")
+        distance = row.get("distance")
+        try:
+            valid_distance = type(distance) in (int, float) and math.isfinite(distance)
+        except OverflowError:
+            valid_distance = False
+        if not valid_distance:
+            raise InvalidProviderResponse("Retrieval returned an invalid distance.")
+        hit = {
+            "embedding_set_id": embedding_set_id,
+            "chunk_id": row["chunk_id"],
+            "chunktext": row["chunktext"],
+            "distance": distance,
+        }
+        if include_vector:
+            hit["vector"] = row.get("vector")
+        hits.append(hit)
+    return hits
 
 
 def retrieval_distances(embedding, results):
@@ -43,7 +60,7 @@ def retrieval_distances(embedding, results):
             raise InvalidProviderResponse("Retrieval returned an invalid stored vector.") from error
         distances.append({
             "chunk_id": row["chunk_id"],
-            "distance": row.get("distance"),
+            "distance": row["distance"],
             **compare_embeddings(embedding, vector),
         })
     return distances

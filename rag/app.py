@@ -165,11 +165,14 @@ def evaluate_rerank():
     g.stage = "reranking"
     model = data.get("reranker", reranking.RERANKER_MODEL)
     top_k = data["top_k"]
-    selected, _ = reranking.select_hits(data["query"], data["results"], model, top_k, post=upstream_post)
+    selected, reranking_info = reranking.select_hits(
+        data["query"], data["results"], model, top_k, post=upstream_post,
+    )
     return jsonify(query=data["query"], results=selected, reranker=model, top_k=top_k,
                    status="ok" if selected else "no_context",
                    metrics={"input_count": len(data["results"]), "selected_count": len(selected)},
-                   timings={"reranking_duration": time.monotonic() - started},
+                   timings={"reranking_duration": time.monotonic() - started,
+                            "reranker_duration": reranking_info["duration"] if reranking_info else None},
                    next_request=generation_input(data, selected))
 
 

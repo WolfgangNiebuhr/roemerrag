@@ -127,7 +127,10 @@ def search_vectors():
         query_vector, embedding_set_id=embedding_filter, metric=metric,
         num_results=num_results, include_vector=include_vector,
     )
-    return jsonify(hits)
+    fields = ("id", "chunk_id", "embedding_set_id", "chunktext", "distance")
+    if include_vector:
+        fields += ("vector",)
+    return jsonify([{field: hit[field] for field in fields} for hit in hits])
 
 
 @app.route("/find", methods=["GET"])

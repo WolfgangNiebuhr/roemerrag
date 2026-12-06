@@ -97,6 +97,7 @@ Evaluations-Schnittstellentests prüfen direkt verkettbare `next_request`-Antwor
 
 - **Eingaben und Folgeaufrufe (RAG-Schnittstellentest).** Eine fachfremde Suchoption bei Generate folgt der dokumentierten Regel für zusätzliche Felder. Ungültige eigene Generierungsoptionen ergeben HTTP 400 vor Providerzugriff. Retrieve → Rerank → Generate und Retrieve → Generate funktionieren mit den zugesicherten Übergaben.
 - **Trefferformat und Diagnostik (RAG-Schnittstellentest mit kontrollierter Vector-Antwort).** Ein zusätzliches internes Feld im Vector-Treffer ändert die öffentliche RAG-Ausgabe nicht. Fehlende oder typfalsche erforderliche Diagnosewerte ergeben HTTP 502. Identität und vereinbarte Diagnosefelder bleiben in der Evaluationskette erhalten.
+- **Evaluationsmetriken (RAG-Schnittstellentest mit kontrollierter Uhr und Provider-Antworten).** Retrieve, Rerank und Generate melden ihre Schrittlaufzeiten in Sekunden. Gemeldete Ollama-Tokenzahlen einschließlich null Token bleiben erhalten. Fehlende Tokenzahlen und übersprungene Provideraufrufe werden über die vereinbarten `null`-Werte abgebildet. Die Metriken bleiben bei direkter Verkettung von Retrieve mit Generate sowie bei Verkettung über Rerank verfügbar.
 - **Dienstadresse und Standardwerte (CLI-Schnittstellentest).** Beide CLI-Einstiege nutzen dieselbe konfigurierte Basis. Abweichende Dienstdefaults greifen bei weggelassenen Set- und Modelloptionen. Explizite Optionen und bisherige Adressvariablen folgen der dokumentierten Vorrangregel.
 
 ### Reranker

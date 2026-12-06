@@ -15,6 +15,20 @@ agent_instructions:
 
 Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge folgen der umgekehrten Reihenfolge der dortigen Nachträge. Nicht datierbare Einträge stehen am Ende. Anleitungen: [README](README.md). Fachkonzepte: [Testkonzept](docs/8-1-testkonzept.md) und [Error-Handling](docs/8-3-error-handling.md).
 
+## 2026-12-06
+
+### TS-30 – Vector-API und RAG-API ausgerollt
+
+Im laufenden Pod `vectorpod` verwenden Vector-API und RAG-API den Image-Tag `update-2026-12-06T12-40-55.779Z`. Mit diesen Images bestanden 15 isolierte Integrationstests. Vier Tests mit Reranker-Markierung waren für den auf Vector-API und RAG-API begrenzten Rollout abgewählt. PostgreSQL behielt Container-ID, Startzeit und Mounts. Die Vector-API meldete weiterhin 21.616 Chunks in fünf Embedding-Sets. Der laufende Reranker behielt sein Image.
+
+Die Live-Prüfung mit `phi3:mini` bestätigte das Trefferformat, die Distanzdiagnostik sowie die direkte Verkettung von Retrieve mit Generate und die Verkettung über Rerank. Retrieve meldete 0,214 s Gesamtdauer (0,194 s Embedding und 0,019 s Retrieval). Der Embedding-Dienst lieferte keine Tokenzahl. Rerank wählte einen von drei Treffern in 0,120 s aus. Generate meldete nach Rerank 0,707 s und 309 Prompt- sowie 28 Antwort-Tokens. Direkt nach Retrieve meldete Generate 0,477 s und 498 Prompt- sowie 28 Antwort-Tokens.
+
+### TS-30 – Suchtreffer an den API-Grenzen festgelegt
+
+Die Vector-API serialisiert die Suchtreffer explizit. Die RAG-Evaluation übernimmt Set-ID, Chunk-ID, Text und validierte Rankingdistanz. Die interne Zeilen-ID bleibt in der Vector-API verfügbar. Der Rerank-Endpunkt meldet zusätzlich die Dauer der Reranking-Operation, wenn sie ausgeführt wurde.
+
+Alle 368 containerfreien Unit-Tests und alle 19 isolierten Podman-Integrationstests mit `--all` bestanden. Die HTTP-Regressionstests prüfen das Trefferformat, beide Wege zu Generate sowie Laufzeiten und verfügbare Tokenzahlen.
+
 ## 2026-12-05
 
 ### Vector-API ausgerollt

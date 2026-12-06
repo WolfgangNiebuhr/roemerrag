@@ -102,13 +102,14 @@ def test_search_uses_cosine_operator_and_filter_parameters(database):
 @pytest.mark.parametrize("include", [{}, {"include_vector": False}])
 def test_search_omits_vector_projection_by_default(database, include):
     module, _, _, cursor = database
-    cursor.description = [(key,) for key in ("chunk_id", "chunktext", "distance")]
-    cursor.fetchall.return_value = [("c", "text", 0.0)]
+    cursor.description = [(key,) for key in ("id", "chunk_id", "embedding_set_id", "chunktext", "distance")]
+    cursor.fetchall.return_value = [(1, "c", "set", "text", 0.0)]
     response = module.app.test_client().post("/search", json={
         "embedding_set_id": "set", "vector": [1.0] * 1024, **include,
     })
     assert response.status_code == 200
-    assert response.json == [{"chunk_id": "c", "chunktext": "text", "distance": 0.0}]
+    assert response.json == [{"id": 1, "chunk_id": "c", "embedding_set_id": "set",
+                              "chunktext": "text", "distance": 0.0}]
     sql = cursor.execute.call_args.args[0]
     assert "chunktext," in sql
     assert ", vector" not in sql
@@ -124,6 +125,22 @@ def test_search_returns_empty_list_when_set_has_no_hits(database):
 
     assert response.status_code == 200
     assert response.get_json() == []
+
+
+def test_search_only_serializes_public_fields(database):
+    module, _, _, cursor = database
+    cursor.description = [(key,) for key in (
+        "id", "chunk_id", "embedding_set_id", "chunktext", "distance", "internal",
+    )]
+    cursor.fetchall.return_value = [(1, "c", "set", "text", 0.0, "private")]
+
+    response = module.app.test_client().post("/search", json={
+        "embedding_set_id": "set", "vector": [1.0] * 1024,
+    })
+
+    assert response.status_code == 200
+    assert response.json == [{"id": 1, "chunk_id": "c", "embedding_set_id": "set",
+                              "chunktext": "text", "distance": 0.0}]
 
 
 def test_api_reports_unavailable_database_pool(vector_module, monkeypatch):

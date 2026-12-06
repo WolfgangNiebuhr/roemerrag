@@ -104,7 +104,9 @@ Jeder RAG-Endpunkt verarbeitet die Frage und die Optionen seines Schritts. Über
 
 Für zusätzliche Felder gilt je Endpunkt eine dokumentierte Regel. Jeder zugesicherte Folgeaufruf muss mit der dafür ausgegebenen Eingabe funktionieren. Dazu gehört die direkte Übergabe von `next_request` aus Retrieve an Generate.
 
-Der Retrieval-Adapter übersetzt Vector-Suchtreffer in RAG-Treffer. Die Identität besteht aus Set-ID und Chunk-ID. Zum Treffer gehören der Text und die für den Ausgabeweg vereinbarten Diagnosefelder. Der Adapter prüft erforderliche Felder, etwa eine endliche numerische Rankingdistanz für die Distanzdiagnostik. Zeilen-IDs und zusätzliche Providerfelder werden nur übernommen, wenn sie ausdrücklich als Teil der öffentlichen Ausgabe vorgesehen sind. Der Reranking-Adapter liefert die Trefferfelder und Scores, die sein Aufrufer zur Auswahl und Diagnose verwendet.
+Der Retrieval-Adapter übersetzt Vector-Suchtreffer in RAG-Treffer. Für Treffer mit nutzbarem Text prüft er, ob die Set-ID zur Anfrage passt und die Rankingdistanz eine endliche Zahl ist. Ungültige Providerwerte führen zu HTTP 502. `/evaluate/retrieve` gibt in `results` und `next_request.results` ausschließlich `embedding_set_id`, `chunk_id`, `chunktext` und `distance` aus. `/process` gibt pro Treffer `chunk_id` und `chunktext` aus. Rerank und Generate akzeptieren bei direktem Aufruf weiterhin Treffer mit `chunk_id` und `chunktext`. Rerank ergänzt bei aktivem Reranking `rerank_score` und `original_index`.
+
+Die Evaluationsantworten melden lokale Laufzeiten in Sekunden unter `timings`. Retrieve meldet Embedding-, Retrieval- und Gesamtdauer. Rerank meldet die Schrittdauer und in `reranker_duration` die Dauer der Reranking-Operation, sofern sie ausgeführt wurde. Generate meldet die Dauer des Generierungsschritts. `metrics` enthält die verfügbaren Ollama-Zeiten in Sekunden und Tokenzahlen für Embedding und Generierung. Fehlende Providerwerte sind `null`. Der aktuelle Reranker meldet keine Tokenzahlen.
 
 #### Konfiguration der CLI-Werkzeuge
 
@@ -129,7 +131,7 @@ Die Vector-API initialisiert den `ThreadedConnectionPool` beim ersten Datenbankz
 | `DELETE /chunks` | Kanonische Chunknummern in einem Dokument und Set im inklusiven Bereich `from` bis `to` löschen |
 | `POST /search` | Suche mit `vector`, `embedding_set_id`, optional `metric`, `num_results` und boolesches `include_vector`; `euclidean` (`<->`) und `cosine` (`<=>`) werden unterstützt, ungültige Metriken liefern HTTP 400 |
 
-Die Flask-Handler validieren die Anfragen und erstellen die HTTP-Antworten. Die Datenbankfunktionen verwalten den Verbindungspool und führen die Abfragen in Transaktionen aus. Bei `POST /search` wählt `search_vector_hits()` den pgvector-Operator und liefert die Treffer als Python-Daten an den Handler. [Flask-Handler](../Vector/app.py) · [Datenbankfunktionen](../Vector/vector_business.py)
+Die Flask-Handler validieren die Anfragen und erstellen die HTTP-Antworten. Die Datenbankfunktionen verwalten den Verbindungspool und führen die Abfragen in Transaktionen aus. Bei `POST /search` wählt `search_vector_hits()` den pgvector-Operator und liefert die Treffer als Python-Daten an den Handler. Der Handler gibt pro Treffer `id`, `chunk_id`, `embedding_set_id`, `chunktext` und `distance` aus. Bei `include_vector: true` kommt `vector` hinzu. [Flask-Handler](../Vector/app.py) · [Datenbankfunktionen](../Vector/vector_business.py)
 
 Der JSON-Body für `DELETE /chunks` enthält `document_id` (Dateistamm), `embedding_set_id` und die positive Ganzzahl `from`. `to` ist optional und muss als Ganzzahl mindestens so groß wie `from` sein. Gleiche Grenzen löschen einen einzelnen Chunk. Ohne `to` reicht der Bereich bis zum Ende. IDs im Format `<Dateistamm>-<Nummer ab 1>` werden exakt dem Dokument zugeordnet. HTTP 200 gibt mit `{"deleted": 2}` die Anzahl gelöschter Zeilen an. Ungültige Angaben ergeben HTTP 400.
 

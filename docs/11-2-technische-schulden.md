@@ -417,7 +417,7 @@ Je Verarbeitungsschritt die eigenen Eingaben festlegen. Mitgeführte Optionen f�
 
 ### TS-30 – Trefferformat überschreitet die Grenze zwischen Vektorsuche und RAG
 
-**Status** · offen
+**Status** · behoben
 
 **Schweregrad** · P2
 
