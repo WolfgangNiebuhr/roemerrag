@@ -17,6 +17,22 @@ Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge fo
 
 ## 2026-12-06
 
+### TS-36 ausgerollt
+
+Vector-API, RAG-API und Reranker laufen im Pod `vectorpod` mit dem Image-Tag `update-2026-12-06T15-41-51.107Z`. Beim ersten isolierten Testlauf schlug ein Ollama-Importtest beim Embedding fehl. Im Wiederholungslauf bestanden alle 21 Integrationstests mit denselben Image-IDs. Anschließend wurden diese Images über `-DeployTested` ausgerollt.
+
+Alle drei APIs meldeten `UP`. Die Vector-API meldete 21.616 Chunks in fünf Embedding-Sets. Der Reranker lieferte zwei endliche Scores, und `/process` erzeugte eine Antwort mit zwei ausgewählten Chunks. Das Rollout-Skript bestätigte die unveränderte Identität, Startzeit und Mounts des PostgreSQL-Containers.
+
+### TS-36 im isolierten Podman-Stack geprüft
+
+Alle drei gezielten RAG-Integrationstests bestanden. Der neue Test stoppt die Vector-API des Testpods und prüft über `/evaluate/retrieve`, dass genau ein Retry und ein endgültiger Abhängigkeitsfehler mit derselben `request_id` wie die HTTP-503-Antwort im RAG-Containerlog stehen. Der Testlauf verwendet einen eigenen Pod, ein eigenes PostgreSQL-Volume und eigene Testimages.
+
+### TS-36 umgesetzt
+
+Der RAG-Transport protokolliert Wiederholungen mit der `request_id`. Die gemeinsame HTTP-Fehlerbehandlung protokolliert endgültige Abhängigkeitsfehler und ungültige Upstream-Antworten mit derselben Kennung. Die bisherige separate Warnung bei fehlgeschlagener Ollama-Auflösung entfällt.
+
+Alle 381 Unit-Tests bestanden. Der neue Test löst über `/process` zwei Provider-Timeouts aus und prüft je einen Logeintrag für den Retry und den endgültigen Fehler sowie die gemeinsame Kennung in Provideraufrufen und HTTP-Problemantwort. Podman-Integrationstests konnten wegen fehlenden Zugriffs auf die Podman-Verbindung in der Sandbox nicht ausgeführt werden.
+
 ### TS-34 umgesetzt
 
 Die Keyword-Promptfunktionen liefern Systemprompt und Nutzeranfrage. Bei aktivem Reranking gibt `/evaluate/rerank` weiterhin Scores und Eingabeindizes aus. `/process` reicht die sortierten, ausgewählten Treffer an die Generierung weiter. Die gemeinsame Validierung prüft in beiden Pfaden alle Scores vor der `top_k`-Auswahl.

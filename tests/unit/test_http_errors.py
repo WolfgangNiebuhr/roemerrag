@@ -4,8 +4,9 @@ from unittest.mock import Mock
 from uuid import UUID
 
 import pytest
+import requests
 from flask import Flask
-from rag import app as rag, embedding, retrieval
+from rag import app as rag, embedding, retrieval, transport
 from reranker import app as reranker
 from rag_common.http_errors import install
 from test_vector_api_unit import vector_module, database
@@ -24,6 +25,28 @@ def problem(response, status, kind):
     assert body['request_id'] == response.headers['X-Request-ID']
     assert type(body['retryable']) is bool
     return body
+
+
+def test_process_correlates_retry_and_final_dependency_failure(monkeypatch, caplog):
+    request_id = 'ts36-request'
+    post = Mock(side_effect=requests.Timeout('provider details'))
+    monkeypatch.setattr(embedding, 'resolve_ollama_base_url', lambda: 'http://ollama')
+    monkeypatch.setattr(transport.requests, 'post', post)
+    monkeypatch.setattr(transport.time, 'sleep', Mock())
+
+    response = rag.app.test_client().post('/process', json={'query': 'q'},
+                                         headers={'X-Request-ID': request_id})
+
+    body = problem(response, 503, 'urn:rag:problem:dependency-unavailable')
+    assert body['request_id'] == request_id
+    assert post.call_count == 2
+    assert all(call.kwargs['headers'] == {'X-Request-ID': request_id} for call in post.call_args_list)
+    assert [message.split(' duration_ms=')[0] for message in caplog.messages] == [
+        'upstream_retry service=rag request_id=ts36-request stage=embedding '
+        'problem_type=dependency-unavailable attempt=1',
+        f'dependency_failure service={rag.app.name} request_id=ts36-request stage=embedding '
+        'problem_type=dependency-unavailable',
+    ]
 
 
 @pytest.mark.parametrize("path", ["/vectors", "/search", "/evaluate/retrieve"])

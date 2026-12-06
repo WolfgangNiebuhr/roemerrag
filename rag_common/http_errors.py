@@ -1,8 +1,9 @@
 """Shared Flask handlers for the project's HTTP error contract."""
 from contextlib import contextmanager
 import re
+from time import perf_counter
 from uuid import uuid4
-from flask import g, request, jsonify
+from flask import current_app, g, request, jsonify
 from werkzeug.exceptions import HTTPException
 
 TYPES = {
@@ -76,12 +77,19 @@ def _render_problem(type_uri, status, title, detail, extensions):
 
 def problem_response(kind, detail, **extensions):
     status, title = TYPES[kind]
+    if kind in ('dependency-unavailable', 'upstream-invalid-response'):
+        current_app.logger.warning(
+            'dependency_failure service=%s request_id=%s stage=%s problem_type=%s duration_ms=%.3f',
+            current_app.name, g.request_id, g.stage, kind,
+            (perf_counter() - g.request_started_at) * 1000,
+        )
     return _render_problem('urn:rag:problem:' + kind, status, title, detail, extensions)
 
 
 def install(app, *, default_stage):
     @app.before_request
     def correlate_request():
+        g.request_started_at = perf_counter()
         supplied = request.headers.get('X-Request-ID', '')
         g.request_id = supplied if re.fullmatch(r'[A-Za-z0-9._-]{1,128}', supplied) else str(uuid4())
         g.stage = default_stage

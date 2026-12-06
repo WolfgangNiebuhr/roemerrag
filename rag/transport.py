@@ -25,6 +25,7 @@ class InvalidProviderResponse(ValueError):
 def upstream_post(url, payload, stage, *, request_id=None):
     attempts = 1 if stage == "generation" else 2
     for attempt in range(attempts):
+        started_at = time.perf_counter()
         try:
             response = requests.post(url, json=payload,
                 timeout=(CONNECT_TIMEOUT, READ_TIMEOUTS[stage]),
@@ -34,5 +35,9 @@ def upstream_post(url, payload, stage, *, request_id=None):
             if attempt + 1 == attempts:
                 raise ProviderUnavailable(stage + " is unavailable.") from exc
             delay = 0.1 * (2 ** attempt) + random.uniform(0, 0.1)
-            logger.warning("upstream_retry stage=%s attempt=%s", stage, attempt + 1)
+            logger.warning(
+                "upstream_retry service=rag request_id=%s stage=%s problem_type=dependency-unavailable "
+                "attempt=%s duration_ms=%.3f",
+                request_id, stage, attempt + 1, (time.perf_counter() - started_at) * 1000,
+            )
             time.sleep(delay)

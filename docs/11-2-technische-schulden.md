@@ -513,7 +513,7 @@ Die Retrievalzeit bis zum Abschluss der Textfilterung messen. Die Messgrenze üb
 
 ### TS-36 – Fehler und Wiederholungen sind in Dienstlogs nur teilweise korrelierbar
 
-**Status** · offen
+**Status** · behoben
 
 **Schweregrad** · P2
 

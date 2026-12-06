@@ -35,7 +35,6 @@ def provider_unavailable(error):
 
 @app.errorhandler(OllamaResolutionError)
 def ollama_resolution_failed(error):
-    app.logger.warning("ollama_resolution_failed request_id=%s stage=%s: %s", g.request_id, g.stage, error)
     return problem_response("dependency-unavailable", "Ollama ist nicht erreichbar.")
 
 
