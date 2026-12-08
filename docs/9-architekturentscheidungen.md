@@ -301,3 +301,33 @@ PostgreSQL/pgvector, Vector-API, RAG-API und der optionale Reranker laufen als e
 - Die Container erreichen interne Dienste über `127.0.0.1`. Veröffentlichte Hostports sind an Windows-Loopback gebunden. Innerhalb des Pods sind die geöffneten Dienstports für alle enthaltenen Container erreichbar. Die Zugangskontrollen der Dienste gelten weiterhin.
 - Jeder Dienst braucht im Pod einen eigenen Port. Geänderte Host-Portzuordnungen erfordern einen Neuaufbau des Pods.
 - Ein Pod-Stopp unterbricht alle enthaltenen Dienste. Einzelne API-Container lassen sich separat ersetzen. PostgreSQL-Daten liegen in einem Named Volume, das bei einem Pod-Neuaufbau wieder eingebunden wird. [Verteilungssicht](7-verteilungssicht.md#73-ports-und-netzwerkgrenzen)
+
+## 9.10 Monitoring über strukturierte Ereignisse
+
+### Status
+
+Vorgeschlagen am 08.12.2026.
+
+### Kontext
+
+Einzelne RAG-Anfragen sollen interaktiv nachvollziehbar sein. Für den Vergleich von Versuchsreihen sollen vorbereitete Dashboards auch ohne SQL-Kenntnisse nutzbar sein. Diese Bedienbarkeit hat Vorrang vor einem möglichst geringen lokalen Betriebsaufwand. [Lösungsstrategie](4-loesungsstrategie.md#beobachtbarkeit) · [Prüfszenarien](10-qualitaetsanforderungen.md#beobachtbarkeit)
+
+### Optionen
+
+- **OpenTelemetry, Tempo und Grafana** bieten eine Trace-Zeitachse mit verschachtelten Aufrufen sowie Dashboards auf Basis von TraceQL. Tempo und Grafana erfordern zusätzliche Bereitstellung. [Grafana-Tempo-Datenquelle](https://grafana.com/docs/grafana/latest/datasources/tempo/) · [TraceQL-Metriken](https://grafana.com/docs/tempo/latest/metrics-from-traces/metrics-queries/)
+- **Loki und Grafana** ermöglichen Logsuche und Dashboards. Die Aufrufhierarchie muss aus den einzelnen Logereignissen rekonstruiert werden. [Loki-Datenquelle](https://grafana.com/docs/grafana/latest/datasources/loki/)
+- **JSON Lines und DuckDB** ermöglichen flexible lokale Analysen ohne zusätzlichen Serverdienst. Ad-hoc-Auswertungen setzen SQL-Kenntnisse voraus. Für eine Trace-Zeitachse und Dashboards braucht es eine zusätzliche Oberfläche. [DuckDB-JSON-Import](https://blobs.duckdb.org/docs/duckdb-docs.pdf#page=53)
+
+### Entscheidung
+
+OpenTelemetry erfasst die Laufzeiten und die Hierarchie der Aufrufe als Spans. Tempo speichert die Traces und stellt sie für Suche und Aggregation bereit. Grafana ermöglicht die interaktive Suche nach der ID, die Analyse auf der Trace-Zeitachse und den Vergleich von Versuchsreihen in vorbereiteten Dashboards. Diese Kombination deckt Einzelanalysen und wiederkehrende Statistiken über dieselbe Oberfläche ab. [Grafana-Tempo-Datenquelle](https://grafana.com/docs/grafana/latest/datasources/tempo/)
+
+Decorators kapseln das Starten und Beenden der Spans für fachliche Verarbeitungsschritte wie Retrieval und Reranking. Dadurch bleibt die Span-Verwaltung von der fachlichen Anwendungslogik getrennt. Zwischenergebnisse wie Trefferzahlen und fachlich erkannte Fehler werden am jeweiligen Verarbeitungsschritt als Attribute oder Ereignisse erfasst. [OpenTelemetry-Instrumentierung für Python](https://opentelemetry.io/docs/languages/python/instrumentation/)
+
+Die HTTP-Serverinstrumentierung misst die gesamte RAG-Anfrage und die eingehenden Aufrufe der Vector-API und des Rerankers. Die RAG-API gibt Trace-Kontext und Versuchskennung weiter. Bei Zielen ohne eigene Instrumentierung, etwa Ollama, misst sie jeden HTTP-Versuch selbst. Bei Verbindungsfehlern und Timeouts erfasst sie je Versuch auch Dauer und Fehlermeldung aus Aufrufersicht, damit die Diagnose selbst ohne passenden Server-Span vollständig ist. [W3C Trace Context](https://www.w3.org/TR/trace-context/) · [BEO-01 bis BEO-03](10-qualitaetsanforderungen.md#beobachtbarkeit)
+
+### Konsequenzen
+
+- Der lokale Betrieb umfasst Tempo, Grafana und die vorbereiteten Dashboards. Die Nutzung der Dashboards erfolgt über grafische Filter. TraceQL wird für die Pflege und Erweiterung der Abfragen benötigt.
+- Für die Einzelfallanalyse werden alle Anfragen erfasst. Die Aufbewahrungsdauer wird bei der Umsetzung festgelegt.
+- Dashboards kennzeichnen die Messperspektive und zählen jeden Aufrufversuch einmal, auch wenn zu einem clientseitigen Timeout ein Server-Span vorliegt.

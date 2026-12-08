@@ -15,6 +15,74 @@ agent_instructions:
 
 Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge folgen der umgekehrten Reihenfolge der dortigen Nachträge. Nicht datierbare Einträge stehen am Ende. Anleitungen: [README](README.md). Fachkonzepte: [Testkonzept](docs/8-1-testkonzept.md) und [Error-Handling](docs/8-3-error-handling.md).
 
+## 2026-12-08
+
+### Monitoring-ADR auf die Architekturentscheidung gekürzt
+
+ADR 9.10 begründet die Werkzeugwahl und den Einsatz von Decorators anhand der Anforderungen an die Diagnose und die Trennung der Verantwortlichkeiten. Diff und ADR-Struktur wurden geprüft. Anwendungstests entfielen bei dieser Dokumentationsänderung.
+
+### Projektvorgaben im Monitoring-ADR klargestellt
+
+ADR 9.10 leitet Decorators aus der Trennung von Instrumentierung und fachlicher Verarbeitung ab. Standardwerkzeuge für Speicherung und Auswertung folgen aus dem Projektziel. Der Vergleich konzentriert sich auf Standardlösungen für Einzelanalysen und Statistiken über Versuchsreihen. Der Diff wurde geprüft. Anwendungstests entfielen bei dieser Dokumentationsänderung.
+
+### Einsatz von Decorators im Monitoring-ADR begründet
+
+ADR 9.10 beschreibt, wie Decorators die Span-Verwaltung von der fachlichen Anwendungslogik trennen. Der Diff wurde geprüft. Anwendungstests entfielen bei dieser Dokumentationsänderung.
+
+### Instrumentierung im Monitoring-ADR konkretisiert
+
+ADR 9.10 beschreibt Decorators für Verarbeitungsschritte und HTTP-Instrumentierung für die gesamte RAG-Anfrage und einzelne Aufrufversuche. Vector-API und Reranker messen ihre eingehenden Aufrufe selbst. Die RAG-API misst Aufrufe an Ziele ohne eigene Instrumentierung und erfasst Transportfehler pro Versuch. Der Diff und der Bezug zu BEO-03 wurden geprüft. Für die Dokumentationsänderung wurden keine Anwendungstests ausgeführt.
+
+### ADR zum Monitoring auf interaktive Trace-Analyse ausgerichtet
+
+ADR 9.10 empfiehlt OpenTelemetry, Tempo und Grafana. Die Abwägung priorisiert die grafische Untersuchung einzelner Anfragen und vorbereitete Dashboards für Anwender mit wenig SQL-Erfahrung. DuckDB und Loki bleiben als erwogene Alternativen dokumentiert. Diff und Querverweise wurden geprüft. Für die Dokumentationsänderung wurden keine Anwendungstests ausgeführt.
+
+### ADR zum Monitoring auf Standardwerkzeuge ausgerichtet
+
+ADR 9.10 empfiehlt die DuckDB CLI zur direkten SQL-Auswertung von JSON-Lines-Ereignissen und vergleicht den Ansatz mit Grafana und Loki für laufende Ansichten. Der Diff und die Werkzeugfunktionen anhand der Herstellerdokumentation wurden geprüft. Für die Dokumentationsänderung wurden keine Anwendungstests ausgeführt.
+
+### ADR zum Monitoring vorgeschlagen
+
+Kapitel 9 vergleicht strukturierte Logs, verteiltes Tracing, direkte Datenbankspeicherung und aggregierte Zeitreihen. Der ADR empfiehlt einen eigenständigen JSON-Lines-Datenstrom mit separater Auswertung und begründet die Wahl anhand der drei Prüfszenarien, des lokalen Umsetzungsaufwands und der statistischen Auswertbarkeit. Diff, ADR-Struktur und Querverweise wurden geprüft. Für die Dokumentationsänderung wurden keine Anwendungstests ausgeführt.
+
+### Bezeichnung der ID in den Prüfszenarien vereinheitlicht
+
+Die Prüfszenarien zur Beobachtbarkeit in Kapitel 10 verwenden wie Kapitel 4 den Begriff ID. Der Diff wurde geprüft. Anwendungstests entfielen bei dieser redaktionellen Änderung.
+
+### Bezeichnung der ID in der Lösungsstrategie vereinfacht
+
+Kapitel 4 verwendet für die Zuordnung der Monitoringdaten den Begriff ID. Der Diff wurde geprüft. Anwendungstests entfielen bei dieser redaktionellen Änderung.
+
+### Qualitätsziel Beobachtbarkeit gekürzt
+
+Kapitel 1.2 formuliert das Ziel auf Ebene einzelner Anfragen und der unabhängigen Weiterentwicklung des Monitorings. Die konkreten Prüfkriterien stehen in Kapitel 10. Der Diff wurde geprüft. Anwendungstests entfielen bei dieser redaktionellen Änderung.
+
+### Unabhängige Weiterentwicklung von Monitoring und Fach-APIs präzisiert
+
+Kapitel 1.2 und 4 beschreiben einen eigenständigen Datenweg für das Monitoring. Kapitel 10 prüft die Diagnose über diesen Datenweg unabhängig davon, welche Werte die fachlichen APIs ausgeben. Diff und Querverweise wurden geprüft. Für die Dokumentationsänderung wurden keine Anwendungstests ausgeführt.
+
+### Zwischenergebnisse und getrennte Diagnose als Prüfkriterien ergänzt
+
+Kapitel 1.2 und 4 verlangen die getrennte Erfassung und Auswertung der Diagnosedaten. Kapitel 10 ergänzt prüfbare Zwischenergebnisse für Erfolg, leere Suche und Abbruch sowie eine Prüfung der regulären API-Antwort auf Diagnosedaten. Diff und Querverweise wurden geprüft. Für die Dokumentationsänderung wurden keine Anwendungstests ausgeführt.
+
+### Qualitätsziel und Lösungsstrategie zur Beobachtbarkeit geschärft
+
+Kapitel 1.2 formuliert das Qualitätsziel ohne Festlegung auf eine Request-ID. Kapitel 4 begründet die vorhandene Request-ID mit der Zuordnung von Aufrufen, Laufzeiten und Fehlern zur jeweiligen RAG-Anfrage. Die Wahl der Protokollierung ist einem eigenen ADR vorbehalten. Diff und Querverweise wurden geprüft. Für die Dokumentationsänderung wurden keine Anwendungstests ausgeführt.
+
+### Beobachtbarkeit pro RAG-Anfrage konkretisiert
+
+Kapitel 1.2 fordert eine Aufrufübersicht mit Einzeldauern, Gesamtdauer und Fehlern. Kapitel 10 beschreibt drei Prüfszenarien für Erfolg, fehlenden Kontext und Timeouts mit Wiederholung. Kapitel 4 vergleicht strukturierte Logs auf Basis der bestehenden Request-ID mit verteiltem Tracing und empfiehlt strukturierte Logs für den lokalen Betrieb. Querverweise und Diff wurden geprüft. Für die Dokumentationsänderung wurden keine Anwendungstests ausgeführt.
+
+### Beobachtbarkeit unabhängig von fachlichen Antworten beschrieben
+
+Kapitel 1.2, 4 und 10 beziehen Beobachtbarkeit auf Betriebszustand und Fehlerdiagnose. Die Prüfszenarien verwenden den Health-Endpunkt der Vector-API und über die Request-ID zugeordnete Dienstlogs. Querverweise und Diff wurden geprüft. Für die Dokumentationsänderung wurden keine Anwendungstests ausgeführt.
+
+### Beobachtbarkeit als Qualitätsziel ergänzt
+
+Kapitel 1.2 nennt Beobachtbarkeit als Qualitätsziel. Kapitel 10 ergänzt Prüfszenarien für die Trefferauswahl und die Laufzeiten der RAG-API und verweist für die Fehlerdiagnose auf TST-03. Kapitel 4 ordnet dem Ziel die dokumentierten Antwortdaten und Diagnoseinformationen zu.
+
+Querverweise und Diff wurden geprüft. Da sich nur die Dokumentation geändert hat, wurden keine Unit- oder Integrationstests ausgeführt.
+
 ## 2026-12-06
 
 ### Offene Arbeiten in TS-17 mit den vorhandenen Tests abgeglichen

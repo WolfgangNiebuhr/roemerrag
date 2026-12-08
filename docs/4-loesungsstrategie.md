@@ -32,3 +32,7 @@ Plattformabhängige Einrichtung und Anbindung werden in der Bereitstellung und B
 ## Kosteneffizienz
 
 Für typische Versuche bevorzugt das Projekt frei verfügbare, lokal ausführbare Modelle und Open-Source-Bibliotheken, deren Lizenzen die vorgesehene Nutzung erlauben. Die Modellauswahl berücksichtigt die für den Versuch benötigte Qualität und den Rechenbedarf auf der vorhandenen Hardware. Lokale Ausführung vermeidet nutzungsabhängige Dienstgebühren. Gespeicherte Zwischenergebnisse lassen sich für Variantenvergleiche wiederverwenden. Dadurch müssen unveränderte Schritte seltener erneut ausgeführt werden. [Qualitätsszenario KOS-01](10-qualitaetsanforderungen.md#kos-01-varianten-lokal-vergleichen)
+
+## Beobachtbarkeit
+
+Die RAG-API verwendet eine ID, um ausgehende API-Aufrufe, Laufzeiten, Zwischenergebnisse und Fehler eindeutig der jeweiligen Anfrage zuzuordnen. Sie erfasst die Monitoringdaten außerhalb der fachlichen Antwortverarbeitung. Ein eigenständiges Diagnosewerkzeug wertet sie aus. Das Monitoring bezieht seine Daten über einen eigenen Weg, sodass Änderungen an den fachlichen Antwortformaten und Erweiterungen des Monitorings unabhängig voneinander möglich sind. [Qualitätsziel](1-einfuehrung-und-ziele.md#12-qualitätsziele)
