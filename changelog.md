@@ -15,6 +15,40 @@ agent_instructions:
 
 Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge folgen der umgekehrten Reihenfolge der dortigen Nachträge. Nicht datierbare Einträge stehen am Ende. Anleitungen: [README](README.md). Fachkonzepte: [Testkonzept](docs/8-1-testkonzept.md) und [Error-Handling](docs/8-3-error-handling.md).
 
+## 2026-12-09
+
+### Platzierung und Speicher des Monitorings in Kapitel 7.6 gebündelt
+
+Kapitel 7.6 ordnet Tempo und Grafana ihrem Pod, ihren Volumes und ihren schreibgeschützten Dateieinbindungen zu. Kapitel 7.4 beschreibt den Datenerhalt bei einer Neuerstellung. Diff und Querverweise wurden geprüft. Für die Dokumentationsänderung wurden keine Anwendungstests ausgeführt.
+
+### Monitoring-Beschreibung in Kapitel 7 auf die Verteilung gekürzt
+
+Kapitel 7 konzentriert sich auf Pods, Container-Images, Netz und Ports sowie Volumes und Dateieinbindungen. Für Zuständigkeiten und Datenhaltung verweist es auf Kapitel 5.3.5. Diff und Querverweise wurden geprüft. Für die Dokumentationsänderung wurden keine Anwendungstests ausgeführt.
+
+### Datenhaltung des Monitorings in der Bausteinsicht ergänzt
+
+Kapitel 5.3.5 beschreibt die Zuständigkeiten für den Trace-Speicher, die Grafana-Datenbank und die Konfigurations- und Dashboard-Dateien. Der Abgleich mit Kapitel 7.4 und der Diff wurden geprüft. Für die Dokumentationsänderung wurden keine Anwendungstests ausgeführt.
+
+### Monitoring-Speicher im Verteilungsdiagramm ergänzt
+
+Das Diagramm in Kapitel 7.1 zeigt die Volumes für Tempo und Grafana sowie die schreibgeschützten Dateieinbindungen aus dem Projekt-Arbeitsverzeichnis. Der Diff und der Abgleich mit Kapitel 7.4 wurden geprüft. Für die Dokumentationsänderung wurden keine Anwendungstests ausgeführt.
+
+### Persistente Daten des Monitoring-Pods dokumentiert
+
+Kapitel 7.4 beschreibt die separaten Podman-Volumes für Tempo-Traces und Grafana-Daten sowie die dateibasierte Konfiguration und Dashboard-Provisionierung. Speicherorte, Verhalten bei Container-Neuerstellung und Diff wurden geprüft. Für die Dokumentationsänderung wurden keine Anwendungstests ausgeführt.
+
+### Monitoring-Netz und Ports in der Verteilungssicht konkretisiert
+
+Kapitel 7.1 zeigt den Monitoring-Pod und seine Verbindungen. Kapitel 7.3 dokumentiert den Grafana-Hostport und die internen Tempo-Ports für Abfragen und OTLP/HTTP. Diagramm, Porttabelle und Diff wurden auf Konsistenz geprüft. Für die Dokumentationsänderung wurden keine Anwendungstests ausgeführt.
+
+### Monitoring-Container in der Verteilungssicht ergänzt
+
+Kapitel 7.2 nennt die offiziellen Images für Tempo und Grafana und ordnet beide Container dem Monitoring-Pod zu. Kapitel 7.3 verweist für die Grafana-Anbindung auf Kapitel 7.6. Herstellerquellen, Querverweise und Diff wurden geprüft. Für die Dokumentationsänderung wurden keine Anwendungstests ausgeführt.
+
+### Monitoring in Baustein- und Verteilungssicht ergänzt
+
+Kapitel 5 ordnet Instrumentierung, Trace-Speicherung und Auswertung den APIs, Tempo und Grafana zu. Kapitel 7 und ADR 9.10 dokumentieren einen vom fachlichen Stack getrennten Podman-Pod für Grafana und Tempo. Diff und Querverweise wurden geprüft. Für die Dokumentationsänderung wurden keine Anwendungstests ausgeführt.
+
 ## 2026-12-08
 
 ### Monitoring-ADR auf die Architekturentscheidung gekürzt

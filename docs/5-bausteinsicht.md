@@ -30,6 +30,7 @@ Das System erschließt Texte zur römischen Geschichte und beantwortet Fragen an
 | Fragesteller über HTTP | Frage, Set, Metrik, Trefferanzahl und optionale Reranking-Parameter | Antwort, Treffer und Laufzeitmetriken |
 | Importierender | UTF-8-Dateien, optional Start-Chunk | gespeicherte Chunks und Embeddings, Zwischenartefakte und Startnummer bei Fehlern |
 | Experimentierender | Fragen, Texte und Trefferlisten | Retrievaldiagnose, Modell- und Reranking-Ergebnisse |
+| Beobachter | Anfrage-ID, Zeitbereich und Filter | Trace-Zeitachse und Statistiken in Grafana |
 | Image-, Modell- und Paketquellen | Downloads beim Build bzw. Modellbereitstellen | Basisimages, Python-Pakete und Modellgewichte |
 
 Die zentrale Außenschnittstelle ist `POST /process` der RAG-API. Der Dokumentimport greift direkt auf Ollama und die Vector-API zu. Die [Verteilungssicht](7-verteilungssicht.md) beschreibt die Bereitstellung und die Dienstports.
@@ -47,6 +48,11 @@ flowchart LR
     rag --> rerank[Reranker]
     vector --> db[(PostgreSQL mit pgvector)]
     tools[Lokale Abfrage- und Analysewerkzeuge] --> rag
+    rag -. Traces .-> tempo[Tempo]
+    vector -. Traces .-> tempo
+    rerank -. Traces .-> tempo
+    grafana[Grafana] -->|Trace-Abfragen| tempo
+    observer[Beobachter] --> grafana
 ```
 
 | Baustein | Verantwortung | Maßgebliche Implementierung |
@@ -58,6 +64,8 @@ flowchart LR
 | Ollama | Embedding-, Antwort- und Keyword-Modelle ausführen | Externer Modelldienst, siehe [Verteilungssicht](7-verteilungssicht.md) |
 | Reranker | Frage-Dokument-Paare bewerten und sortieren | [app.py](../reranker/app.py), [Dockerfile](../reranker/Dockerfile) |
 | Lokale Werkzeuge | Abfragen und Analysen über die RAG-API, Textsuche über die Vector-API | [interact.py](../interact.py), [analyze.py](../analyze.py) |
+| Tempo | Traces der instrumentierten APIs entgegennehmen, speichern und zur Abfrage bereitstellen | [Monitoring](#535-monitoring) |
+| Grafana | Einzelne Anfragen interaktiv untersuchen und Statistiken in Dashboards darstellen | [Monitoring](#535-monitoring) |
 
 Die Endpunkte validieren und dekodieren ihre Eingaben vor Datenbank- oder Modellzugriffen. Die Vector-API und der RAG-Retrievalschritt verwenden gemeinsame Prüfungen für die [Vorgaben der Vector-Suche](../rag_common/vector_contract.py). Die Ergebnisvalidierung und die Zugriffe auf Provider, Datenbank und Modelle melden Fehler über Python-Ausnahmen ihrer jeweiligen Schicht. Die Flask-Apps ordnen ihnen an der HTTP-Grenze Problemtypen zu. [rag_common/http_errors.py](../rag_common/http_errors.py) erzeugt daraus RFC-9457-Problemantworten mit stabiler Typ-URI und Request-ID. Das [Fehlerkonzept](8-3-error-handling.md) beschreibt die Regeln für Fehlerantworten im Detail.
 
@@ -154,3 +162,24 @@ Für den RAG-Standardbetrieb muss Ollama `snowflake-arctic-embed2` für Embeddin
 Das Reranker-Image installiert Flask, sentence-transformers und torch und laedt beim Build `cross-encoder/ms-marco-MiniLM-L6-v2` vor. `POST /rerank` akzeptiert optional `model`; ohne Angabe gilt `RERANK_MODEL`. Ein aktiver CrossEncoder wird bei gleicher Auswahl wiederverwendet und bei Modellwechsel ersetzt. Laden und Inferenz sind gemeinsam synchronisiert. Neue Gewichte werden bei Bedarf geladen; Modelle mit erforderlichem Remote-Code werden nicht unterstuetzt (`trust_remote_code=False`). Ladefehler liefern HTTP 503 ohne Fallback. Antworten enthalten das verwendete `model` und `ranked_documents` mit `original_index`, `score` und `text`, absteigend sortiert. Leere Dokumentlisten laden kein Modell. Der Prozess lädt das Defaultmodell beim Start im Hintergrund. Die Health-Endpunkte lesen den Modellzustand unabhängig von der Inferenzsperre.
 
 Alle drei APIs verwenden die [gemeinsamen Health- und Info-Endpunkte](8-3-error-handling.md#gemeinsame-health--und-info-endpunkte).
+
+### 5.3.5 Monitoring
+
+| Baustein | Verantwortung und Schnittstelle |
+|---|---|
+| Instrumentierung der RAG-API | OpenTelemetry misst die gesamte eingehende HTTP-Anfrage. Decorators kapseln die Span-Verwaltung der fachlichen Verarbeitungsschritte. Die Schritte liefern Zwischenergebnisse und fachliche Fehler als Span-Attribute oder Ereignisse. Der HTTP-Transport gibt Trace-Kontext und Versuchskennung weiter, misst einzelne Versuche an Ziele ohne eigene Instrumentierung und erfasst bei Timeouts und Verbindungsfehlern Dauer und Fehlermeldung aus Aufrufersicht. |
+| Instrumentierung der Vector-API und des Rerankers | Die HTTP-Serverinstrumentierung misst die eigenen eingehenden Aufrufe. Trace-Kontext und Versuchskennung ordnen die Server-Spans der RAG-Anfrage und dem jeweiligen Versuch zu. |
+| Tempo | Empfängt die OpenTelemetry-Traces der drei APIs und stellt sie über seine Abfrageschnittstelle für Suche und Aggregation bereit. |
+| Grafana | Fragt Tempo über eine eigene Datenquelle ab. Beobachter suchen Anfragen anhand ihrer ID, untersuchen die Trace-Zeitachse und vergleichen Versuchsreihen in Dashboards. |
+
+Die drei APIs liefern ihre Traces über einen eigenen Exportweg an Tempo. Grafana verwendet die Tempo-Datenquelle für die Auswertung. Dadurch können Monitoring und fachliche API-Verträge unabhängig weiterentwickelt werden. [ADR 9.10](9-architekturentscheidungen.md#910-monitoring-über-strukturierte-ereignisse) · [Podman-Verteilung des Monitorings](7-verteilungssicht.md#76-monitoring-pod)
+
+#### Datenhaltung des Monitorings
+
+| Datenbestand | Zuständigkeit und Nutzung |
+|---|---|
+| Trace-Speicher | Tempo speichert die von den APIs gelieferten Traces in seinem lokalen Speicher. Grafana liest Einzeltraces und aggregierte Daten über die Tempo-Abfrageschnittstelle. |
+| Grafana-Datenbank | Grafana verwaltet in seiner SQLite-Datenbank die in der Oberfläche angelegten Dashboards, Datenquellen und Benutzerkonten. |
+| Konfigurations- und Dashboard-Dateien | Tempo liest seine Konfiguration aus einer Datei. Grafana liest die Provisionierungsdateien für die Tempo-Datenquelle und die Definitionen der vorbereiteten Dashboards. |
+
+Die Zuordnung dieser Datenbestände zu Volumes und Dateieinbindungen beschreibt die [Verteilungssicht](7-verteilungssicht.md#74-persistente-daten-und-lebensdauer).

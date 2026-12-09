@@ -328,6 +328,6 @@ Die HTTP-Serverinstrumentierung misst die gesamte RAG-Anfrage und die eingehende
 
 ### Konsequenzen
 
-- Der lokale Betrieb umfasst Tempo, Grafana und die vorbereiteten Dashboards. Die Nutzung der Dashboards erfolgt über grafische Filter. TraceQL wird für die Pflege und Erweiterung der Abfragen benötigt.
+- Der lokale Betrieb umfasst Tempo, Grafana und die vorbereiteten Dashboards in einem eigenen Monitoring-Pod. Die Nutzung der Dashboards erfolgt über grafische Filter. TraceQL wird für die Pflege und Erweiterung der Abfragen benötigt. [Verteilungssicht](7-verteilungssicht.md#76-monitoring-pod)
 - Für die Einzelfallanalyse werden alle Anfragen erfasst. Die Aufbewahrungsdauer wird bei der Umsetzung festgelegt.
 - Dashboards kennzeichnen die Messperspektive und zählen jeden Aufrufversuch einmal, auch wenn zu einem clientseitigen Timeout ein Server-Span vorliegt.

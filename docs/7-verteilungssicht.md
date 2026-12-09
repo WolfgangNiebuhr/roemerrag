@@ -13,7 +13,7 @@ agent_instructions:
 
 # 7 Verteilungssicht – Römer-RAG
 
-Diese Sicht legt die Soll-Topologie für den lokalen Windows-/WSL-Einzelplatzbetrieb im gemeinsamen Pod und für die isolierte Testumgebung fest. Zuständigkeiten, Laufzeitabläufe und Einrichtung beschreiben die [Bausteinsicht](5-bausteinsicht.md), die [Laufzeitsicht](6-laufzeitsicht.md) und die [Projekt-README](../README.md).
+Diese Sicht legt die Soll-Topologie für den lokalen Windows-/WSL-Einzelplatzbetrieb mit fachlichem Pod und Monitoring-Pod sowie für die isolierte Testumgebung fest. Zuständigkeiten, Laufzeitabläufe und Einrichtung beschreiben die [Bausteinsicht](5-bausteinsicht.md), die [Laufzeitsicht](6-laufzeitsicht.md) und die [Projekt-README](../README.md).
 
 ## 7.1 Infrastruktur und gemeinsamer Pod
 
@@ -23,8 +23,13 @@ Die Wahl des gemeinsamen Pods ist in [Entscheidung 9.9](9-architekturentscheidun
 flowchart TB
     subgraph windows["Windows-Host"]
         cli["PowerShell / Podman-Client / Python-Import / pytest"]
+        browser["Browser"]
         ollama["Ollama-Hintergrund-App · 11434"]
         models[("Ollama-Modelle im Windows-Benutzerprofil")]
+        subgraph project["Projekt-Arbeitsverzeichnis"]
+            tempoconfig["Tempo-Konfiguration"]
+            grafanaconfig["Grafana-Provisionierungsdateien und Dashboard-Definitionen"]
+        end
         subgraph wsl["WSL2 · Podman-Machine"]
             engine["Podman-Engine und Image-Speicher"]
             subgraph pod["Pod vectorpod · gemeinsame Netzwerkumgebung"]
@@ -37,11 +42,29 @@ flowchart TB
                 rag -->|"127.0.0.1:5500"| vector
                 vector -->|"127.0.0.1:5432"| db
             end
+            subgraph monitoring["Monitoring-Pod"]
+                moninfra["Infrastrukturcontainer · Portzuordnung"]
+                grafana["Grafana"]
+                tempo["Tempo"]
+                moninfra --> grafana
+                grafana -->|"Tempo-Abfrage · Loopback"| tempo
+            end
+            rag -->|"OTLP/HTTP"| tempo
+            vector -->|"OTLP/HTTP"| tempo
+            rerank -->|"OTLP/HTTP"| tempo
             volume[("Named Volume pgvector-data")]
+            tempovolume[("Named Volume tempo-data")]
+            grafanavolume[("Named Volume grafana-data")]
             db --- volume
+            tempo ---|"/var/tempo"| tempovolume
+            grafana ---|"/var/lib/grafana"| grafanavolume
             engine -. verwaltet .-> pod
+            engine -. verwaltet .-> monitoring
         end
         cli -->|"Podman-Befehle"| engine
+        browser -->|"Windows-Loopback"| moninfra
+        tempoconfig -->|"schreibgeschützt eingebunden"| tempo
+        grafanaconfig -->|"schreibgeschützt eingebunden"| grafana
         cli -->|"127.0.0.1:5600 / 5500"| infra
         cli -->|"127.0.0.1:5432"| infra
         cli -->|"127.0.0.1:5000"| infra
@@ -65,6 +88,8 @@ Der Standardaufbau benötigt keine GPU. Der optionale Reranker läuft im selben 
 | `vector-api` | `localhost/vectorapi:local`, [Dockerfile.api](../Vector/Dockerfile.api) | In `vectorpod`; `DB_HOST=127.0.0.1`, `DB_PORT=5432`, weitere Zugangsdaten über Umgebungsvariablen. |
 | `rag-api` | `localhost/rag-api:local`, [Dockerfile](../rag/Dockerfile) | Im gemeinsamen Aufbau in `vectorpod`; `VECTOR_API_URL=http://127.0.0.1:5500/search`. Ollama-Adresse automatisch oder über `OLLAMA_BASE_URL`. |
 | `reranker`, optional | `localhost/reranker:local`, [Dockerfile](../reranker/Dockerfile) | In `vectorpod`. Das Standardmodell `cross-encoder/ms-marco-MiniLM-L6-v2` wird beim Build heruntergeladen. |
+| `tempo` | `docker.io/grafana/tempo`, [offizielles Tempo-Image](https://grafana.com/docs/tempo/latest/docker-example/) | Im [Monitoring-Pod](#76-monitoring-pod). |
+| `grafana` | `docker.io/grafana/grafana`, [offizielles Grafana-OSS-Image](https://grafana.com/docs/grafana/latest/setup-grafana/installation/docker/) | Im [Monitoring-Pod](#76-monitoring-pod). |
 | Ollama | Installierte Windows-App | Außerhalb von WSL/Containern; persistente Benutzervariable `OLLAMA_HOST=0.0.0.0:11434`. |
 | Dokumentimport | Python-Dateien im Repository | Auf Windows, mit HTTP-Zugriff auf Ollama und die veröffentlichte Vector-API. |
 | Abfrage- und Analysewerkzeuge | Python-Dateien im Repository | Auf Windows, mit HTTP-Zugriff auf die veröffentlichte RAG-API. |
@@ -77,17 +102,20 @@ Die Vector-API muss vor PostgreSQL starten können. Bis zur Datenbankbereitschaf
 
 ## 7.3 Ports und Netzwerkgrenzen
 
-Die Tabelle legt die internen Dienstports und die veröffentlichten Windows-Hostports im gemeinsamen Aufbau fest. Die Hostports werden am Pod veröffentlicht. [Startbefehle mit Portzuordnungen](../README.md#vector-datenbank-und-api-starten)
+Die Tabelle legt die internen Dienstports und die veröffentlichten Windows-Hostports fest. Hostports werden am jeweiligen Pod veröffentlicht. [Startbefehle für den fachlichen Stack](../README.md#vector-datenbank-und-api-starten)
 
-| Dienst | Port des Dienstes | Hostport im gemeinsamen Aufbau | Nutzung |
+| Dienst | Port des Dienstes | Veröffentlichter Windows-Hostport | Nutzung |
 |---|---|---|---|
 | PostgreSQL | 5432/TCP | 5432, am Pod veröffentlicht | Windows-Clients verbinden sich über `127.0.0.1:5432` auf dem Host. Die Vector-API verwendet dieselbe Adresse innerhalb des Pods. |
 | Vector-API | 5500/TCP | 5500, am Pod veröffentlicht | Dokumentimport vom Host. RAG im selben Pod nutzt intern Port 5500. |
 | RAG-API | 5600/TCP | 5600, am Pod veröffentlicht | Abfrage- und Analysewerkzeuge auf dem Host verwenden `http://127.0.0.1:5600`. |
 | Reranker | 5000/TCP | 5000, am Pod veröffentlicht | Optionaler Dienst mit `/actuator/health`, `/actuator/info` und `/rerank`. |
+| Grafana-Weboberfläche | 3000/TCP | 3000, am Monitoring-Pod an `127.0.0.1` gebunden | Browserzugriff vom Windows-Host. [Grafana-Containerdokumentation](https://grafana.com/docs/grafana/latest/setup-grafana/installation/docker/) |
+| Tempo-Abfrage | 3200/TCP | Kein Hostport | Grafana fragt Tempo innerhalb des Monitoring-Pods über `http://127.0.0.1:3200` ab. [Tempo-Containerdokumentation](https://grafana.com/docs/tempo/latest/docker-example/) |
+| Tempo-Trace-Empfang | 4318/TCP | Kein Hostport | Die instrumentierten APIs in `vectorpod` exportieren Traces per OTLP/HTTP über das gemeinsame interne Podman-Netz zum Monitoring-Pod. [Tempo-Containerdokumentation](https://grafana.com/docs/tempo/latest/docker-example/) |
 | Windows-Ollama | 11434/TCP | Kein Podman-Mapping | Windows-Aufrufe über `localhost`; Container über erreichbare Windows-Adresse. |
 
-Alle veröffentlichten Hostports des Projektstacks müssen am Pod `vectorpod` an `127.0.0.1` gebunden sein. Ollama muss für die vorgesehenen Aufrufer auf dem Host und im Container erreichbar sein. Für seine Netzwerkfreigaben ist der Betreiber des Modelldienstes zuständig.
+Die veröffentlichten Hostports der Container in `vectorpod` müssen an diesem Pod an `127.0.0.1` gebunden sein. Ollama muss für die vorgesehenen Aufrufer auf dem Host und im Container erreichbar sein. Für seine Netzwerkfreigaben ist der Betreiber des Modelldienstes zuständig.
 
 Für Ollama kann die RAG-API einen erreichbaren Endpunkt ermitteln oder eine explizite `OLLAMA_BASE_URL` verwenden. Die Adresse der Vector-API wird über `VECTOR_API_URL` konfiguriert. Die [Laufzeitsicht](6-laufzeitsicht.md#63-ollama-endpunkt-ermitteln) beschreibt die Endpunktauswahl.
 
@@ -100,6 +128,9 @@ Für Ollama kann die RAG-API einen erreichbaren Endpunkt ermitteln oder eine exp
 | Reranker-Standardmodell | Modellcache im gebauten Reranker-Image | Im selben Image erneut verfügbar; der README-Start richtet kein eigenes Modellvolume ein. Zusätzliche Laufzeitdownloads können im Containerdateisystem liegen. |
 | RAG- und Vector-API-Code | Images bzw. daraus erzeugte Container | Keine eigenen Datenvolumes im dokumentierten Start; Datenzugriffe gehen an PostgreSQL. |
 | Importquelldateien und Zwischenartefakte | Windows-Dateisystem, gemäß Eingabe- und Ausgabepfaden des Imports | Unabhängig von Podman-Volumes. |
+| Tempo-Traces | Named Volume `tempo-data`, siehe [Kapitel 7.6](#76-monitoring-pod). | Persistierte Traces bleiben innerhalb der Aufbewahrungsdauer bei erneuter Einbindung des Volumes verfügbar. |
+| Grafana-Daten | Named Volume `grafana-data`, siehe [Kapitel 7.6](#76-monitoring-pod). | Die gespeicherten Daten bleiben bei erneuter Einbindung des Volumes erhalten. |
+| Monitoring-Konfiguration und Dashboard-Dateien | Projekt-Arbeitsverzeichnis, siehe [Kapitel 7.6](#76-monitoring-pod). | Die Dateien bleiben im Arbeitsverzeichnis erhalten und werden erneut eingebunden. |
 
 `init.sql` darf nur bei der Initialisierung eines leeren PostgreSQL-Datenverzeichnisses ausgeführt werden. Bestehende Datenvolumes sind bei Pod-Neuaufbau und Containerwechsel zu erhalten und wieder einzubinden. Schemaänderungen an Bestandsdaten benötigen einen eigenen Migrationsweg mit Datensicherung. [Such- und Speicherregeln](5-bausteinsicht.md#regeln-für-speicherung-und-suche) · [Datenbankschema und Wiederherstellung](../README.md#datenbankschema-und-wiederherstellung)
 
@@ -119,3 +150,18 @@ Die pytest-Fixture muss pro Sitzung einen separaten Pod `rag-test-<id>`, ein Vol
 Die Fixture liest die zugewiesenen Hostports am Infrastrukturcontainer aus. Deshalb können Teststack und regulärer Stack mit ihren festen Ports parallel laufen. Testdaten werden nur in der Testdatenbank gespeichert. Ollama-Rechenleistung und Modellzustand werden gemeinsam genutzt; Tests können daher die Laufzeiten regulärer Modellanfragen beeinflussen.
 
 Nach dem Lauf werden die eigenen Container, der Pod, das Testvolume und die Test-Image-Tags entfernt. `--keep-podman` erhält diese Ressourcen zur Diagnose. Bestehende Betriebscontainer und Datenvolumes werden nicht zum Testziel umgewidmet. Optionen und fachliche Testgrenzen stehen im [Testkonzept](8-1-testkonzept.md).
+
+## 7.6 Monitoring-Pod
+
+In der lokalen Podman-Machine laufen Tempo und Grafana als separate Container im gemeinsamen Monitoring-Pod. RAG-API, Vector-API und optionaler Reranker laufen in `vectorpod`. Der Monitoring-Pod kann unabhängig von `vectorpod` gestartet und gestoppt werden.
+
+| Container im Monitoring-Pod | Persistentes Podman-Volume | Schreibgeschützte Dateieinbindung aus dem Projekt-Arbeitsverzeichnis |
+|---|---|---|
+| Tempo | `tempo-data` unter `/var/tempo` | Tempo-Konfiguration |
+| Grafana | `grafana-data` unter `/var/lib/grafana` | Provisionierungsdateien für die Tempo-Datenquelle und Definitionen der vorbereiteten Dashboards |
+
+Die beiden Named Volumes liegen in der Podman-Machine und werden bei einer Neuerstellung wieder in den jeweiligen Container eingebunden. [Datenerhalt bei Container-Neuerstellung](#74-persistente-daten-und-lebensdauer)
+
+Beide Pods sind für den Trace-Export an ein gemeinsames internes Podman-Netz angeschlossen. Grafana erreicht Tempo über den Loopback des Monitoring-Pods. Der Windows-Host erreicht die Grafana-Oberfläche über den dort veröffentlichten Loopback-Port. [Ports und Netzwerkgrenzen](#73-ports-und-netzwerkgrenzen)
+
+Zuständigkeiten und Datenhaltung beschreibt [Kapitel 5.3.5](5-bausteinsicht.md#535-monitoring).
