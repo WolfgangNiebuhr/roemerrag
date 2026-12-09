@@ -149,6 +149,8 @@ Die pytest-Fixture muss pro Sitzung einen separaten Pod `rag-test-<id>`, ein Vol
 
 Die Fixture liest die zugewiesenen Hostports am Infrastrukturcontainer aus. Deshalb können Teststack und regulärer Stack mit ihren festen Ports parallel laufen. Testdaten werden nur in der Testdatenbank gespeichert. Ollama-Rechenleistung und Modellzustand werden gemeinsam genutzt; Tests können daher die Laufzeiten regulärer Modellanfragen beeinflussen.
 
+Mit aktiviertem Test-Monitoring hängt der isolierte Test-Pod zusätzlich am Netz `rag-monitoring` und exportiert seine Traces an den vorhandenen Monitoring-Pod. Der Testlauf verwendet eine eigene Datenbank. Die Monitoring-Container und ihre Volumes bleiben außerhalb des Lebenszyklus der Test-Fixture. [Testlauf mit Monitoring](../README.md#monitoring-pod-starten)
+
 Nach dem Lauf werden die eigenen Container, der Pod, das Testvolume und die Test-Image-Tags entfernt. `--keep-podman` erhält diese Ressourcen zur Diagnose. Bestehende Betriebscontainer und Datenvolumes werden nicht zum Testziel umgewidmet. Optionen und fachliche Testgrenzen stehen im [Testkonzept](8-1-testkonzept.md).
 
 ## 7.6 Monitoring-Pod

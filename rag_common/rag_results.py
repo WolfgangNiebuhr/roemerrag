@@ -1,9 +1,10 @@
 import math
 
 from rag_common.chunk_text import has_chunk_text
+from rag_common.monitoring import SafeMonitoringError
 
 
-class InvalidResults(ValueError):
+class InvalidResults(ValueError, SafeMonitoringError):
     """The supplied results do not have the expected chunk structure."""
 
 

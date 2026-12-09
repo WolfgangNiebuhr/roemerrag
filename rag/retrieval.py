@@ -1,5 +1,6 @@
 import math
 import os
+from rag_common.monitoring import traced_step
 
 from rag_common.rag_results import usable_hits, validate_results
 from rag_common.vector_contract import VectorInputError, parse_vector
@@ -11,6 +12,7 @@ VECTOR_API_URL = os.environ.get("VECTOR_API_URL", "http://host.containers.intern
 NUM_RESULTS = 5
 
 
+@traced_step("rag.retrieval", lambda hits: {"rag.retrieval.hit_count": len(hits)})
 def retrieve_hits(embedding, embedding_set_id, metric, num_results, *, include_vector=False, post=upstream_post):
     """Führt eine Suche über die Vektor-API aus und liefert Treffer mit nutzbarem Text."""
     payload = {

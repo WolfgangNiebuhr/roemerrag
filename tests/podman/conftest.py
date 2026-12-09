@@ -67,6 +67,11 @@ def podman_stack(request):
     volume_created = False
     pod_created = False
     candidate_images = json.loads(os.environ.get("RAG_TEST_API_IMAGES", "{}"))
+    monitoring = os.environ.get("RAG_TEST_MONITORING") == "1"
+    trace_export = (
+        ["-e", "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://rag-tempo:4318/v1/traces"]
+        if monitoring else []
+    )
 
     def build(tag, dockerfile, context):
         if candidate_images and context == ".":
@@ -94,7 +99,8 @@ def podman_stack(request):
             publish.extend(["-p", "127.0.0.1::5600"])
         if include_reranker:
             publish.extend(["-p", "127.0.0.1::5000"])
-        _run("pod", "create", "--name", pod, *publish)
+        networks = ["--network", "rag-monitoring"] if monitoring else []
+        _run("pod", "create", "--name", pod, *networks, *publish)
         pod_created = True
         containers.append(db)
         _run("run", "-d", "--name", db, "--pod", pod,
@@ -129,18 +135,19 @@ def podman_stack(request):
 
         _run("run", "-d", "--name", vector, "--pod", pod,
              "-e", "DB_HOST=127.0.0.1", "-e", "DB_PORT=5432", "-e", "DB_USER=admin",
-             "-e", "DB_PASSWORD=admin", "-e", "POSTGRES_DB=vector_db", vector_image)
+             "-e", "DB_PASSWORD=admin", "-e", "POSTGRES_DB=vector_db", *trace_export, vector_image)
         containers.append(vector)
         if include_rag:
             name = f"rag-test-app-{test_id}"
             _run("run", "-d", "--name", name, "--pod", pod,
                  "-e", "VECTOR_API_URL=http://127.0.0.1:5500/search",
                  "-e", "RERANKER_URL=http://127.0.0.1:5000/rerank",
-                 "-e", "OLLAMA_BASE_URL=" + os.environ.get("OLLAMA_CONTAINER_URL", ""), rag_image)
+                 "-e", "OLLAMA_BASE_URL=" + os.environ.get("OLLAMA_CONTAINER_URL", ""),
+                 *trace_export, rag_image)
             containers.append(name)
         if include_reranker:
             name = f"rag-test-reranker-{test_id}"
-            _run("run", "-d", "--name", name, "--pod", pod, reranker_image)
+            _run("run", "-d", "--name", name, "--pod", pod, *trace_export, reranker_image)
             containers.append(name)
 
         _wait_health_ready(f"http://127.0.0.1:{vector_port}")

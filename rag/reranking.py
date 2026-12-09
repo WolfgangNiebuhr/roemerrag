@@ -3,11 +3,13 @@ import os
 import time
 
 from .transport import InvalidProviderResponse, ProviderUnavailable, upstream_post
+from rag_common.monitoring import traced_step
 
 RERANKER_URL = os.getenv("RERANKER_URL", "http://host.containers.internal:5000/rerank")
 RERANKER_MODEL = os.getenv("RERANK_MODEL", "cross-encoder/ms-marco-MiniLM-L6-v2")
 
 
+@traced_step("rag.reranking", lambda hits: {"rag.reranking.selected_count": len(hits)})
 def rerank_results(query, results, model, top_k, with_scores=False, *, post=upstream_post):
     response = post(RERANKER_URL, {
         "model": model, "query": query,

@@ -16,10 +16,12 @@ from rag_common.http_errors import (
     boolean_field, install, invalid_request, json_object, problem_response, text_field, validating_request,
 )
 from rag_common.rag_results import InvalidResults, validate_results
+from rag_common.monitoring import install_monitoring
 from rag_common.vector_contract import VECTOR_DIMENSIONS, VectorInputError, parse_search_options, parse_vector
 
 app = Flask(__name__)
 install(app, default_stage="processing")
+install_monitoring(app, "rag-api")
 
 install_actuator(app, info=lambda: {"configuredModels": {
     "embedding": embedding.EMBEDDING_MODEL_NAME,

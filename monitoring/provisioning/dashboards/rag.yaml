@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: RAG-Monitoring
+    folder: RAG
+    type: file
+    options:
+      path: /var/lib/rag-dashboards

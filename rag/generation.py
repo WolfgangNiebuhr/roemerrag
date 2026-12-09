@@ -1,4 +1,5 @@
 from string import Formatter
+from rag_common.monitoring import traced_step
 
 from rag_common.rag_results import generation_metrics, usable_hits
 
@@ -7,6 +8,7 @@ from .ollama_endpoint import resolve_ollama_base_url
 from .transport import InvalidProviderResponse, ProviderUnavailable, upstream_post
 
 
+@traced_step("rag.generation")
 def generate_answer(context, question, model=None, system_prompt=None, user_prompt=None, *, post=upstream_post):
     system_prompt = system_prompt or (
         "Du bist ein Experte für römische Geschichte. Beantworte Fragen nur basierend auf den "

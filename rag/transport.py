@@ -2,8 +2,11 @@ import logging
 import os
 import random
 import time
+from urllib.parse import urlsplit
 
 import requests
+
+from rag_common.monitoring import SafeMonitoringError, outgoing_attempt, record_http_result, record_transport_failure
 
 logger = logging.getLogger(__name__)
 
@@ -14,23 +17,33 @@ READ_TIMEOUTS = {name: float(os.getenv("RAG_" + name.upper() + "_TIMEOUT", str(d
                                        ("reranking", 600), ("generation", 600))}
 
 
-class ProviderUnavailable(RuntimeError):
+class ProviderUnavailable(RuntimeError, SafeMonitoringError):
     """A provider call could not complete successfully."""
 
 
-class InvalidProviderResponse(ValueError):
+class InvalidProviderResponse(ValueError, SafeMonitoringError):
     """A provider returned data that does not meet its response contract."""
 
 
 def upstream_post(url, payload, stage, *, request_id=None):
     attempts = 1 if stage == "generation" else 2
+    target = {"retrieval": "vector-api", "reranking": "reranker"}.get(stage, "ollama")
+    route = urlsplit(url).path
     for attempt in range(attempts):
         started_at = time.perf_counter()
         try:
-            response = requests.post(url, json=payload,
-                timeout=(CONNECT_TIMEOUT, READ_TIMEOUTS[stage]),
-                headers={"X-Request-ID": request_id} if request_id else {})
-            return response
+            with outgoing_attempt("POST", route, target) as (headers, span):
+                if request_id:
+                    headers["X-Request-ID"] = request_id
+                try:
+                    response = requests.post(url, json=payload,
+                        timeout=(CONNECT_TIMEOUT, READ_TIMEOUTS[stage]), headers=headers)
+                except (requests.Timeout, requests.ConnectionError) as exc:
+                    record_transport_failure(span, headers, target, attempt + 1,
+                                             time.perf_counter() - started_at, exc)
+                    raise
+                record_http_result(span, response.status_code)
+                return response
         except (requests.Timeout, requests.ConnectionError) as exc:
             if attempt + 1 == attempts:
                 raise ProviderUnavailable(stage + " is unavailable.") from exc

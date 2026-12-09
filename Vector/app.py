@@ -7,6 +7,7 @@ from rag_common.http_errors import (
 )
 from rag_common.vector_contract import VECTOR_DIMENSIONS, VectorInputError, parse_search_options, parse_vector
 from rag_common.health import install_actuator
+from rag_common.monitoring import install_monitoring
 from flask import Flask, request, jsonify
 
 if __package__:
@@ -16,6 +17,7 @@ else:
 
 app = Flask(__name__)
 install(app, default_stage="storage")
+install_monitoring(app, "vector-api")
 
 
 @app.errorhandler(vector_business.DatabaseUnavailable)

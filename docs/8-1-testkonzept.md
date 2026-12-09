@@ -23,6 +23,7 @@ Dieses Kapitel legt fest, welche Prüfungen Import, Datenhaltung, Schnittstellen
 | Podman-Standardintegration | Image-Build, PostgreSQL/pgvector, Vector-API, Importfehler und Backup-Wiederherstellung | Gestartete Podman-Machine |
 | Optionale Integration | RAG-HTTP, Reranker-Modellwahl und echte Ollama-Embeddings beziehungsweise Keyword-Anreicherung | Dienste und Modelle gemäß gewählter Testgruppe |
 | Ende zu Ende | Kleinkorpus, Retrieval, Generierung und Evaluation mit echten Modellen | RAG-Testcontainer und Host-Ollama, für Reranking zusätzlich der Reranker |
+| Monitoring-Regression | Eindeutige Grafana-Zeilen je Versuch, Timeout-Dauer aus Sicht der RAG-API und bereinigte Fehlerbeschreibungen im Trace | Vorhandener Monitoring-Pod, Chromium-Browser und Grafana-Zugang. [Expliziter Testaufruf](../README.md#monitoring-regressionstest-ausführen) |
 
 Ausführung aus dem Projektstamm:
 
@@ -52,6 +53,8 @@ Containerbasierte Tests verwenden pro Sitzung einen isolierten Pod mit eigener D
 Podman vergibt dynamische Hostports für die APIs. Die Fixture liest sie am Infrastrukturcontainer aus. PostgreSQL benötigt keinen Hostport. Die RAG-API verwendet innerhalb des Test-Pods `VECTOR_API_URL=http://127.0.0.1:5500/search`. `tests/unit/test_podman_stack_config.py` prüft diese Konfiguration containerfrei. Die Fixture gibt bei Startproblemen Containerstatus und Logs aus.
 
 Ollama ist ein externer, mit dem regulären Betrieb geteilter Host-Dienst. Der eigenständige Embedding-Test benötigt weder Pod noch Testvolume. Für RAG-E2E muss der Modellserver vom Host und aus dem Container erreichbar sein. Die Fixture prüft die benötigten Modelle und berücksichtigt `OLLAMA_HOST_URL` und `OLLAMA_CONTAINER_URL`. Die automatische Ermittlung und ihre WSL-Gateway-, Cache- und Fehlerpfade prüft `tests/unit/test_ollama_endpoint.py`.
+
+Der separat aufgerufene Monitoring-Regressionstest verwendet einen eigenen RAG-Testcontainer mit kontrollierten HTTP-Upstreams und ein temporäres Browserprofil. Er liest Dashboard und Traces über den vorhandenen Monitoring-Pod. Seine eigenen Traces bleiben nach dem Test gemäß der konfigurierten Aufbewahrungsdauer verfügbar.
 
 ## Automatisierte Prüffälle
 

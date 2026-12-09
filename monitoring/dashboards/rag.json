@@ -1,0 +1,240 @@
+{
+  "uid": "rag-monitoring",
+  "title": "RAG-Monitoring",
+  "schemaVersion": 41,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "RAG-Anfragedauer",
+      "datasource": {
+        "type": "tempo",
+        "uid": "rag-tempo"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "traceql",
+          "query": "{ resource.service.name = \"rag-api\" && name = \"POST /process\" } | quantile_over_time(duration, 0.95)",
+          "tableType": "traces"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "table",
+      "title": "HTTP-Aufrufversuche",
+      "datasource": {
+        "type": "tempo",
+        "uid": "rag-tempo"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Dauer"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ns"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "traceql",
+          "tableType": "spans",
+          "limit": 1000,
+          "spss": 100,
+          "query": "{ span.rag.attempt.id != nil && span.rag.attempt.perspective != nil } | select(span.rag.attempt.id, span.rag.attempt.perspective, span.rag.target, span.error.message)"
+        }
+      ],
+      "description": "Je Versuchs-ID eine Zeile. Bei Transportfehlern hat die Messung der RAG-API Vorrang. Die Zeitraumauswahl und das Suchlimit begrenzen die angezeigten Versuche.",
+      "options": {
+        "showHeader": true,
+        "footer": {
+          "show": true,
+          "reducer": [
+            "count"
+          ],
+          "fields": [
+            "Versuchs-ID"
+          ]
+        }
+      },
+      "transformations": [
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "rag.attempt.perspective",
+                "desc": false
+              }
+            ]
+          }
+        },
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "rag.attempt.id": {
+                "operation": "groupby",
+                "aggregations": []
+              },
+              "rag.target": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "firstNotNull"
+                ]
+              },
+              "rag.attempt.perspective": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "firstNotNull"
+                ]
+              },
+              "error.message": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "firstNotNull"
+                ]
+              },
+              "Start time": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "firstNotNull"
+                ]
+              },
+              "Duration": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "firstNotNull"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "rag.target (firstNotNull)": 1,
+              "rag.attempt.perspective (firstNotNull)": 3,
+              "error.message (firstNotNull)": 4,
+              "rag.attempt.id": 5,
+              "Start time (firstNotNull)": 0,
+              "Duration (firstNotNull)": 2
+            },
+            "renameByName": {
+              "rag.target (firstNotNull)": "Ziel",
+              "rag.attempt.perspective (firstNotNull)": "Messperspektive",
+              "error.message (firstNotNull)": "Fehler",
+              "rag.attempt.id": "Versuchs-ID",
+              "Start time (firstNotNull)": "Zeit",
+              "Duration (firstNotNull)": "Dauer"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Zeit",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Retrieval-Aufrufe nach Trefferzahl",
+      "datasource": {
+        "type": "tempo",
+        "uid": "rag-tempo"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "traceql",
+          "query": "{ span.rag.retrieval.hit_count >= 0 } | count_over_time() by (span.rag.retrieval.hit_count)",
+          "tableType": "traces"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Reranking-Aufrufe nach Trefferzahl",
+      "datasource": {
+        "type": "tempo",
+        "uid": "rag-tempo"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "traceql",
+          "query": "{ span.rag.reranking.selected_count >= 0 } | count_over_time() by (span.rag.reranking.selected_count)",
+          "tableType": "traces"
+        }
+      ]
+    }
+  ]
+}

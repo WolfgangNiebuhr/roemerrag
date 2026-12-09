@@ -17,6 +17,30 @@ Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge fo
 
 ## 2026-12-09
 
+### Vollständigen Monitoring-Regressionstest bestätigt
+
+Der Nutzer führte `python -m pytest -c tests/pytest.ini tests/podman/monitoring_regression.py` mit dem bestehenden Monitoring-Pod aus. Alle drei Prüfungen bestanden in 50,86 Sekunden. Damit ist auch die zuvor ausstehende Prüfung der Grafana-Tabelle bestätigt.
+
+### Automatisierten Monitoring-Regressionstest ergänzt
+
+Der separat aufrufbare Pytest-Lauf verwendet einen isolierten RAG-Container mit kontrollierten HTTP-Upstreams und den bestehenden Monitoring-Pod. Er prüft Versuchskennungen und Laufzeiten im Tempo-Trace, die gerenderte Grafana-Tabelle und bereinigte Provider-Fehler. Beide Trace-Prüfungen bestanden. Grafana wies den verfügbaren Zugang mit HTTP 401 zurück, sodass die Dashboard-Prüfung mit einem gültigen Zugang noch aussteht. Die reguläre Podman-Testsammlung enthält weiterhin 22 Tests.
+
+### Versuche und Fehler gemäß ADR 9.10 ausgewertet
+
+Grafana gruppiert HTTP-Spans nach Versuchskennung und verwendet bei Transportfehlern die Dauer aus Sicht der RAG-API. Verarbeitungsspans dokumentieren bereinigte Fehlermeldungen. Im isolierten Test mit dem bestehenden Monitoring-Pod zeigte Grafana drei Aufrufversuche aus fünf Spans. Die zwei Timeout-Zeilen zeigten 251,08 ms und 251,33 ms aus Aufrufersicht. Fehlgeschlagene JSON-Validierung lieferte eine bereinigte Beschreibung im Span. Der absichtlich enthaltene Provider-Rohtext erschien im Trace nicht. Alle 389 Unit-Tests und 22 Podman-Integrationstests bestanden.
+
+Die drei geprüften API-Images wurden im lokalen Stack eingesetzt. Die Rollout-Prüfung bestätigte 21.616 Chunks in fünf Embedding-Sets und eine RAG-Antwort mit zwei Treffern nach dem Reranking. Die Datenbank blieb während des Rollouts in Betrieb.
+
+### ADR 9.10 angenommen und Monitoring abgeglichen
+
+BEO-01 bis BEO-03 wurden anhand der in Tempo gespeicherten Traces über Grafanas Datenquelle erneut geprüft. Ein zusätzlicher isolierter Lauf bestätigte, dass zwei clientseitige Timeouts ihren später erfolgreich abgeschlossenen Server-Spans über die Versuchskennungen zugeordnet werden können. Der Test nutzte den bestehenden Monitoring-Pod. Die Dashboard-Abfragen werten diese Zuordnung und die Dauer aus Aufrufersicht bei Timeouts noch nicht aus. Fachlich erkannte Fehler tragen am Verarbeitungsspan den Ausnahmetyp, jedoch keine bereinigte Fehlerbeschreibung. Diff und Podman-Topologie wurden geprüft. Die vollständigen Unit- und Integrationssuiten wurden für den Architekturabgleich nicht erneut ausgeführt.
+
+### OpenTelemetry, Tempo und Grafana lokal bereitgestellt
+
+Der Monitoring-Pod nutzt persistenten Speicher für Tempo und Grafana. Die drei API-Images erfassen HTTP-Spans, und die RAG-API ergänzt Spans für Verarbeitungsschritte, Ollama-Aufrufe und Fehlerereignisse je Versuch. Das README beschreibt Einrichtung, Trace-Suche und die Wiederverwendung des Monitoring-Pods bei Tests. Der fachliche Pod wurde an das gemeinsame Bridge-Netz angeschlossen und unter Wiederverwendung von `pgvector-data` neu erstellt. Der Bestand blieb bei 21.616 Chunks. Die Ollama-Adresse wurde für den Betrieb im Bridge-Netz explizit gesetzt.
+
+Alle 389 Unit-Tests und nach Angabe der erreichbaren Ollama-Container-URL alle 22 Podman-Integrationstests mit RAG, Reranker und Ollama bestanden. Der isolierte Teststack nutzte den bestehenden Monitoring-Pod. Über Grafanas Tempo-Datenquelle wurden die Span-Hierarchie einer Hannibal-Anfrage mit Reranking, ein Trace ohne Kontext und zwei getrennte Timeout-Ereignisse geprüft. Alle vier Dashboard-Panels lieferten Daten über Grafanas Abfrageschnittstelle. PowerShell-Syntax, Dashboard-JSON und Diff wurden geprüft.
+
 ### Unabhängigen Span-Export im Timeout-Diagramm dargestellt
 
 Kapitel 6.1 zeigt, dass die Vector-API für jeden erreichten Suchversuch ihren Server-Span beim Abschluss des Aufrufs exportiert. Der parallele Zweig verdeutlicht die Unabhängigkeit von Timeout und Wiederholung in der RAG-API. Der Diff wurde geprüft. Für die Dokumentationsänderung wurden keine Anwendungstests ausgeführt.

@@ -3,6 +3,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from rag_common.http_errors import Problem, install, invalid_request, json_object, text_field, validating_request
 from rag_common.health import DOWN, OUT_OF_SERVICE, UP, install_actuator
+from rag_common.monitoring import install_monitoring
 from flask import Flask, jsonify
 import os
 import logging
@@ -13,6 +14,7 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(
 
 app = Flask(__name__)
 install(app, default_stage="reranking")
+install_monitoring(app, "reranker")
 
 MODEL_NAME = os.getenv("RERANK_MODEL", "cross-encoder/ms-marco-MiniLM-L6-v2")
 MODEL = None

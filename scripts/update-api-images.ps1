@@ -4,7 +4,8 @@ param(
     [switch]$TestOnly,
     [Parameter(Mandatory, ParameterSetName = 'Deploy')]
     [ValidatePattern('\A(?:[0-9a-f]{12}|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}-[0-9]{2}-[0-9]{2}\.[0-9]{3}Z)\z')]
-    [string]$DeployTested
+    [string]$DeployTested,
+    [switch]$Monitoring
 )
 
 $ErrorActionPreference = 'Stop'
@@ -104,6 +105,7 @@ $mutex = New-Object System.Threading.Mutex($false, 'Local\RoemerRagApiImageUpdat
 $locked = $false
 $report = $null
 $previousTestImages = $env:RAG_TEST_API_IMAGES
+$previousTestMonitoring = $env:RAG_TEST_MONITORING
 $previousPytestOptions = $env:PYTEST_ADDOPTS
 Push-Location (Join-Path $PSScriptRoot '..')
 try {
@@ -156,6 +158,9 @@ try {
         $arguments = @($command[2..($imageIndex - 1)])
         $arguments[$nameIndex - 1] = $service.Candidate
         $service.CreateOptions = @($arguments | Where-Object { $_ -notin @('-d', '--detach') })
+        if ($Monitoring -and -not ($service.CreateOptions -match 'OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=')) {
+            $service.CreateOptions += '-e', 'OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://rag-tempo:4318/v1/traces'
+        }
         $service.Command = @()
         if ($imageIndex -lt ($command.Count - 1)) {
             $service.Command = @($command[($imageIndex + 1)..($command.Count - 1)])
@@ -199,6 +204,7 @@ try {
         }
         if ($excluded.Count) { $testOptions += '-m', ($excluded -join ' and ') }
         $env:RAG_TEST_API_IMAGES = ConvertTo-Json -InputObject $images -Compress
+        if ($Monitoring) { $env:RAG_TEST_MONITORING = '1' }
         $env:PYTEST_ADDOPTS = ''
         & python -B -m pytest -c tests/pytest.ini tests/podman "--junitxml=$report" @testOptions
         if ($LASTEXITCODE -ne 0) { throw 'Integration tests failed.' }
@@ -283,6 +289,7 @@ try {
     }
 } finally {
     $env:RAG_TEST_API_IMAGES = $previousTestImages
+    $env:RAG_TEST_MONITORING = $previousTestMonitoring
     $env:PYTEST_ADDOPTS = $previousPytestOptions
     if ($report -and (Test-Path -LiteralPath $report)) { Remove-Item -LiteralPath $report }
     Pop-Location

@@ -306,7 +306,7 @@ PostgreSQL/pgvector, Vector-API, RAG-API und der optionale Reranker laufen als e
 
 ### Status
 
-Vorgeschlagen am 08.12.2026.
+Angenommen am 09.12.2026. Vorgeschlagen am 08.12.2026.
 
 ### Kontext
 

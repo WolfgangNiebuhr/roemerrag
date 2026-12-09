@@ -7,6 +7,10 @@ import os
 from pathlib import Path
 import socket
 import urllib.request
+from urllib.error import HTTPError
+import time
+
+from rag_common.monitoring import outgoing_attempt, record_http_result, record_transport_failure
 
 
 DEFAULT_URL = "http://host.containers.internal:11434"
@@ -14,6 +18,8 @@ DEFAULT_URL = "http://host.containers.internal:11434"
 
 class OllamaResolutionError(RuntimeError):
     """Automatic discovery found no usable Ollama endpoint."""
+
+    monitoring_description = "No Ollama endpoint returned a valid model list."
 
 
 def wsl_gateways():
@@ -41,10 +47,23 @@ def resolve_ollama_base_url():
     errors = []
     # These are local connections; do not send gateway probes to an HTTP proxy.
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    for base_url in dict.fromkeys(candidates):
+    for attempt, base_url in enumerate(dict.fromkeys(candidates), 1):
         try:
-            with opener.open(base_url + "/api/tags", timeout=3) as response:
-                payload = json.load(response)
+            started_at = time.perf_counter()
+            with outgoing_attempt("GET", "/api/tags", "ollama") as (headers, span):
+                request = urllib.request.Request(base_url + "/api/tags", headers=headers) if headers else base_url + "/api/tags"
+                try:
+                    with opener.open(request, timeout=3) as response:
+                        if span is not None:
+                            record_http_result(span, response.status)
+                        payload = json.load(response)
+                except HTTPError as exc:
+                    record_http_result(span, exc.code)
+                    raise
+                except (OSError, HTTPException) as exc:
+                    record_transport_failure(span, headers, "ollama", attempt,
+                                             time.perf_counter() - started_at, exc)
+                    raise
             if not isinstance(payload, dict) or not isinstance(payload.get("models"), list):
                 raise ValueError("response is not an Ollama model list")
             return base_url

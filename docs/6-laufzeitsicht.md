@@ -168,7 +168,7 @@ sequenceDiagram
 
 Die Timeout-Ereignisse liegen am Retrieval-Span. Ihre Dauer wird aus Aufrufersicht gemessen. Der HTTP-Server-Span der RAG-API umfasst beide Versuche und die Wartezeit dazwischen. Die Vector-API exportiert ihren Server-Span beim Abschluss des jeweiligen Aufrufs, unabhängig vom Timeout und vom Abschluss der RAG-Anfrage.
 
-Falls ein Versuch die Vector-API erreicht, kann ihr Server-Span auch nach dem Timeout aus Aufrufersicht noch erfolgreich enden. Die Versuchskennung verbindet den Server-Span mit dem Timeout-Ereignis. In Grafana bleiben beide Messperspektiven erkennbar. Hat der Versuch das Ziel nicht erreicht, ist er über das Timeout-Ereignis nachvollziehbar. Die Auswertung zählt jeden Versuch einmal. [Zeitlimits und Wiederholungsregeln](8-3-error-handling.md#834-timeouts-und-wiederholungen) · [BEO-03](10-qualitaetsanforderungen.md#beo-03-fehler-und-wiederholungen-verfolgen)
+Falls ein Versuch die Vector-API erreicht, kann ihr Server-Span auch nach dem Timeout aus Aufrufersicht noch erfolgreich enden. Die RAG-API zeichnet für diesen fehlgeschlagenen Transportversuch einen Fehlerspan mit Dauer aus Aufrufersicht auf. Die Versuchskennung verbindet ihn mit einem gegebenenfalls eintreffenden Server-Span. In der Trace-Ansicht bleiben beide Messperspektiven sichtbar. Die Dashboard-Tabelle zeigt pro Versuchskennung eine Zeile und verwendet bei einem Timeout den Fehlerspan der RAG-API. [Zeitlimits und Wiederholungsregeln](8-3-error-handling.md#834-timeouts-und-wiederholungen) · [BEO-03](10-qualitaetsanforderungen.md#beo-03-fehler-und-wiederholungen-verfolgen)
 
 ### Schrittweise Evaluation
 

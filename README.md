@@ -86,17 +86,75 @@ Jeder erfolgreiche Testlauf speichert die vollständigen Image-IDs unter `artifa
 
 `-DeployTested` verwendet die lokal vorhandenen Images der Freigabe ohne Neubau oder erneuten Integrationstest. Die Freigabe muss dieselben API-Dienste umfassen, die beim Rollout laufen. Beide Rollout-Wege prüfen den Dienststatus, die Chunk-Anzahl und Embedding-Sets sowie bei laufenden Diensten Reranking und eine RAG-Anfrage mit `phi3:mini` gegen `snowflake-arctic-embed2-v2`. Die Prüfungen verwenden die Standardports 5500, 5600 und 5000. Bei einem Fehler stellt das Skript die bisherigen API-Container wieder her.
 
+### Monitoring-Pod starten
+
+Tempo und Grafana verwenden die in [`scripts/start-monitoring.ps1`](scripts/start-monitoring.ps1) festgelegten offiziellen Images. Podman lädt diese beim ersten Start. Die drei API-Images werden wie unter [Images bauen](#images-bauen) aus dem Projekt gebaut und enthalten die OpenTelemetry-Instrumentierung.
+
+```powershell
+.\scripts\start-monitoring.ps1
+$ragPodNetwork = @('--network', 'rag-monitoring')
+$env:OTEL_EXPORTER_OTLP_TRACES_ENDPOINT = 'http://rag-tempo:4318/v1/traces'
+```
+
+Danach den fachlichen Stack mit den folgenden Startbefehlen in derselben PowerShell-Sitzung anlegen. Ohne Monitoring sind `$ragPodNetwork` und `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` nicht gesetzt. Ein wiederholter Start des Monitoring-Pods verwendet die Volumes `tempo-data` und `grafana-data` weiter. Grafana ist unter <http://127.0.0.1:3000> erreichbar. Beim ersten Anmelden lautet der Standardzugang `admin` / `admin`. Grafana fordert zum Ändern des Passworts auf.
+
+Für einen vorhandenen Bridge-Pod zunächst dessen Infrastrukturcontainer an das Monitoring-Netz anschließen und anschließend die APIs aktualisieren:
+
+```powershell
+$infra = podman pod inspect --format '{{.InfraContainerID}}' vectorpod
+podman network connect rag-monitoring $infra
+.\scripts\update-api-images.ps1 -Monitoring
+```
+
+Wenn Podman beim Verbinden den Netzwerkmodus `pasta` ablehnt, den bisherigen `vectorpod` nach Sicherung der Startparameter und der Datenbank mit `--network rag-monitoring` neu anlegen. Das vorhandene Volume `pgvector-data` wieder einbinden. Wenn der Pod bereits mit `rag-monitoring` verbunden ist, genügt die API-Aktualisierung.
+
+Im Bridge-Netz kann die automatische Ollama-Ermittlung am Podman-Gateway enden. Falls erforderlich, mit `podman machine ssh -- ip route show default` die Windows-Adresse aus Sicht der Podman-Machine ermitteln, ihre Erreichbarkeit vom Container aus prüfen und `$env:OLLAMA_BASE_URL` vor dem Erstellen der RAG-API auf die erreichbare URL setzen. Für Integrationstests aus dem Test-Pod dieselbe Container-URL über `$env:OLLAMA_CONTAINER_URL` angeben.
+
+#### Anfrage in Grafana verfolgen
+
+```powershell
+$requestId = 'frage-' + [guid]::NewGuid().ToString('N')
+$body = @{ query = 'Wer war Hannibal?'; top_k = 2 } | ConvertTo-Json
+Invoke-RestMethod -Uri http://127.0.0.1:5600/process -Method Post `
+    -Headers @{ 'X-Request-ID' = $requestId } -ContentType 'application/json' -Body $body -TimeoutSec 1200
+$requestId
+```
+
+Die Anfrage benötigt mindestens einen Treffer im gewählten Embedding-Set. Für den gezeigten Aufruf muss der Reranker laufen. Ohne Reranker `top_k = 0` verwenden. In Grafana **Explore**, Datenquelle **Tempo**, Modus **TraceQL** öffnen und mit `{ span.rag.request.id = "frage-..." }` nach der ausgegebenen ID suchen. Die Trace-Zeitachse zeigt die Verarbeitungsschritte und die HTTP-Spans.
+
+Im Dashboard **RAG / RAG-Monitoring** führt die Tabelle **HTTP-Aufrufversuche** jede Versuchs-ID einmal auf. Bei einem Timeout zeigt sie die Dauer aus Sicht der RAG-API. Die Tabelle berücksichtigt bis zu 1.000 Traces des gewählten Zeitraums mit bis zu 100 passenden Spans je Trace. Ältere Spans ohne Feld für die Messperspektive sind weiterhin in Explore sichtbar.
+
+Ein Integrationstest kann denselben Monitoring-Pod verwenden. Dazu vor dem Testlauf `$env:RAG_TEST_MONITORING = '1'` setzen. Der Test-Pod behält seine eigene Datenbank und benutzt Tempo über `rag-monitoring`. Der Testlauf verwaltet weder den Monitoring-Pod noch dessen Volumes. Anschließend die Variable mit `Remove-Item Env:RAG_TEST_MONITORING` zurücksetzen.
+
+#### Monitoring-Regressionstest ausführen
+
+Der Test benötigt den laufenden Monitoring-Pod mit dem bereitgestellten Dashboard und einen Chromium-Browser. Unter Windows verwendet er standardmäßig Microsoft Edge. Über `RAG_TEST_CHROMIUM` kann der Pfad zu einem anderen Chromium-Browser gesetzt werden.
+
+```powershell
+python -m pip install -r tests/podman/requirements.txt
+$credential = Get-Credential -UserName admin -Message 'Zugang zum lokalen Grafana'
+$env:RAG_TEST_GRAFANA_USER = $credential.UserName
+$env:RAG_TEST_GRAFANA_PASSWORD = $credential.GetNetworkCredential().Password
+try {
+    python -m pytest -c tests/pytest.ini tests/podman/monitoring_regression.py
+} finally {
+    Remove-Item Env:RAG_TEST_GRAFANA_USER, Env:RAG_TEST_GRAFANA_PASSWORD
+}
+```
+
+Bei abweichender Adresse kann `RAG_TEST_GRAFANA_URL` gesetzt werden. Der explizit aufgerufene Test baut einen isolierten RAG-Testcontainer mit simulierten Upstreams. Er prüft im gerenderten Dashboard eine Zeile pro Versuchs-ID und die Timeout-Dauer aus Sicht der RAG-API. Außerdem prüft er den Trace auf eine bereinigte Fehlermeldung. Die Test-Traces unterliegen der Aufbewahrungsdauer des bestehenden Tempo. Für diesen Test sind keine produktiven RAG-Daten und kein Ollama-Modell erforderlich.
+
 ### Vector-Datenbank und API starten
 
 Details zu Upserts, Verbindungspool und Transaktionen stehen unter [Datenbank und Ressourcenbereinigung](docs/8-3-error-handling.md#835-datenbank-und-ressourcenbereinigung).
 
 ```powershell
-podman pod create --name vectorpod -p 127.0.0.1:5432:5432 -p 127.0.0.1:5500:5500 -p 127.0.0.1:5600:5600 -p 127.0.0.1:5000:5000
+podman pod create --name vectorpod @ragPodNetwork -p 127.0.0.1:5432:5432 -p 127.0.0.1:5500:5500 -p 127.0.0.1:5600:5600 -p 127.0.0.1:5000:5000
 podman volume create pgvector-data
 podman run -d --name vectordb --pod vectorpod -e POSTGRES_USER=admin -e POSTGRES_PASSWORD=admin -e POSTGRES_DB=vector_db -e PGDATA=/var/lib/postgresql/data/pgdata -v pgvector-data:/var/lib/postgresql/data localhost/vectordb:local
 # Erst fortfahren, sobald der folgende Befehl Erfolg meldet; ggf. wiederholen:
 podman exec vectordb pg_isready -U admin -d vector_db
-podman run -d --name vector-api --pod vectorpod -e DB_HOST=127.0.0.1 -e DB_PORT=5432 -e DB_USER=admin -e DB_PASSWORD=admin -e POSTGRES_DB=vector_db localhost/vectorapi:local
+podman run -d --name vector-api --pod vectorpod -e OTEL_EXPORTER_OTLP_TRACES_ENDPOINT -e DB_HOST=127.0.0.1 -e DB_PORT=5432 -e DB_USER=admin -e DB_PASSWORD=admin -e POSTGRES_DB=vector_db localhost/vectorapi:local
 ```
 
 Für den direkten Zugriff mit einem auf Windows installierten PostgreSQL-Client den veröffentlichten Port über IPv4 ansprechen. Auch Port 5432 war bei der lokalen Messung nur per IPv4 erreichbar. Der Verbindungsversuch zu `::1` wurde nach rund zwei Sekunden abgelehnt.
@@ -113,7 +171,7 @@ Das aktuelle RAG-Image ermittelt Ollama beim ersten Modellaufruf automatisch. Im
 
 ```powershell
 python scripts/build_image.py rag-api --tag rag-api:local
-podman run -d --name rag-api --pod vectorpod -e VECTOR_API_URL=http://127.0.0.1:5500/search -e RERANKER_URL=http://127.0.0.1:5000/rerank localhost/rag-api:local
+podman run -d --name rag-api --pod vectorpod -e OTEL_EXPORTER_OTLP_TRACES_ENDPOINT -e OLLAMA_BASE_URL -e VECTOR_API_URL=http://127.0.0.1:5500/search -e RERANKER_URL=http://127.0.0.1:5000/rerank localhost/rag-api:local
 ```
 
 Für die RAG-API gelten die unabhängig konfigurierbaren Defaults `EMBEDDING_MODEL=snowflake-arctic-embed2` und `EMBEDDING_SET_ID=snowflake-arctic-embed2-v2`. Die direkten Vector-Aufrufe der CLI-Werkzeuge verwenden ohne explizite Set-ID ihren lokalen `EMBEDDING_SET_ID`-Standard. Die Importpipeline liest Modell und Set-Kennung aus ihrer Versuchskonfiguration. Die Set-Kennung wählt gespeicherte Daten und legt kein Modell fest.
@@ -161,7 +219,7 @@ Für eine vollständige Wiederherstellung ein aktuelles Backup im PostgreSQL-Cus
 ### Optionalen Reranker starten
 
 ```powershell
-podman run -d --name reranker --pod vectorpod localhost/reranker:local
+podman run -d --name reranker --pod vectorpod -e OTEL_EXPORTER_OTLP_TRACES_ENDPOINT localhost/reranker:local
 Invoke-RestMethod http://127.0.0.1:5000/actuator/health
 ```
 

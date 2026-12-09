@@ -1,6 +1,7 @@
 import math
 
 import numpy as np
+from rag_common.monitoring import traced_step
 
 from rag_common.rag_results import generation_metrics
 from rag_common.vector_contract import VECTOR_DIMENSIONS, embedding_norm
@@ -39,6 +40,7 @@ def generate_embedding(query, with_metrics=False, *, post=upstream_post):
     raise ProviderUnavailable("Embedding is unavailable.")
 
 
+@traced_step("rag.embedding", lambda result: {"rag.embedding.available": result[0] is not None})
 def embed_query(query, *, supplied_vector=None, with_metrics=False, post=upstream_post):
     if supplied_vector is not None:
         return np.array(supplied_vector, dtype=float), None
