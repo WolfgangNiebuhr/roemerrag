@@ -17,6 +17,42 @@ Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge fo
 
 ## 2026-12-09
 
+### Unabhängigen Span-Export im Timeout-Diagramm dargestellt
+
+Kapitel 6.1 zeigt, dass die Vector-API für jeden erreichten Suchversuch ihren Server-Span beim Abschluss des Aufrufs exportiert. Der parallele Zweig verdeutlicht die Unabhängigkeit von Timeout und Wiederholung in der RAG-API. Der Diff wurde geprüft. Für die Dokumentationsänderung wurden keine Anwendungstests ausgeführt.
+
+### Export der Server-Spans im Erfolgsdiagramm zeitlich zugeordnet
+
+Das Sequenzdiagramm in Kapitel 6.1 zeigt den Export durch Vector-API und Reranker jeweils beim Abschluss ihres HTTP-Aufrufs. Der Diff und die Reihenfolge der Exportpfeile wurden geprüft. Für die Dokumentationsänderung wurden keine Anwendungstests ausgeführt.
+
+### Messverantwortung im Erfolgsdiagramm klargestellt
+
+Das Sequenzdiagramm in Kapitel 6.1 weist die HTTP-Laufzeiten von Suche und Reranking den Server-Spans der Ziel-APIs zu und zeigt deren direkten Export nach Tempo. Diff und Abgleich mit ADR 9.10 wurden geprüft. Für die Dokumentationsänderung wurden keine Anwendungstests ausgeführt.
+
+### Laufzeitsicht um doppelte Ablaufbeschreibungen gekürzt
+
+Kapitel 6 nutzt die Sequenzdiagramme für die Aufrufreihenfolge. Der Fließtext hält ergänzende Schnittstellenregeln, Messgrenzen und Sonderfälle fest. Diff und Abgleich mit den Diagrammen wurden geprüft. Für die Dokumentationsänderung wurden keine Anwendungstests ausgeführt.
+
+### Sequenzdiagramm für die schrittweise Evaluation ergänzt
+
+Kapitel 6.1 zeigt, wie der Aufrufer die Trefferliste aus Retrieval an das optionale Reranking oder direkt an Generate übergibt. Nach einem Reranking-Aufruf übernimmt er dessen Trefferliste für Generate. Diff und API-Felder wurden anhand des Quellcodes geprüft. Für die Dokumentationsänderung wurden keine Anwendungstests ausgeführt.
+
+### Sequenzdiagramme für Dokumentimport und Ollama-Ermittlung ergänzt
+
+Kapitel 6.2 und 6.3 zeigen die Abfolge des Dokumentimports und der Auswahl des Ollama-Endpunkts. Diagramme und Diff wurden mit den dokumentierten Abläufen und dem Quellcode abgeglichen. Für die Dokumentationsänderung wurden keine Anwendungstests ausgeführt.
+
+### Sequenzdiagramm für erfolgreiche RAG-Traces ergänzt
+
+Kapitel 6.1 zeigt für BEO-01, wann die Spans einer Anfrage mit Reranking entstehen und wie die Dienste sie nach Tempo exportieren. Das Diagramm zeigt auch die Trace-Abfrage in Grafana. Diff und Übereinstimmung mit BEO-01 wurden geprüft. Für die Dokumentationsänderung wurden keine Anwendungstests ausgeführt.
+
+### Sequenzdiagramm für Timeout-Traces ergänzt
+
+Kapitel 6.1 zeigt im Sequenzdiagramm die zwei Suchversuche, ihre Timeout-Ereignisse und den Trace-Export nach Tempo mit anschließender Abfrage durch Grafana. Diff und Übereinstimmung mit BEO-03 wurden geprüft. Für die Dokumentationsänderung wurden keine Anwendungstests ausgeführt.
+
+### Monitoring-Trace in der Laufzeitsicht ergänzt
+
+Kapitel 6.1 zeigt die Span-Hierarchie einer erfolgreichen RAG-Anfrage und beschreibt, wie Timeouts, Wiederholungen und die Messperspektiven in einem Trace sichtbar werden. Diff und Bezug zu ADR 9.10 und BEO-03 wurden geprüft. Für die Dokumentationsänderung wurden keine Anwendungstests ausgeführt.
+
 ### Platzierung und Speicher des Monitorings in Kapitel 7.6 gebündelt
 
 Kapitel 7.6 ordnet Tempo und Grafana ihrem Pod, ihren Volumes und ihren schreibgeschützten Dateieinbindungen zu. Kapitel 7.4 beschreibt den Datenerhalt bei einer Neuerstellung. Diff und Querverweise wurden geprüft. Für die Dokumentationsänderung wurden keine Anwendungstests ausgeführt.
