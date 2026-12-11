@@ -25,6 +25,14 @@ Dieses Kapitel legt fest, welche Prüfungen Import, Datenhaltung, Schnittstellen
 | Ende zu Ende | Kleinkorpus, Retrieval, Generierung und Evaluation mit echten Modellen | RAG-Testcontainer und Host-Ollama, für Reranking zusätzlich der Reranker |
 | Monitoring-Regression | Eindeutige Grafana-Zeilen je Versuch, Timeout-Dauer aus Sicht der RAG-API und bereinigte Fehlerbeschreibungen im Trace | Vorhandener Monitoring-Pod, Chromium-Browser und Grafana-Zugang. [Expliziter Testaufruf](../README.md#monitoring-regressionstest-ausführen) |
 
+### Vorabprüfung für Integrationsläufe
+
+Vor dem Lauf die Voraussetzungen der ausgewählten Testgruppen prüfen.
+
+- **Containerbasierte Gruppen:** Mit `podman info` aus derselben Ausführungsumgebung prüfen, ob Podman erreichbar ist. Die Test-Fixture startet die isolierten Testdienste und wartet auf deren Bereitschaft.
+- **Gruppen mit Host-Ollama:** Prüfen, ob der konfigurierte Ollama-Endpunkt antwortet und die benötigten Modelle verfügbar sind. Für RAG-Ende-zu-Ende-Läufe zusätzlich die Erreichbarkeit aus dem Container prüfen.
+- **Monitoring-Regression:** Prüfen, ob Grafana und die Tempo-Datenquelle im vorhandenen Monitoring-Pod bereit sind und sich das Dashboard mit dem vorgesehenen Grafana-Zugang öffnen lässt.
+
 Ausführung aus dem Projektstamm:
 
 ```powershell

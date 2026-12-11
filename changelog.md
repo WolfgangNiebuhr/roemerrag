@@ -1,5 +1,5 @@
 <!--
----
+
 purpose: "Änderungshistorie des Römer-RAG-Projekts; Anleitungen stehen in README.md."
 order: "Neueste Änderungen zuerst (umgekehrt chronologisch)."
 agent_instructions:
@@ -7,8 +7,9 @@ agent_instructions:
   - "Innerhalb desselben Tages neue Einträge vor älteren Einträgen einfügen."
   - "Datum im Format YYYY-MM-DD angeben; unbekannte Daten nicht erfinden."
   - "Änderungen, Prüfungen und Ausrollstände hier protokollieren; dauerhafte Anleitungen in README.md pflegen."
+  - "Bei wesentlichen Wiederholungen kurz festhalten, was den neuen Versuch ausgelöst hat, welche Annahme oder Umsetzung korrigiert wurde und wie das Ergebnis geprüft wurde."
   - "Historische Prüfergebnisse als damaligen Stand erhalten, nicht als neuen Testlauf ausgeben."
----
+
 -->
 
 # Changelog
@@ -16,6 +17,22 @@ agent_instructions:
 Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge folgen der umgekehrten Reihenfolge der dortigen Nachträge. Nicht datierbare Einträge stehen am Ende. Anleitungen: [README](README.md). Fachkonzepte: [Testkonzept](docs/8-1-testkonzept.md) und [Error-Handling](docs/8-3-error-handling.md).
 
 ## 2026-12-11
+
+### Klärung offener Entscheidungen vor der Umsetzung festgelegt
+
+`AGENTS.md` verlangt, offene Entscheidungen mit Auswirkungen auf Schema, Schnittstellen oder Bedienung anhand eines konkreten Ablaufs mit dem Nutzer zu klären. Der Diff wurde geprüft. Anwendungstests entfielen bei dieser Änderung der Arbeitsregeln.
+
+### Changelog-Vorgabe für wesentliche Wiederholungen ergänzt
+
+Bei wesentlichen Wiederholungen hält das Changelog künftig Auslöser, Korrektur und Prüfnachweis kurz fest. Der Diff wurde geprüft. Anwendungstests entfielen bei dieser Dokumentationsänderung.
+
+### Vorabprüfung für Integrationsläufe ergänzt
+
+Das Testkonzept beschreibt je nach Testgruppe die Vorabprüfung von Podman-Erreichbarkeit, Dienstbereitschaft und Grafana-Zugang. Diff und Abgleich mit den Voraussetzungen im README wurden geprüft. Anwendungstests entfielen bei dieser Dokumentationsänderung.
+
+### Konkretes Abnahmebeispiel in die Architekturprüfung aufgenommen
+
+Bei Änderungen an Zuständigkeiten, Schnittstellen oder persistenten Daten verlangt `AGENTS.md` vor der Umsetzung ein konkretes Abnahmebeispiel mit Soll-Vorgabe, Einstieg, Aufrufern, erwartetem Verhalten und vorgesehenem Nachweis. Der Diff wurde geprüft. Anwendungstests entfielen bei dieser Änderung der Arbeitsregeln.
 
 ### Monitoring nach dem Tempo-Austausch verifiziert
 

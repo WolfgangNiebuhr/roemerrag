@@ -20,6 +20,8 @@
 ## Architektur prüfen und weiterentwickeln
 
 - Bei Änderungen und Erweiterungen die betroffenen Vorgaben der Soll-Architektur und die tatsächlichen Einstiegspunkte, Aufrufer und Datenflüsse prüfen. Dabei auch Abweichungen der bestehenden Umsetzung erkennen und benennen, soweit sie für den Auftrag relevant sind.
+- Bei Änderungen an Zuständigkeiten, Schnittstellen oder persistenten Daten vor der Umsetzung ein konkretes Abnahmebeispiel festhalten. Dazu die maßgebliche Soll-Vorgabe, den regulären Einstieg und seine Aufrufer, das erwartete Verhalten und den vorgesehenen Nachweis benennen.
+- Offene Entscheidungen mit Auswirkungen auf Schema, Schnittstellen oder Bedienung vor der Umsetzung anhand eines konkreten Ablaufs mit dem Nutzer klären.
 - Änderungen und Erweiterungen im Rahmen der geltenden Architektur umsetzen. Wenn eine Lösung die Soll-Architektur ändern würde, zuerst die betroffene Vorgabe, die vorgeschlagene Änderung und ihre wesentlichen Auswirkungen erläutern und vor der Umsetzung die ausdrückliche Bestätigung des Nutzers einholen. Dazu zählen etwa Änderungen an Bausteinzuständigkeiten, Abhängigkeiten oder grundlegenden Schnittstellen- und Datenregeln.
 - Bei neuen oder geänderten Bausteinen und Schnittstellen klären, wie sie im regulären Ablauf genutzt werden, wo Zuständigkeiten liegen und welche Auswirkungen sich für bestehende Aufrufer und Daten ergeben. Bestätigte Architekturänderungen im selben changeset in den zuständigen arc42-Kapiteln dokumentieren.
 - Geändertes Verhalten und relevante Grenzfälle möglichst über die regulären Einstiegspunkte prüfen. Dazu das [Testkonzept](docs/8-1-testkonzept.md) und die Regeln unter „Tests“ heranziehen.
