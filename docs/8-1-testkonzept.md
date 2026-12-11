@@ -114,7 +114,7 @@ Unit-Tests müssen mit einem Fake-Modell Eingabevalidierung, leere Dokumentliste
 
 ### Gemeinsame Health-Schnittstelle
 
-Containerfreie Tests prüfen JSON-Status, HTTP-Zuordnung, Buildmetadaten und die Laufzeitinformationen bei Modellstart, Ladefehler und belegter Inferenzsperre. Die Podman-Fixture wartet bei allen drei APIs auf `UP` unter `/actuator/health`.
+Containerfreie Tests prüfen Discovery-Links, die Aushandlung des JSON-Medientyps, Health-Status und HTTP-Zuordnung sowie Buildmetadaten in `info`. Sie prüfen die Laufzeitinformationen bei Modellstart, Ladefehler und belegter Inferenzsperre. Die Podman-Fixture wartet bei allen drei APIs auf `UP` unter `/actuator/health`. Ein Integrationstest führt die im Image definierten Healthchecks aus und prüft `(healthy)` in `podman ps`. Der Vector-Integrationstest prüft `info` bei verzögertem Datenbankstart, Datenbankausfall und Wiederanlauf.
 
 ### HTTP-Fehlerantworten und Image-Build
 

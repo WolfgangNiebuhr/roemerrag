@@ -37,7 +37,7 @@ function Wait-ApiHealth($Service) {
 }
 
 function Invoke-ApiCheck($Port, $Path, $Body, $Timeout = 15) {
-    $options = @{Uri = "http://127.0.0.1:$Port$Path"; TimeoutSec = $Timeout}
+    $options = @{Uri = "http://127.0.0.1:$Port$Path"; TimeoutSec = $Timeout; Headers = @{Accept = 'application/json'}}
     if ($null -ne $Body) {
         $options.Method = 'Post'
         $options.ContentType = 'application/json'
@@ -48,7 +48,9 @@ function Invoke-ApiCheck($Port, $Path, $Body, $Timeout = 15) {
 
 function Get-VectorState {
     $count = (Invoke-ApiCheck 5500 '/chunks').chunks
-    $sets = @((Invoke-ApiCheck 5500 '/actuator/info').embeddingSetIds | Sort-Object)
+    $info = Invoke-ApiCheck 5500 '/actuator/info'
+    if ($null -eq $info.embeddingSetIds) { throw 'Vector API did not return embedding set IDs.' }
+    $sets = @($info.embeddingSetIds | Sort-Object)
     if ($null -eq $count) { throw 'Vector API did not return a chunk count.' }
     @{Count = $count; Sets = $sets}
 }

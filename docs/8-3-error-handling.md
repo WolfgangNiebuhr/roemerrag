@@ -153,14 +153,15 @@ Strukturierte Logs enthalten Dienst, Request-/Lauf-ID, Fehlerereignis, Verarbeit
 
 ### Gemeinsame Health- und Info-Endpunkte
 
-RAG-API, Vector-API und Reranker bieten zwei GET-Endpunkte auf ihrem jeweiligen API-Port. Beide liefern `application/json`.
+RAG-API, Vector-API und Reranker orientieren sich bei Discovery, der Gesamtprüfung und den Laufzeitinformationen am HTTP-Vertrag von Spring Boot Actuator 4.2 mit exponiertem `health` und `info`. Sie verwenden standardmäßig `application/vnd.spring-boot.actuator.v3+json` und unterstützen `Accept: application/json`. Kann kein angebotener Medientyp geliefert werden, antworten sie mit HTTP 406. [Spring Boot Actuator 4.2](https://docs.spring.io/spring-boot/4.2/reference/actuator/endpoints.html)
 
-- `/actuator/health` liefert `status` und den statischen Buildstand in `build.time`. Das Image-Buildskript setzt die UTC-Zeit im ISO-8601-Format. Bei einem Start ohne Buildmetadaten ist `build.time` null. `UP` ergibt HTTP 200. `OUT_OF_SERVICE` während der Initialisierung und `DOWN` bei fehlgeschlagener Prüfung ergeben HTTP 503 im selben Statusformat.
-- `/actuator/info` liefert HTTP 200 mit lokal verfügbaren Laufzeitinformationen. RAG-API und Reranker lesen dafür ausschließlich lokalen Prozesszustand. Die Vector-API liest die Set-Kennungen aus PostgreSQL.
+- `/actuator` liefert unter `_links` absolute Links mit den Relationen `self`, `health` und `info`.
+- `/actuator/health` liefert `status`. `DOWN` und `OUT_OF_SERVICE` ergeben HTTP 503. Andere Statuswerte, darunter `UP` und `UNKNOWN`, ergeben HTTP 200. Für den Podman-Betrieb ist die Gesamtprüfung vorgesehen.
+- `/actuator/info` liefert HTTP 200 mit den verfügbaren Laufzeitinformationen. Wenn das Image-Buildskript einen UTC-Buildzeitpunkt gesetzt hat, erscheint er als `build.time` im ISO-8601-Format. RAG-API und Reranker lesen ausschließlich lokalen Prozesszustand. Die Vector-API liest zusätzlich die Set-Kennungen aus PostgreSQL.
 
 | Dienst | Status in `/actuator/health` | Laufzeitinformationen in `/actuator/info` |
 | --- | --- | --- |
-| Vector-API | Prüft per Transaktion den Zugriff auf die erforderlichen Spalten von `vectors`. Wiederholte Aufrufe können den Status nach einem Datenbankwiederanlauf ohne API-Neustart erneut feststellen. | `database.poolInitialized` zeigt, ob der lokale Pool eingerichtet wurde. `embeddingSetIds` enthält die eindeutigen, sortierten Set-Kennungen aus `vectors`. Eine leere Tabelle ergibt `[]`. Ist PostgreSQL nicht verfügbar, liefert der Endpunkt HTTP 503 mit `dependency-unavailable`. |
+| Vector-API | Prüft per Transaktion den Zugriff auf die erforderlichen Spalten von `vectors`. Wiederholte Aufrufe können den Status nach einem Datenbankwiederanlauf ohne API-Neustart erneut feststellen. | `database.poolInitialized` zeigt, ob der lokale Pool eingerichtet wurde. `embeddingSetIds` enthält bei erfolgreicher Abfrage die eindeutigen, sortierten Set-Kennungen aus `vectors`. Eine leere Tabelle ergibt `[]`. Bei fehlendem Datenbankzugriff entfällt `embeddingSetIds`. |
 | Reranker | Lädt beim Prozessstart das Defaultmodell im Hintergrund. Bis zum ersten erfolgreichen Laden meldet er `OUT_OF_SERVICE`, nach einem Ladefehler `DOWN` und bei aktivem Modell `UP`. Ein erfolgreicher Modellzustand bleibt während Inferenz und Modellwechsel erhalten. Eine spätere Rerank-Anfrage kann das Laden erneut versuchen. | `models.active` enthält die Kennung des tatsächlich geladenen Modells oder null. `models.default` enthält das konfigurierte Defaultmodell. |
 | RAG-API | Meldet `UP`, sobald die lokale API Anfragen annimmt. | `configuredModels` nennt die Standardmodelle für Embedding, Antwortgenerierung und Reranking. Diese Modelle werden in den jeweiligen Providern geladen. |
 

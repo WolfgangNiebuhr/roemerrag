@@ -280,11 +280,12 @@ def test_database_recovery_preserves_data_after_container_recreation(podman_stac
         base = "http://127.0.0.1:" + port
         api_id = run("inspect", api, "--format", "{{.Id}}")
         _, health, media = wait_status("/actuator/health", 503)
-        assert media == "application/json"
-        assert health["status"] == "DOWN"
-        assert health["build"]["time"]
-        unavailable = request(base, "/actuator/info", expected=503)
-        assert unavailable["type"] == "urn:rag:problem:dependency-unavailable"
+        assert media == "application/vnd.spring-boot.actuator.v3+json"
+        assert health == {"status": "DOWN"}
+        unavailable = request(base, "/actuator/info")
+        assert unavailable["build"]["time"]
+        assert unavailable["database"] == {"poolInitialized": False}
+        assert "embeddingSetIds" not in unavailable
         wait_status("/chunks", 503)
         db_id = start_database()
         wait_status("/actuator/health", 200)
@@ -304,6 +305,7 @@ def test_database_recovery_preserves_data_after_container_recreation(podman_stac
         run("stop", db)
         run("rm", db)
         wait_status("/actuator/health", 503)
+        assert "embeddingSetIds" not in request(base, "/actuator/info")
         assert start_database() != db_id
         wait_status("/actuator/health", 200)
         assert request(base, chunk_path) == stored
@@ -316,10 +318,10 @@ def test_database_recovery_preserves_data_after_container_recreation(podman_stac
         request(base, "/vectors", "POST", {**chunk, "chunk_id": "second-chunk"}, expected=201)
         other_set = "another-set"
         request(base, "/vectors", "POST", {**chunk, "embedding_set_id": other_set}, expected=201)
-        assert request(base, "/actuator/info") == {
-            "database": {"poolInitialized": True},
-            "embeddingSetIds": [other_set, chunk["embedding_set_id"]],
-        }
+        info = request(base, "/actuator/info")
+        assert info["database"] == {"poolInitialized": True}
+        assert info["embeddingSetIds"] == [other_set, chunk["embedding_set_id"]]
+        assert info["build"] == unavailable["build"]
         assert run("inspect", api, "--format", "{{.Id}}") == api_id
         assert run("inspect", api, "--format", "{{.RestartCount}}") == "0"
     finally:

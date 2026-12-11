@@ -128,7 +128,7 @@ Beide CLI-Werkzeuge beziehen die Adresse des RAG-Dienstes ausschließlich aus `R
 
 Die Vector-API initialisiert den `ThreadedConnectionPool` beim ersten Datenbankzugriff. Bei fachlichen Anfragen erfolgt dieser Zugriff nach der Eingabevalidierung. Der Pool umfasst eine bis zehn Verbindungen. Der Transaktionskontext führt Commit oder Rollback aus und verwirft defekte Verbindungen. Einstellungen sind `POSTGRES_DB`, `DB_HOST`, `DB_PORT`, `DB_USER` und `DB_PASSWORD`. [Zeitlimits und Initialisierungsversuche](8-3-error-handling.md#834-timeouts-und-wiederholungen)
 
-`GET /actuator/health` prüft den lesenden Zugriff auf die benötigten Spalten in `vectors`. `GET /actuator/info` meldet, ob der Verbindungspool initialisiert ist, und listet die in `vectors` vorhandenen Embedding-Set-IDs. Fehlende Bereitschaft und Poolerschöpfung ergeben HTTP 503. Nach einem Datenbankwiederanlauf kann sich die API ohne Neustart erholen.
+`GET /actuator/health` prüft den lesenden Zugriff auf die benötigten Spalten in `vectors` und liefert bei fehlender Bereitschaft oder Poolerschöpfung HTTP 503. `GET /actuator/info` meldet, ob der Verbindungspool initialisiert ist, und listet bei erfolgreicher Abfrage die in `vectors` vorhandenen Embedding-Set-IDs. Nach einem Datenbankwiederanlauf kann sich die API ohne Neustart erholen.
 
 | Methode / Pfad | Aufgabe |
 |---|---|

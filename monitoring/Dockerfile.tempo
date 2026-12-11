@@ -1,0 +1,6 @@
+FROM docker.io/library/busybox:1.37.0-musl AS probe
+
+FROM docker.io/grafana/tempo:2.9.0
+COPY --from=probe /bin/busybox /usr/local/bin/busybox
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 --start-period=30s \
+    CMD ["/usr/local/bin/busybox", "wget", "-q", "-T", "4", "-O", "/dev/null", "http://127.0.0.1:3200/ready"]

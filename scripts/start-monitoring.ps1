@@ -21,9 +21,11 @@ if ($LASTEXITCODE -eq 1) {
 
 & podman container exists rag-tempo
 if ($LASTEXITCODE -eq 1) {
+    $tempoImage = 'localhost/rag-tempo:2.9.0-healthcheck'
+    Invoke-Podman build --format docker -t $tempoImage -f (Join-Path $config 'Dockerfile.tempo') $config
     $tempoOptions = @('--pod', 'monitoring-pod', '--name', 'rag-tempo',
         '-v', 'tempo-data:/var/tempo:U', '-v', "${config}/tempo.yaml:/etc/tempo.yaml:ro")
-    Invoke-Podman create @tempoOptions docker.io/grafana/tempo:2.9.0 '-config.file=/etc/tempo.yaml'
+    Invoke-Podman create @tempoOptions $tempoImage '-config.file=/etc/tempo.yaml'
 } elseif ($LASTEXITCODE -ne 0) {
     throw 'Podman konnte den Tempo-Container nicht prüfen.'
 }
@@ -31,6 +33,8 @@ if ($LASTEXITCODE -eq 1) {
 & podman container exists rag-grafana
 if ($LASTEXITCODE -eq 1) {
     $grafanaOptions = @('--pod', 'monitoring-pod', '--name', 'rag-grafana',
+        '--health-cmd', 'curl -fsS --max-time 4 http://127.0.0.1:3000/api/health',
+        '--health-interval', '30s', '--health-timeout', '5s', '--health-retries', '3', '--health-start-period', '30s',
         '-v', 'grafana-data:/var/lib/grafana:U',
         '-v', "${config}/provisioning:/etc/grafana/provisioning:ro",
         '-v', "${config}/dashboards:/var/lib/rag-dashboards:ro")

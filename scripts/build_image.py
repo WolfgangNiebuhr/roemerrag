@@ -31,7 +31,8 @@ def build_image(service, image, *, refresh=False):
             shutil.copyfile(ROOT / relative, destination)
         built_at = datetime.now(timezone.utc).isoformat(timespec='seconds')
         build_options = ['--pull=always', '--no-cache'] if refresh else []
-        subprocess.run(['podman', 'build', *build_options, '-t', image, '-f', inputs[0],
+        # Docker image metadata preserves the Dockerfile HEALTHCHECK.
+        subprocess.run(['podman', 'build', '--format', 'docker', *build_options, '-t', image, '-f', inputs[0],
                         '--build-arg', f'RAG_BUILD_TIME={built_at}', staging],
                        cwd=ROOT, check=True)
 

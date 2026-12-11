@@ -1,5 +1,6 @@
 ﻿"""HTTP contract tests against the actual TS-03 API images."""
 import json
+import subprocess
 import urllib.error
 import urllib.request
 
@@ -34,3 +35,21 @@ def test_problem_contract_across_services(vector_url, rag_url, reranker_url):
             assert 'error' not in body
             if expected == 405:
                 assert 'POST' in response.headers['Allow']
+
+
+@pytest.mark.podman
+@pytest.mark.rag
+@pytest.mark.reranker
+def test_podman_reports_healthy_api_containers(podman_stack):
+    containers = (
+        "rag-test-vector-" + podman_stack["id"],
+        podman_stack["rag_container"],
+        podman_stack["reranker_container"],
+    )
+    for container in containers:
+        subprocess.run(["podman", "healthcheck", "run", container], check=True, timeout=15)
+        state = subprocess.check_output(
+            ["podman", "ps", "--filter", f"name=^{container}$", "--format", "{{.Status}}"],
+            text=True, timeout=15,
+        )
+        assert "(healthy)" in state, f"{container}: {state}"

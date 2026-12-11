@@ -88,7 +88,7 @@ Der Standardaufbau benötigt keine GPU. Der optionale Reranker läuft im selben 
 | `vector-api` | `localhost/vectorapi:local`, [Dockerfile.api](../Vector/Dockerfile.api) | In `vectorpod`; `DB_HOST=127.0.0.1`, `DB_PORT=5432`, weitere Zugangsdaten über Umgebungsvariablen. |
 | `rag-api` | `localhost/rag-api:local`, [Dockerfile](../rag/Dockerfile) | Im gemeinsamen Aufbau in `vectorpod`; `VECTOR_API_URL=http://127.0.0.1:5500/search`. Ollama-Adresse automatisch oder über `OLLAMA_BASE_URL`. |
 | `reranker`, optional | `localhost/reranker:local`, [Dockerfile](../reranker/Dockerfile) | In `vectorpod`. Das Standardmodell `cross-encoder/ms-marco-MiniLM-L6-v2` wird beim Build heruntergeladen. |
-| `tempo` | `docker.io/grafana/tempo`, [offizielles Tempo-Image](https://grafana.com/docs/tempo/latest/docker-example/) | Im [Monitoring-Pod](#76-monitoring-pod). |
+| `tempo` | `localhost/rag-tempo:2.9.0-healthcheck`, [Dockerfile auf Basis des offiziellen Tempo-Images](../monitoring/Dockerfile.tempo) | Im [Monitoring-Pod](#76-monitoring-pod). |
 | `grafana` | `docker.io/grafana/grafana`, [offizielles Grafana-OSS-Image](https://grafana.com/docs/grafana/latest/setup-grafana/installation/docker/) | Im [Monitoring-Pod](#76-monitoring-pod). |
 | Ollama | Installierte Windows-App | Außerhalb von WSL/Containern; persistente Benutzervariable `OLLAMA_HOST=0.0.0.0:11434`. |
 | Dokumentimport | Python-Dateien im Repository | Auf Windows, mit HTTP-Zugriff auf Ollama und die veröffentlichte Vector-API. |
@@ -99,6 +99,8 @@ Der Standardaufbau benötigt keine GPU. Der optionale Reranker läuft im selben 
 Die Images müssen Anwendungscode und Python-Abhängigkeiten enthalten. Wird Anwendungscode geändert, sind das betreffende Image neu zu bauen und der Container daraus neu zu erstellen. Der Referenzaufbau sieht nach einem Host-Neustart einen manuellen Pod-Start vor. [Einrichtung und Start](../README.md#lokalen-stack-starten)
 
 Die Vector-API muss vor PostgreSQL starten können. Bis zur Datenbankbereitschaft meldet `GET /actuator/health` HTTP 503. Nach dem Start oder Wiederanlauf der Datenbank muss die API bei späteren Anfragen ohne eigenen Neustart erneut eine Verbindung aufbauen können.
+
+Podman prüft die drei API-Container über den jeweils im Image definierten HTTP-Healthcheck. Die Prüfung verwendet `/actuator/health` auf dem lokalen Dienstport und erwartet `UP`. Sie läuft alle 30 Sekunden mit einem Zeitlimit von fünf Sekunden. Drei aufeinanderfolgende Fehlschläge nach der Startfrist führen zu `unhealthy`. Die Startfrist beträgt für die Vector- und RAG-API 30 Sekunden und für den Reranker zehn Minuten, damit das Modell geladen werden kann.
 
 ## 7.3 Ports und Netzwerkgrenzen
 
@@ -165,5 +167,7 @@ In der lokalen Podman-Machine laufen Tempo und Grafana als separate Container im
 Die beiden Named Volumes liegen in der Podman-Machine und werden bei einer Neuerstellung wieder in den jeweiligen Container eingebunden. [Datenerhalt bei Container-Neuerstellung](#74-persistente-daten-und-lebensdauer)
 
 Beide Pods sind für den Trace-Export an ein gemeinsames internes Podman-Netz angeschlossen. Grafana erreicht Tempo über den Loopback des Monitoring-Pods. Der Windows-Host erreicht die Grafana-Oberfläche über den dort veröffentlichten Loopback-Port. [Ports und Netzwerkgrenzen](#73-ports-und-netzwerkgrenzen)
+
+Podman prüft im Monitoring-Pod alle 30 Sekunden Grafanas `/api/health` über Port 3000 und Tempos `/ready` über Port 3200. Grafana verwendet das im Image enthaltene `curl`. Das abgeleitete Tempo-Image enthält BusyBox für die HTTP-Abfrage innerhalb des Tempo-Containers.
 
 Zuständigkeiten und Datenhaltung beschreibt [Kapitel 5.3.5](5-bausteinsicht.md#535-monitoring).

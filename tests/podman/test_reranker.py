@@ -11,8 +11,8 @@ from common import request
 @pytest.mark.podman
 def test_reranker(reranker_url, restart_reranker):
     health = request(reranker_url, "/actuator/health")
-    assert health["status"] == "UP"
-    assert health["build"]["time"]
+    assert health == {"status": "UP"}
+    assert request(reranker_url, "/actuator/info")["build"]["time"]
     bad = request(reranker_url, "/rerank", "POST", {"query": "hello"}, 400)
     assert bad["type"] == "urn:rag:problem:invalid-request"
     result = request(reranker_url, "/rerank", "POST", {

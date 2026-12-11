@@ -9,4 +9,6 @@ RUN pip install --no-cache-dir -r /rag_common/monitoring-requirements.txt
 ARG RAG_BUILD_TIME
 ENV RAG_BUILD_TIME=${RAG_BUILD_TIME}
 EXPOSE 5000
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 --start-period=10m \
+    CMD ["python", "-c", "import json, sys, urllib.request; sys.exit(json.load(urllib.request.urlopen('http://127.0.0.1:5000/actuator/health', timeout=4))['status'] != 'UP')"]
 CMD ["python", "/app/app.py"]

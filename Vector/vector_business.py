@@ -59,8 +59,8 @@ def database_info():
             with conn.cursor() as cur:
                 cur.execute("SELECT DISTINCT embedding_set_id FROM vectors ORDER BY embedding_set_id")
                 embedding_set_ids = [row[0] for row in cur.fetchall()]
-    except OperationalError as exc:
-        raise DatabaseUnavailable("Could not read embedding set IDs.") from exc
+    except (DatabaseUnavailable, OperationalError):
+        return {"database": {"poolInitialized": db_pool is not None}}
     return {
         "database": {"poolInitialized": db_pool is not None},
         "embeddingSetIds": embedding_set_ids,

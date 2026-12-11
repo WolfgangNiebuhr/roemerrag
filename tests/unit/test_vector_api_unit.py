@@ -332,10 +332,8 @@ def test_info_lists_embedding_sets(database):
     response = module.app.test_client().get("/actuator/info")
 
     assert response.status_code == 200
-    assert response.json == {
-        "database": {"poolInitialized": True},
-        "embeddingSetIds": ["embed-a", "embed-b"],
-    }
+    assert response.json["database"] == {"poolInitialized": True}
+    assert response.json["embeddingSetIds"] == ["embed-a", "embed-b"]
     cursor.execute.assert_called_once_with(
         "SELECT DISTINCT embedding_set_id FROM vectors ORDER BY embedding_set_id"
     )
@@ -345,8 +343,9 @@ def test_info_lists_embedding_sets(database):
 def test_info_reports_database_unavailability(vector_module):
     response = vector_module.app.test_client().get("/actuator/info")
 
-    assert response.status_code == 503
-    assert response.json["type"] == "urn:rag:problem:dependency-unavailable"
+    assert response.status_code == 200
+    assert response.json["database"] == {"poolInitialized": False}
+    assert "embeddingSetIds" not in response.json
 
 
 def test_readiness_uses_transaction(database):
@@ -360,7 +359,7 @@ def test_readiness_translates_schema_failure(database):
     cursor.execute.side_effect = RuntimeError("private database error")
     response = module.app.test_client().get("/actuator/health")
     assert response.status_code == 503
-    assert response.mimetype == "application/json"
+    assert response.mimetype == "application/vnd.spring-boot.actuator.v3+json"
     assert response.json["status"] == "DOWN"
     conn.rollback.assert_called_once()
 

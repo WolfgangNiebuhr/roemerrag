@@ -1070,18 +1070,60 @@ def test_rag_actuator_exposes_configured_models_without_provider_calls(monkeypat
 
     response = client.get("/actuator/health")
     assert response.status_code == 200
-    assert set(response.json) == {"status", "build"}
-    assert response.json["status"] == "UP"
-    assert client.get("/actuator/info").json == {
-        "configuredModels": {
-            "embedding": embedding.EMBEDDING_MODEL_NAME,
-            "answer": generation.ANSWER_MODEL_NAME,
-            "reranker": reranking.RERANKER_MODEL,
-        },
+    assert response.json == {"status": "UP"}
+    assert client.get("/actuator/info").json["configuredModels"] == {
+        "embedding": embedding.EMBEDDING_MODEL_NAME,
+        "answer": generation.ANSWER_MODEL_NAME,
+        "reranker": reranking.RERANKER_MODEL,
     }
     assert client.get("/actuator/health/liveness").status_code == 404
     assert client.get("/actuator/health/readiness").status_code == 404
     get.assert_not_called()
+
+
+def test_actuator_discovers_supported_routes():
+    response = rag_app.app.test_client().get("/actuator", base_url="http://rag-api:5600")
+
+    assert response.status_code == 200
+    assert response.json == {"_links": {
+        "self": {"href": "http://rag-api:5600/actuator", "templated": False},
+        "health": {"href": "http://rag-api:5600/actuator/health", "templated": False},
+        "info": {"href": "http://rag-api:5600/actuator/info", "templated": False},
+    }}
+
+
+@pytest.mark.parametrize("path", ["/actuator", "/actuator/health", "/actuator/info"])
+def test_actuator_negotiates_response_media_type(path):
+    client = rag_app.app.test_client()
+    vendor_json = "application/vnd.spring-boot.actuator.v3+json"
+    for accept, expected in (
+        ("*/*", vendor_json),
+        (vendor_json, vendor_json),
+        ("application/json", "application/json"),
+        (f"{vendor_json};q=0.1, application/json;q=0.8", "application/json"),
+    ):
+        response = client.get(path, headers={"Accept": accept})
+        assert response.status_code == 200
+        assert response.mimetype == expected
+        assert "Accept" in response.vary
+
+    assert client.get(path, headers={"Accept": "text/html"}).status_code == 406
+
+
+def test_actuator_maps_unknown_status_and_omits_missing_build_time(monkeypatch):
+    from flask import Flask
+
+    from rag_common.health import install_actuator
+
+    monkeypatch.delenv("RAG_BUILD_TIME", raising=False)
+    app = Flask(__name__)
+    install_actuator(app, status=lambda: "UNKNOWN", info=dict)
+    client = app.test_client()
+
+    response = client.get("/actuator/health")
+    assert response.status_code == 200
+    assert response.json == {"status": "UNKNOWN"}
+    assert client.get("/actuator/info").json == {}
 
 
 def test_health_bounds_wait_and_shares_running_check(monkeypatch):
@@ -1112,10 +1154,11 @@ def test_health_bounds_wait_and_shares_running_check(monkeypatch):
         for _ in range(2):
             response = client.get("/actuator/health")
             assert response.status_code == 503
-            assert response.json == {"status": "DOWN", "build": {"time": "2026-11-27T14:20:00+00:00"}}
+            assert response.json == {"status": "DOWN"}
             assert not finished.is_set()
         assert started.wait(1)
         check.assert_called_once()
+        assert client.get("/actuator/info").json == {"build": {"time": "2026-11-27T14:20:00+00:00"}}
     finally:
         release.set()
         assert finished.wait(1)

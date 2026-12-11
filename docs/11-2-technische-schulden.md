@@ -173,7 +173,7 @@ Der Reranker kann über `/health` das Defaultmodell laden oder auf laufende Mode
 
 **Lösungsvorschlag**
 
-RAG-API, Vector-API und Reranker verwenden die gemeinsamen [Actuator-Endpunkte für Health und Info](8-3-error-handling.md#gemeinsame-health--und-info-endpunkte) mit `/actuator/health` für Status und Buildstand sowie `/actuator/info` für Laufzeitinformationen. Der Reranker lädt das Defaultmodell beim Dienststart und veröffentlicht das aktive Modell unabhängig von der Inferenzsperre.
+RAG-API, Vector-API und Reranker verwenden die gemeinsamen [Actuator-Endpunkte für Health und Info](8-3-error-handling.md#gemeinsame-health--und-info-endpunkte) mit `/actuator/health` für den Status sowie `/actuator/info` für Buildstand und Laufzeitinformationen. Der Reranker lädt das Defaultmodell beim Dienststart und veröffentlicht das aktive Modell unabhängig von der Inferenzsperre.
 
 ### TS-14 – Fehlerhafte Analyse und unklare Alt-Einstiegspunkte
 

@@ -15,6 +15,32 @@ agent_instructions:
 
 Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge folgen der umgekehrten Reihenfolge der dortigen Nachträge. Nicht datierbare Einträge stehen am Ende. Anleitungen: [README](README.md). Fachkonzepte: [Testkonzept](docs/8-1-testkonzept.md) und [Error-Handling](docs/8-3-error-handling.md).
 
+## 2026-12-11
+
+### Monitoring nach dem Tempo-Austausch verifiziert
+
+Alle drei Monitoring-Regressionstests bestanden in 43,64 Sekunden. Die Tests prüften die Zuordnung der Timeout-Versuche, ihre Anzeige im gerenderten Grafana-Dashboard und die bereinigte Provider-Fehlermeldung. Eine neue Live-Abfrage an die RAG-API lieferte HTTP 200 mit zwei Treffern nach dem Reranking. Ihr Trace `40354370ad4058d00aa430785fb4e060` war über Grafanas Tempo-Datenquelle mit neun Spans abrufbar, darunter die Aufrufe der Vector-API und des Rerankers.
+
+### Healthchecks für Grafana und Tempo ausgerollt
+
+Das Startskript setzt für Grafana einen Check auf `/api/health`. Tempo verwendet ein abgeleitetes Image mit BusyBox für den Check auf `/ready`. Das Tempo-Image wurde mit eigenem Testvolume geprüft. Im laufenden Monitoring-Pod wurde der Grafana-Check ohne Neustart aktiviert und der Tempo-Container mit dem vorhandenen Volume neu erstellt. `podman ps` zeigte beide Container als `(healthy)`, und Grafana erreichte Tempos Readiness-Endpunkt. Pod-ID, Erstellungszeiten und Speicherpfade der vorhandenen Volumes blieben gleich. PowerShell-Syntax und Diff wurden geprüft.
+
+### API-Images mit Healthchecks ausgerollt
+
+Die drei API-Images wurden neu gebaut und nach 23 bestandenen isolierten Podman-Integrationstests einschließlich Ollama als Freigabe `2026-12-11T08-10-10.021Z` ausgerollt. `podman ps` zeigte für `vector-api`, `rag-api` und `reranker` jeweils `(healthy)`. Container-ID, Startzeit und Volume-Einbindung von `vectordb` stimmten vor und nach dem Rollout überein. Die Vector-API meldete weiterhin 21.616 Chunks in fünf Embedding-Sets. Die Live-Prüfung der RAG-API lieferte eine Antwort mit zwei Treffern nach dem Reranking.
+
+### Podman-Healthchecks für die API-Container ergänzt
+
+Die drei API-Images prüfen ihren lokalen `/actuator/health`-Endpunkt. Das API-Buildskript verwendet das Docker-Imageformat, damit Podman die Healthcheck-Konfiguration aus dem Image übernimmt und den Status in `podman ps` anzeigt. Der Reranker erhält eine längere Startfrist für das Laden des Modells.
+
+394 Unit-Tests und 15 isolierte Podman-Integrationstests bestanden. Der neue Test bestätigte `(healthy)` in `podman ps` für alle drei API-Container. Acht optionale Ollama-Tests blieben deaktiviert, da die Healthchecks ohne Ollama erfolgen.
+
+### Actuator-Endpunkte an Spring Boot 4.2 angeglichen
+
+Die drei APIs liefern Discovery-Links unter `/actuator`, den Gesamtstatus unter `/actuator/health` und den Buildzeitpunkt unter `/actuator/info`. Beide JSON-Medientypen werden über `Accept` ausgehandelt. Ist die Datenbank nicht erreichbar, liefert die Vector-API weiterhin die verfügbaren Info-Felder und lässt `embeddingSetIds` weg. Die Podman-Start-Fixture prüft den Buildzeitpunkt über `info`. Das Aktualisierungsskript fordert `application/json` an und erkennt fehlende Embedding-Set-IDs.
+
+394 Unit-Tests und 14 isolierte Podman-Integrationstests mit RAG und Reranker bestanden. Der Vector-Test prüfte den verzögerten Datenbankstart, den Ausfall und den Wiederanlauf. Acht optionale Tests mit Ollama blieben deaktiviert, da der geänderte Actuator-Vertrag keine Ollama-Aufrufe umfasst. PowerShell-Syntax und Diff wurden geprüft.
+
 ## 2026-12-09
 
 ### Vollständigen Monitoring-Regressionstest bestätigt

@@ -33,8 +33,8 @@ def _wait_health_ready(base_url, timeout=120):
         try:
             with urllib.request.urlopen(url, timeout=5) as response:
                 health = json.loads(response.read())
-            if health.get("status") == "UP" and health["build"]["time"]:
-                return
+            if health.get("status") == "UP":
+                break
             last_error = f"service not ready: {health}"
         except urllib.error.HTTPError as exc:
             with exc:
@@ -42,7 +42,12 @@ def _wait_health_ready(base_url, timeout=120):
         except (OSError, json.JSONDecodeError) as exc:
             last_error = str(exc)
         time.sleep(1)
-    raise RuntimeError(f"{url} did not become ready within {timeout}s: {last_error}")
+    else:
+        raise RuntimeError(f"{url} did not become ready within {timeout}s: {last_error}")
+
+    with urllib.request.urlopen(base_url + "/actuator/info", timeout=5) as response:
+        info = json.load(response)
+    assert info.get("build", {}).get("time"), f"{base_url} did not report its build time"
 
 
 @pytest.fixture(scope="session")

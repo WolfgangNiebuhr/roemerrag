@@ -67,7 +67,7 @@ python scripts/build_image.py rag-api --tag rag-api:local
 python scripts/build_image.py reranker --tag reranker:local
 ```
 
-Die API-Images werden mit `scripts/build_image.py` aus einem temporären Build-Kontext gebaut. Das Skript kopiert die pro Dienst aufgelisteten Quelldateien und die benötigten Dateien aus `rag_common`. Neue Laufzeitdateien müssen in der Eingabeliste des Skripts ergänzt werden. Der temporäre Kontext wird auch bei Buildfehlern entfernt. Für den laufenden Stack gilt der [Update-Ablauf](#laufende-api-images-aktualisieren).
+Die API-Images werden mit `scripts/build_image.py` aus einem temporären Build-Kontext im Docker-Imageformat gebaut. Das Format speichert den `HEALTHCHECK` im Image. Das Skript kopiert die pro Dienst aufgelisteten Quelldateien und die benötigten Dateien aus `rag_common`. Neue Laufzeitdateien müssen in der Eingabeliste des Skripts ergänzt werden. Der temporäre Kontext wird auch bei Buildfehlern entfernt. Für den laufenden Stack gilt der [Update-Ablauf](#laufende-api-images-aktualisieren).
 
 ### Laufende API-Images aktualisieren
 
@@ -88,7 +88,7 @@ Jeder erfolgreiche Testlauf speichert die vollständigen Image-IDs unter `artifa
 
 ### Monitoring-Pod starten
 
-Tempo und Grafana verwenden die in [`scripts/start-monitoring.ps1`](scripts/start-monitoring.ps1) festgelegten offiziellen Images. Podman lädt diese beim ersten Start. Die drei API-Images werden wie unter [Images bauen](#images-bauen) aus dem Projekt gebaut und enthalten die OpenTelemetry-Instrumentierung.
+Das [Startskript](scripts/start-monitoring.ps1) verwendet das offizielle Grafana-Image und baut beim Anlegen des Tempo-Containers ein [Tempo-Image mit HTTP-Prüfprogramm](monitoring/Dockerfile.tempo). Podman prüft Grafana über `/api/health` und Tempo über `/ready`. Den Status beider Container zeigt `podman ps` an. Die drei API-Images werden wie unter [Images bauen](#images-bauen) aus dem Projekt gebaut und enthalten die OpenTelemetry-Instrumentierung.
 
 ```powershell
 .\scripts\start-monitoring.ps1
@@ -220,7 +220,7 @@ Für eine vollständige Wiederherstellung ein aktuelles Backup im PostgreSQL-Cus
 
 ```powershell
 podman run -d --name reranker --pod vectorpod -e OTEL_EXPORTER_OTLP_TRACES_ENDPOINT localhost/reranker:local
-Invoke-RestMethod http://127.0.0.1:5000/actuator/health
+Invoke-RestMethod http://127.0.0.1:5000/actuator/health -Headers @{ Accept = 'application/json' }
 ```
 
 Der Reranker lädt das Defaultmodell beim Start im Hintergrund. Der Health-Endpunkt meldet bis zum erfolgreichen Laden HTTP 503. Das Image lädt `cross-encoder/ms-marco-MiniLM-L6-v2` bereits beim Build herunter. Der Standardstart reicht keine GPU durch; Hinweise für einen optionalen GPU-Start stehen unten.
@@ -240,7 +240,9 @@ Modellwechsel erfordern weder einen Image-Build noch einen Neustart. Der isolier
 
 ### Health-Endpunkte der APIs
 
-Alle drei APIs liefern unter `GET /actuator/health` den Status und den UTC-Buildzeitpunkt (`build.time`). `UP` ergibt HTTP 200. Ein Dienst, der noch initialisiert oder dessen Prüfung fehlschlägt, meldet HTTP 503. `GET /actuator/info` liefert Laufzeitinformationen wie das tatsächlich aktive Reranker-Modell. Die Vector-API liefert `embeddingSetIds` als sortierte Liste der in der Datenbank vorhandenen Set-Kennungen. [Gemeinsame Health- und Info-Endpunkte](docs/8-3-error-handling.md#gemeinsame-health--und-info-endpunkte)
+Alle drei APIs bieten `GET /actuator` mit Links auf `health` und `info`. `GET /actuator/health` liefert den Status. `UP` ergibt HTTP 200. `DOWN` und `OUT_OF_SERVICE` ergeben HTTP 503. `GET /actuator/info` liefert den UTC-Buildzeitpunkt (`build.time`), sofern vorhanden, und Laufzeitinformationen wie das aktive Reranker-Modell. Die Vector-API liefert die sortierten Set-Kennungen in `embeddingSetIds`, wenn die Datenbankabfrage gelingt. Standardmäßig antworten die Endpunkte mit `application/vnd.spring-boot.actuator.v3+json`. Mit `Accept: application/json` erhält man gewöhnliches JSON. [Gemeinsame Health- und Info-Endpunkte](docs/8-3-error-handling.md#gemeinsame-health--und-info-endpunkte)
+
+Die Images für `vector-api`, `rag-api` und `reranker` fragen `/actuator/health` alle 30 Sekunden über den eigenen Loopback-Port ab. Bei `UP` zeigt `podman ps` den Zusatz `(healthy)`. Damit bereits laufende Container den Healthcheck übernehmen, die Images neu bauen und die API-Container daraus neu erstellen. [Images bauen](#images-bauen)
 
 ### Einzelne Dienste und Details
 
