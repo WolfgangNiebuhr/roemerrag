@@ -1,0 +1,35 @@
+loki.source.journal "rag_api" {
+  matches = "CONTAINER_NAME=rag-api"
+  labels = { service = "rag-api" }
+  max_age = "24h"
+  forward_to = [loki.process.api_json.receiver]
+}
+
+loki.source.journal "vector_api" {
+  matches = "CONTAINER_NAME=vector-api"
+  labels = { service = "vector-api" }
+  max_age = "24h"
+  forward_to = [loki.process.api_json.receiver]
+}
+
+loki.source.journal "reranker" {
+  matches = "CONTAINER_NAME=reranker"
+  labels = { service = "reranker" }
+  max_age = "24h"
+  forward_to = [loki.process.api_json.receiver]
+}
+
+loki.process "api_json" {
+  stage.json {
+    expressions = { event = "event" }
+    drop_malformed = true
+  }
+
+  forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://127.0.0.1:3100/loki/api/v1/push"
+  }
+}

@@ -18,6 +18,24 @@ Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge fo
 
 ## 2026-12-13
 
+### API-Logs und Endpunktstatistik in eigene Grafana-Dashboards gelegt
+
+Das Dashboard **API-Logs** übernimmt die Logansicht samt standardmäßig ausgeblendeten Actuator-Aufrufen aus **RAG-Monitoring**. **API-Endpunktstatistik** bietet eine Detailansicht für jeden der 20 Endpunkte. Sie zeigt für den gewählten Zeitraum die Anzahl der Aufrufe und die mittlere, minimale sowie maximale serverseitige Laufzeit aus Tempo. Eine Übersicht zeigt die Anzahl je Endpunkt mit Messdaten.
+
+Die drei provisionierten Dashboards wurden im laufenden Grafana geprüft. Beide Actuator-Filterstellungen, die Endpunktauswahl und die Übersicht wurden im Browser geprüft. Für alle 20 Endpunkte lieferte Tempo alle vier Kennzahlen für den vorhandenen Live-Prüflauf. Die JSON-Dateien und der Diff wurden geprüft.
+
+### Actuator-Aufrufe in der Grafana-Logansicht umschaltbar gemacht
+
+Das neue Panel **API-Logs** im Dashboard **RAG-Monitoring** blendet `/actuator` und seine Unterpfade standardmäßig aus. Über **Actuator-Aufrufe → Anzeigen** bleiben sie bei Bedarf sichtbar. Die Filterung erfolgt in der Dashboard-Abfrage, sodass Loki sämtliche Einträge weiterhin speichert. Beide Einstellungen wurden über Loki und im laufenden Grafana-Browser mit `GET /chunks` und `GET /actuator/health` geprüft. Die Prüf-IDs beginnen mit `actuator-toggle-877e87ea6570`.
+
+### JSON-Logs der drei APIs in Grafana Explore verfügbar gemacht
+
+Der Monitoring-Pod enthält Loki 3.7.0 und Grafana Alloy 1.22.1. Alloy liest das Podman-Journal der drei API-Container schreibgeschützt und übergibt die JSON-Zeilen an Loki. Loki speichert die Logs sieben Tage. Grafana provisioniert Loki als eigene Datenquelle neben Tempo. Architekturentscheidung, Bausteine, Verteilung und betriebliche Abnahme sind in arc42 dokumentiert.
+
+Im laufenden Stack wurde für jede API ein eigener lesender Request ausgeführt. Die JSON-Abschlusszeilen aus `podman logs` stimmten mit denen der Loki-Datenquelle überein und erschienen in Grafana Explore nach Request-ID. Die beiden Prüfläufe vor und nach einem Alloy-Neustart verwendeten die Präfixe `loki-live-e063df6e64a0` und `loki-live-44132a44a53d` mit dem jeweiligen Dienstnamen als Suffix. Der wiederholte Start des Monitoring-Pods behielt Container-IDs und Startzeiten bei. Die Alloy-Konfiguration wurde mit `alloy validate` geprüft.
+
+Der bestehende Tempo/Grafana-Regressionslauf bestand mit Google Chrome alle drei Tests. Der Wechsel zu Chrome folgte auf Timeouts beim Start der Dashboard-Testseite mit Edge. Ein Austausch der laufenden API-Container war für die Log-Abnahme nicht erforderlich.
+
 ### Abnahme von Querschnittsverträgen für Rekonstruktionen festgelegt
 
 `AGENTS.md` und das arc42-Testkonzept verankern die Abnahme gemeinsamer Garantien an den betroffenen regulären Einstiegspunkten. Die Regeln gelten auch beim Zusammenführen, Ersetzen oder Entfernen von Implementierungen und verlangen einen Nachweis des belegten Geltungsbereichs. Diff, Verweis und Erhalt der dateispezifischen Agentenanweisungen wurden geprüft. Anwendungstests entfielen bei dieser Dokumentationsänderung.

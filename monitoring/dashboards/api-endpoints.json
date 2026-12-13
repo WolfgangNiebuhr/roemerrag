@@ -1,0 +1,261 @@
+{
+  "uid": "rag-api-endpoints",
+  "title": "API-Endpunktstatistik",
+  "schemaVersion": 41,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "endpoint",
+        "label": "Endpunkt",
+        "type": "custom",
+        "query": "rag-api · POST /process : resource.service.name = \"rag-api\" && span:name = \"POST /process\", rag-api · POST /evaluate/retrieve : resource.service.name = \"rag-api\" && span:name = \"POST /evaluate/retrieve\", rag-api · POST /evaluate/rerank : resource.service.name = \"rag-api\" && span:name = \"POST /evaluate/rerank\", rag-api · POST /evaluate/generate : resource.service.name = \"rag-api\" && span:name = \"POST /evaluate/generate\", rag-api · GET /actuator : resource.service.name = \"rag-api\" && span:name = \"GET /actuator\", rag-api · GET /actuator/health : resource.service.name = \"rag-api\" && span:name = \"GET /actuator/health\", rag-api · GET /actuator/info : resource.service.name = \"rag-api\" && span:name = \"GET /actuator/info\", vector-api · GET /chunks : resource.service.name = \"vector-api\" && span:name = \"GET /chunks\", vector-api · GET /chunks/<chunk_id> : resource.service.name = \"vector-api\" && span:name = \"GET /chunks/<chunk_id>\", vector-api · DELETE /chunks : resource.service.name = \"vector-api\" && span:name = \"DELETE /chunks\", vector-api · POST /vectors : resource.service.name = \"vector-api\" && span:name = \"POST /vectors\", vector-api · POST /search : resource.service.name = \"vector-api\" && span:name = \"POST /search\", vector-api · GET /find : resource.service.name = \"vector-api\" && span:name = \"GET /find\", vector-api · GET /actuator : resource.service.name = \"vector-api\" && span:name = \"GET /actuator\", vector-api · GET /actuator/health : resource.service.name = \"vector-api\" && span:name = \"GET /actuator/health\", vector-api · GET /actuator/info : resource.service.name = \"vector-api\" && span:name = \"GET /actuator/info\", reranker · POST /rerank : resource.service.name = \"reranker\" && span:name = \"POST /rerank\", reranker · GET /actuator : resource.service.name = \"reranker\" && span:name = \"GET /actuator\", reranker · GET /actuator/health : resource.service.name = \"reranker\" && span:name = \"GET /actuator/health\", reranker · GET /actuator/info : resource.service.name = \"reranker\" && span:name = \"GET /actuator/info\"",
+        "current": {
+          "text": "rag-api · POST /process",
+          "value": "resource.service.name = \"rag-api\" && span:name = \"POST /process\""
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Aufrufe",
+      "datasource": {
+        "type": "tempo",
+        "uid": "rag-tempo"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0
+        }
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "traceql",
+          "metricsQueryType": "instant",
+          "query": "{ span:kind = server && ${endpoint:raw} } | count_over_time()"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Mittlere Laufzeit",
+      "datasource": {
+        "type": "tempo",
+        "uid": "rag-tempo"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 3
+        }
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "traceql",
+          "metricsQueryType": "instant",
+          "query": "{ span:kind = server && ${endpoint:raw} } | avg_over_time(span:duration)"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Minimale Laufzeit",
+      "datasource": {
+        "type": "tempo",
+        "uid": "rag-tempo"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 3
+        }
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "traceql",
+          "metricsQueryType": "instant",
+          "query": "{ span:kind = server && ${endpoint:raw} } | min_over_time(span:duration)"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Maximale Laufzeit",
+      "datasource": {
+        "type": "tempo",
+        "uid": "rag-tempo"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 3
+        }
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "traceql",
+          "metricsQueryType": "instant",
+          "query": "{ span:kind = server && ${endpoint:raw} } | max_over_time(span:duration)"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "table",
+      "title": "Aufrufe je Endpunkt",
+      "description": "Zeigt Endpunkte mit erfassten Aufrufen im gewählten Zeitraum.",
+      "datasource": {
+        "type": "tempo",
+        "uid": "rag-tempo"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 12
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Aufrufe"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "traceql",
+          "metricsQueryType": "instant",
+          "query": "{ resource.service.name =~ \"rag-api|vector-api|reranker\" && span:kind = server && span.http.route != nil } | count_over_time() by (resource.service.name, span:name)"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "time": true,
+              "Time": true
+            },
+            "indexByName": {
+              "resource.service.name": 0,
+              "name": 1,
+              "value": 2
+            },
+            "renameByName": {
+              "resource.service.name": "Dienst",
+              "name": "Endpunkt",
+              "value": "Aufrufe"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

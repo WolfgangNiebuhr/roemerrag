@@ -306,7 +306,7 @@ PostgreSQL/pgvector, Vector-API, RAG-API und der optionale Reranker laufen als e
 
 ### Status
 
-Angenommen am 09.12.2026. Vorgeschlagen am 08.12.2026.
+Angenommen am 09.12.2026. Vorgeschlagen am 08.12.2026. Ergänzung um die zentrale Logsuche angenommen am 13.12.2026.
 
 ### Kontext
 
@@ -326,8 +326,10 @@ Decorators kapseln das Starten und Beenden der Spans für fachliche Verarbeitung
 
 Die HTTP-Serverinstrumentierung misst jeden eingehenden Aufruf der RAG-API, der Vector-API und des Rerankers. Das Dashboard zeigt das 95. Perzentil der serverseitigen Dauer je Dienst, HTTP-Methode und Routenvorlage einschließlich der Actuator-Endpunkte. Einzelne Aufrufe behalten ihre Dauer und Request-ID im Trace. Die RAG-API gibt Trace-Kontext und Versuchskennung weiter. Bei Zielen ohne eigene Instrumentierung, etwa Ollama, misst sie jeden HTTP-Versuch selbst. Bei Verbindungsfehlern und Timeouts erfasst sie je Versuch auch Dauer und Fehlermeldung aus Aufrufersicht, damit die Diagnose selbst ohne passenden Server-Span vollständig ist. [W3C Trace Context](https://www.w3.org/TR/trace-context/) · [BEO-01 bis BEO-03](10-qualitaetsanforderungen.md#beobachtbarkeit)
 
+Für die Suche in Anwendungslogs liest Grafana Alloy die strukturierten API-Logs aus dem Journal der Podman-Machine und sendet sie an Loki. Grafana Explore stellt diese Logs über eine eigene Datenquelle bereit. Die bereits verwendete Request-ID verbindet die Logsuche mit der Trace-Suche. Für die Sammlung ist der Journal-Logtreiber der API-Container maßgeblich. Dadurch bleibt die Logweiterleitung außerhalb des API-Prozesses. [Alloy-Journalquelle](https://grafana.com/docs/alloy/latest/reference/components/loki/loki.source.journal/) · [Loki-Datenquelle](https://grafana.com/docs/grafana/latest/datasources/loki/)
+
 ### Konsequenzen
 
-- Der lokale Betrieb umfasst Tempo, Grafana und die vorbereiteten Dashboards in einem eigenen Monitoring-Pod. Die Nutzung der Dashboards erfolgt über grafische Filter. TraceQL wird für die Pflege und Erweiterung der Abfragen benötigt. [Verteilungssicht](7-verteilungssicht.md#76-monitoring-pod)
-- Für die Einzelfallanalyse werden alle Anfragen erfasst. Die Aufbewahrungsdauer wird bei der Umsetzung festgelegt.
+- Der lokale Betrieb umfasst Tempo, Loki, Alloy, Grafana und die vorbereiteten Dashboards in einem eigenen Monitoring-Pod. Die Nutzung der Dashboards erfolgt über grafische Filter. TraceQL dient der Trace-Auswertung, LogQL der Logsuche. [Verteilungssicht](7-verteilungssicht.md#76-monitoring-pod)
+- Für die Einzelfallanalyse werden alle Anfragen erfasst. Loki verwendet `service` als Label. Die Request-ID bleibt ein Feld der JSON-Zeile. Die Aufbewahrung der Logs ist in der Verteilungssicht festgelegt.
 - Dashboards kennzeichnen die Messperspektive und zählen jeden Aufrufversuch einmal, auch wenn zu einem clientseitigen Timeout ein Server-Span vorliegt.

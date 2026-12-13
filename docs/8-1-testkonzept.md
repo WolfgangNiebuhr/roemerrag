@@ -137,6 +137,10 @@ Containerfreie Tests prüfen Discovery-Links, die Aushandlung des JSON-Medientyp
 
 Unit-Tests sichern frühe Validierung vor Modell- und Poolzugriff, RFC-9457-Medientyp und -Felder, Request-Korrelation, sichere interne Fehler, HTTP-Status und den `Allow`-Header ab (`tests/unit/test_http_errors.py`). Die Vorgaben der drei HTTP-Schnittstellen sind zusätzlich im isolierten Stack zu prüfen (`tests/podman/test_http_errors.py`). Build-Tests müssen die explizite Dateiauswahl und die Bereinigung temporärer Build-Kontexte bei Erfolg und Fehler abdecken (`tests/unit/test_build_image.py`).
 
+### Zentrale API-Logsuche
+
+Die Betriebsabnahme der Logsammlung verwendet je API einen lesenden HTTP-Aufruf mit eindeutiger Request-ID am regulären Container. In `podman logs` und in Grafana Explore über die provisionierte Loki-Datenquelle muss dasselbe JSON-Abschlussereignis mit Dienst, Route, Status und Dauer auffindbar sein. Nach einem Neustart von Alloy prüft ein neuer Aufruf je API die Fortsetzung der Sammlung. Die Auswahl nach stabilem Containernamen muss auch nach dem Austausch eines API-Containers im regulären Update-Ablauf greifen.
+
 ## Pytest-Konfiguration und temporäre Dateien
 
 `tests/pytest.ini` verwendet `--import-mode=importlib`, damit gleichnamige Unit- und Integrationstestmodule getrennt geladen werden. Die Testverzeichnisse stehen für Helper-Imports im Suchpfad. Der Cache-Provider ist standardmäßig deaktiviert. Bei expliziter Aktivierung leitet die Konfiguration seinen Cache nach `<System-/Benutzer-Temp>/rag-pytest-cache` um.

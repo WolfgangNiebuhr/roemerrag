@@ -30,7 +30,7 @@ Das System erschließt Texte zur römischen Geschichte und beantwortet Fragen an
 | Fragesteller über HTTP | Frage, Set, Metrik, Trefferanzahl und optionale Reranking-Parameter | Antwort, Treffer und Laufzeitmetriken |
 | Importierender | UTF-8-Dateien, optional Start-Chunk | gespeicherte Chunks und Embeddings, Zwischenartefakte und Startnummer bei Fehlern |
 | Experimentierender | Fragen, Texte und Trefferlisten | Retrievaldiagnose, Modell- und Reranking-Ergebnisse |
-| Beobachter | Anfrage-ID, Zeitbereich und Filter | Trace-Zeitachse und Statistiken in Grafana |
+| Beobachter | Anfrage-ID, Zeitbereich und Filter | Anwendungslogs, Trace-Zeitachse und Statistiken in Grafana |
 | Image-, Modell- und Paketquellen | Downloads beim Build bzw. Modellbereitstellen | Basisimages, Python-Pakete und Modellgewichte |
 
 Die zentrale Außenschnittstelle ist `POST /process` der RAG-API. Der Dokumentimport greift direkt auf Ollama und die Vector-API zu. Die [Verteilungssicht](7-verteilungssicht.md) beschreibt die Bereitstellung und die Dienstports.
@@ -51,7 +51,13 @@ flowchart LR
     rag -. Traces .-> tempo[Tempo]
     vector -. Traces .-> tempo
     rerank -. Traces .-> tempo
+    rag -. JSON-Logs .-> journal[Podman-Journal]
+    vector -. JSON-Logs .-> journal
+    rerank -. JSON-Logs .-> journal
+    journal --> alloy[Alloy]
+    alloy --> loki[Loki]
     grafana[Grafana] -->|Trace-Abfragen| tempo
+    grafana -->|Log-Abfragen| loki
     observer[Beobachter] --> grafana
 ```
 
@@ -65,6 +71,8 @@ flowchart LR
 | Reranker | Frage-Dokument-Paare bewerten und sortieren | [app.py](../reranker/app.py), [Dockerfile](../reranker/Dockerfile) |
 | Lokale Werkzeuge | Abfragen und Analysen über die RAG-API, Textsuche über die Vector-API | [interact.py](../interact.py), [analyze.py](../analyze.py) |
 | Tempo | Traces der instrumentierten APIs entgegennehmen, speichern und zur Abfrage bereitstellen | [Monitoring](#535-monitoring) |
+| Alloy | JSON-Anwendungslogs der API-Container aus dem Podman-Journal lesen und an Loki weiterleiten | [Alloy-Konfiguration](../monitoring/api-logs.alloy) |
+| Loki | Anwendungslogs speichern und für LogQL-Abfragen bereitstellen | [Loki-Konfiguration](../monitoring/loki.yaml) |
 | Grafana | Einzelne Anfragen interaktiv untersuchen und Statistiken in Dashboards darstellen | [Monitoring](#535-monitoring) |
 
 Die Endpunkte validieren und dekodieren ihre Eingaben vor Datenbank- oder Modellzugriffen. Die Vector-API und der RAG-Retrievalschritt verwenden gemeinsame Prüfungen für die [Vorgaben der Vector-Suche](../rag_common/vector_contract.py). Die Ergebnisvalidierung und die Zugriffe auf Provider, Datenbank und Modelle melden Fehler über Python-Ausnahmen ihrer jeweiligen Schicht. Die Flask-Apps ordnen ihnen an der HTTP-Grenze Problemtypen zu. [rag_common/http_errors.py](../rag_common/http_errors.py) erzeugt daraus RFC-9457-Problemantworten mit stabiler Typ-URI und Request-ID. Das [Fehlerkonzept](8-3-error-handling.md) beschreibt die Regeln für Fehlerantworten im Detail.
@@ -170,16 +178,19 @@ Alle drei APIs verwenden die [gemeinsamen Health- und Info-Endpunkte](8-3-error-
 | Instrumentierung der RAG-API | OpenTelemetry misst die gesamte eingehende HTTP-Anfrage. Decorators kapseln die Span-Verwaltung der fachlichen Verarbeitungsschritte. Die Schritte liefern Zwischenergebnisse und fachliche Fehler als Span-Attribute oder Ereignisse. Der HTTP-Transport gibt Trace-Kontext und Versuchskennung weiter, misst einzelne Versuche an Ziele ohne eigene Instrumentierung und erfasst bei Timeouts und Verbindungsfehlern Dauer und Fehlermeldung aus Aufrufersicht. |
 | Instrumentierung der Vector-API und des Rerankers | Die HTTP-Serverinstrumentierung misst die eigenen eingehenden Aufrufe. Trace-Kontext und Versuchskennung ordnen die Server-Spans der RAG-Anfrage und dem jeweiligen Versuch zu. |
 | Tempo | Empfängt die OpenTelemetry-Traces der drei APIs und stellt sie über seine Abfrageschnittstelle für Suche und Aggregation bereit. |
-| Grafana | Fragt Tempo über eine eigene Datenquelle ab. Beobachter suchen Anfragen anhand ihrer ID, untersuchen die Trace-Zeitachse und vergleichen Versuchsreihen in Dashboards. |
+| Alloy | Liest die Journaleinträge der drei API-Container anhand ihrer Containernamen. Leitet JSON-Zeilen mit dem Label `service` an Loki weiter und speichert seine Lesepositionen. |
+| Loki | Empfängt die Logs von Alloy über die Push-Schnittstelle und stellt sie über LogQL zur Suche bereit. Die Request-ID bleibt ein Feld der JSON-Zeile. |
+| Grafana | Fragt Tempo und Loki über eigene Datenquellen ab. Beobachter suchen Logs und Traces anhand der Request-ID, untersuchen die Trace-Zeitachse und vergleichen Versuchsreihen in Dashboards. |
 
-Die drei APIs liefern ihre Traces über einen eigenen Exportweg an Tempo. Grafana verwendet die Tempo-Datenquelle für die Auswertung. Dadurch können Monitoring und fachliche API-Verträge unabhängig weiterentwickelt werden. [ADR 9.10](9-architekturentscheidungen.md#910-monitoring-über-strukturierte-ereignisse) · [Podman-Verteilung des Monitorings](7-verteilungssicht.md#76-monitoring-pod)
+Die APIs exportieren Traces an Tempo und schreiben Anwendungslogs auf stderr. Podman übernimmt die Anwendungslogs ins Journal. Alloy und Loki arbeiten außerhalb der fachlichen API-Aufrufe. [ADR 9.10](9-architekturentscheidungen.md#910-monitoring-über-strukturierte-ereignisse) · [Podman-Verteilung des Monitorings](7-verteilungssicht.md#76-monitoring-pod)
 
 #### Datenhaltung des Monitorings
 
 | Datenbestand | Zuständigkeit und Nutzung |
 |---|---|
 | Trace-Speicher | Tempo speichert die von den APIs gelieferten Traces in seinem lokalen Speicher. Grafana liest Einzeltraces und aggregierte Daten über die Tempo-Abfrageschnittstelle. |
+| Logspeicher und Lesepositionen | Loki speichert JSON-Logs mit TSDB auf dem lokalen Dateisystem und verwaltet deren Aufbewahrung. Alloy speichert die Lesepositionen gesondert. |
 | Grafana-Datenbank | Grafana verwaltet in seiner SQLite-Datenbank die in der Oberfläche angelegten Dashboards, Datenquellen und Benutzerkonten. |
-| Konfigurations- und Dashboard-Dateien | Tempo liest seine Konfiguration aus einer Datei. Grafana liest die Provisionierungsdateien für die Tempo-Datenquelle und die Definitionen der vorbereiteten Dashboards. |
+| Konfigurations- und Dashboard-Dateien | Tempo, Loki und Alloy lesen ihre jeweilige Konfiguration aus Dateien. Grafana liest die Provisionierungsdateien für beide Datenquellen und die Dashboard-Definitionen. |
 
 Die Zuordnung dieser Datenbestände zu Volumes und Dateieinbindungen beschreibt die [Verteilungssicht](7-verteilungssicht.md#74-persistente-daten-und-lebensdauer).

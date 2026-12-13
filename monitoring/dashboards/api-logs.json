@@ -1,0 +1,56 @@
+{
+  "uid": "rag-api-logs",
+  "title": "API-Logs",
+  "schemaVersion": 41,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "actuator",
+        "label": "Actuator-Aufrufe",
+        "type": "custom",
+        "query": "Ausblenden : ^/actuator(/.*)?$, Anzeigen : a^",
+        "current": {
+          "text": "Ausblenden",
+          "value": "^/actuator(/.*)?$"
+        },
+        "options": [
+          {"text": "Ausblenden", "value": "^/actuator(/.*)?$", "selected": true},
+          {"text": "Anzeigen", "value": "a^", "selected": false}
+        ]
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 5,
+      "type": "logs",
+      "title": "API-Logs",
+      "datasource": {
+        "type": "loki",
+        "uid": "rag-loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 18
+      },
+      "options": {
+        "showTime": true,
+        "enableLogDetails": true,
+        "sortOrder": "Descending"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "range",
+          "expr": "{service=~\"rag-api|vector-api|reranker\"} | json route=\"route\" | route !~ \"${actuator:raw}\""
+        }
+      ]
+    }
+  ]
+}

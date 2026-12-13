@@ -88,7 +88,7 @@ Jeder erfolgreiche Testlauf speichert die vollständigen Image-IDs unter `artifa
 
 ### Monitoring-Pod starten
 
-Das [Startskript](scripts/start-monitoring.ps1) verwendet das offizielle Grafana-Image und baut beim Anlegen des Tempo-Containers ein [Tempo-Image mit HTTP-Prüfprogramm](monitoring/Dockerfile.tempo). Podman prüft Grafana über `/api/health` und Tempo über `/ready`. Den Status beider Container zeigt `podman ps` an. Die drei API-Images werden wie unter [Images bauen](#images-bauen) aus dem Projekt gebaut und enthalten die OpenTelemetry-Instrumentierung.
+Das [Startskript](scripts/start-monitoring.ps1) startet Grafana, Tempo, Loki und Alloy. Podman prüft Grafana über `/api/health` und Tempo über `/ready`. Die drei API-Images enthalten OpenTelemetry für Traces. Für die Logsuche liest Alloy die JSON-Zeilen der API-Container aus dem Journal der Podman-Machine. Die Container verwenden dazu den Logtreiber `journald`.
 
 ```powershell
 .\scripts\start-monitoring.ps1
@@ -96,7 +96,7 @@ $ragPodNetwork = @('--network', 'rag-monitoring')
 $env:OTEL_EXPORTER_OTLP_TRACES_ENDPOINT = 'http://rag-tempo:4318/v1/traces'
 ```
 
-Danach den fachlichen Stack mit den folgenden Startbefehlen in derselben PowerShell-Sitzung anlegen. Ohne Monitoring sind `$ragPodNetwork` und `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` nicht gesetzt. Ein wiederholter Start des Monitoring-Pods verwendet die Volumes `tempo-data` und `grafana-data` weiter. Grafana ist unter <http://127.0.0.1:3000> erreichbar. Beim ersten Anmelden lautet der Standardzugang `admin` / `admin`. Grafana fordert zum Ändern des Passworts auf.
+Danach den fachlichen Stack mit den folgenden Startbefehlen in derselben PowerShell-Sitzung anlegen. Ohne Monitoring sind `$ragPodNetwork` und `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` nicht gesetzt. Ein wiederholter Start des Monitoring-Pods verwendet die Volumes `tempo-data`, `grafana-data`, `loki-data` und `alloy-data` weiter. Beim ersten Ergänzen von Loki lädt das Skript ein bereits laufendes Grafana mit einem Neustart neu, damit die Datenquelle provisioniert wird. Grafana ist unter <http://127.0.0.1:3000> erreichbar. Beim ersten Anmelden lautet der Standardzugang `admin` / `admin`. Grafana fordert zum Ändern des Passworts auf.
 
 Für einen vorhandenen Bridge-Pod zunächst dessen Infrastrukturcontainer an das Monitoring-Netz anschließen und anschließend die APIs aktualisieren:
 
@@ -121,6 +121,16 @@ $requestId
 ```
 
 Die Anfrage benötigt mindestens einen Treffer im gewählten Embedding-Set. Für den gezeigten Aufruf muss der Reranker laufen. Ohne Reranker `top_k = 0` verwenden. In Grafana **Explore**, Datenquelle **Tempo**, Modus **TraceQL** öffnen und mit `{ span.rag.request.id = "frage-..." }` nach der ausgegebenen ID suchen. Die Trace-Zeitachse zeigt die Verarbeitungsschritte und die HTTP-Spans.
+
+Für die JSON-Logs derselben Anfrage in **Explore** die Datenquelle **Loki** auswählen und die ausgegebene ID in die LogQL-Abfrage einsetzen. Der Dienstfilter kann auch auf `vector-api` oder `reranker` gesetzt werden. Loki hält die Logs sieben Tage vor.
+
+```logql
+{service=~"rag-api|vector-api|reranker"} | json | request_id="frage-..."
+```
+
+Das Dashboard **RAG / API-Logs** zeigt die Anwendungslogs der drei APIs. Aufrufe von `/actuator` und seinen Unterpfaden sind standardmäßig ausgeblendet. Über **Actuator-Aufrufe → Anzeigen** blendest du sie ein. In Explore sind sie direkt abfragbar.
+
+Im Dashboard **RAG / API-Endpunktstatistik** wählst du unter **Endpunkt** einen Dienst und eine Route mit HTTP-Methode aus. Die vier Kennzahlen zeigen für den eingestellten Zeitraum die Anzahl erfasster Aufrufe sowie die mittlere, minimale und maximale serverseitige Laufzeit aus Tempo. Die Übersicht darunter zeigt die Aufrufzahlen aller Endpunkte, für die im Zeitraum Messdaten vorliegen. Die Auswahl umfasst auch die Actuator-Endpunkte. Die konfigurierte Tempo-Instanz erlaubt für diese Abfragen Zeiträume von bis zu drei Stunden.
 
 Im Dashboard **RAG / RAG-Monitoring** zeigt **HTTP-Anfragedauer je Dienst und Endpunkt (p95)** die serverseitigen Laufzeiten aller aufgerufenen Endpunkte der RAG-API, Vector-API und des Rerankers einschließlich Health und Info. Die Zeitreihen sind nach Dienst, HTTP-Methode und Routenvorlage gruppiert. Einzelne Aufrufe und ihre Dauer findest du in Grafana Explore über die Tempo-Datenquelle, etwa anhand der `X-Request-ID` als Span-Attribut `rag.request.id`.
 
@@ -156,7 +166,7 @@ podman volume create pgvector-data
 podman run -d --name vectordb --pod vectorpod -e POSTGRES_USER=admin -e POSTGRES_PASSWORD=admin -e POSTGRES_DB=vector_db -e PGDATA=/var/lib/postgresql/data/pgdata -v pgvector-data:/var/lib/postgresql/data localhost/vectordb:local
 # Erst fortfahren, sobald der folgende Befehl Erfolg meldet; ggf. wiederholen:
 podman exec vectordb pg_isready -U admin -d vector_db
-podman run -d --name vector-api --pod vectorpod -e OTEL_EXPORTER_OTLP_TRACES_ENDPOINT -e DB_HOST=127.0.0.1 -e DB_PORT=5432 -e DB_USER=admin -e DB_PASSWORD=admin -e POSTGRES_DB=vector_db localhost/vectorapi:local
+podman run -d --name vector-api --pod vectorpod --log-driver=journald -e OTEL_EXPORTER_OTLP_TRACES_ENDPOINT -e DB_HOST=127.0.0.1 -e DB_PORT=5432 -e DB_USER=admin -e DB_PASSWORD=admin -e POSTGRES_DB=vector_db localhost/vectorapi:local
 ```
 
 Für den direkten Zugriff mit einem auf Windows installierten PostgreSQL-Client den veröffentlichten Port über IPv4 ansprechen. Auch Port 5432 war bei der lokalen Messung nur per IPv4 erreichbar. Der Verbindungsversuch zu `::1` wurde nach rund zwei Sekunden abgelehnt.
@@ -173,7 +183,7 @@ Das aktuelle RAG-Image ermittelt Ollama beim ersten Modellaufruf automatisch. Im
 
 ```powershell
 python scripts/build_image.py rag-api --tag rag-api:local
-podman run -d --name rag-api --pod vectorpod -e OTEL_EXPORTER_OTLP_TRACES_ENDPOINT -e OLLAMA_BASE_URL -e VECTOR_API_URL=http://127.0.0.1:5500/search -e RERANKER_URL=http://127.0.0.1:5000/rerank localhost/rag-api:local
+podman run -d --name rag-api --pod vectorpod --log-driver=journald -e OTEL_EXPORTER_OTLP_TRACES_ENDPOINT -e OLLAMA_BASE_URL -e VECTOR_API_URL=http://127.0.0.1:5500/search -e RERANKER_URL=http://127.0.0.1:5000/rerank localhost/rag-api:local
 ```
 
 Für die RAG-API gelten die unabhängig konfigurierbaren Defaults `EMBEDDING_MODEL=snowflake-arctic-embed2` und `EMBEDDING_SET_ID=snowflake-arctic-embed2-v2`. Die direkten Vector-Aufrufe der CLI-Werkzeuge verwenden ohne explizite Set-ID ihren lokalen `EMBEDDING_SET_ID`-Standard. Die Importpipeline liest Modell und Set-Kennung aus ihrer Versuchskonfiguration. Die Set-Kennung wählt gespeicherte Daten und legt kein Modell fest.
@@ -221,7 +231,7 @@ Für eine vollständige Wiederherstellung ein aktuelles Backup im PostgreSQL-Cus
 ### Optionalen Reranker starten
 
 ```powershell
-podman run -d --name reranker --pod vectorpod -e OTEL_EXPORTER_OTLP_TRACES_ENDPOINT localhost/reranker:local
+podman run -d --name reranker --pod vectorpod --log-driver=journald -e OTEL_EXPORTER_OTLP_TRACES_ENDPOINT localhost/reranker:local
 Invoke-RestMethod http://127.0.0.1:5000/actuator/health -Headers @{ Accept = 'application/json' }
 ```
 
@@ -307,7 +317,7 @@ Der Test prüft vor dem Import die Modellverfügbarkeit über `/api/tags`. Danac
 Der Standardstart benötigt keine GPU. Für einen optionalen NVIDIA-GPU-Start unter WSL2 werden ein passender Windows-NVIDIA-Treiber, `/dev/dxg` und die WSL-Treiberbibliotheken benötigt. Bei einem Neuaufbau kann der Reranker statt des CPU-Starts so gestartet werden:
 
 ```powershell
-podman run -d --name reranker --pod vectorpod --device /dev/dxg -v /usr/lib/wsl/lib:/usr/lib/wsl/lib:ro -v /usr/lib/wsl/drivers:/usr/lib/wsl/drivers:ro -e LD_LIBRARY_PATH=/usr/lib/wsl/lib localhost/reranker:local
+podman run -d --name reranker --pod vectorpod --log-driver=journald --device /dev/dxg -v /usr/lib/wsl/lib:/usr/lib/wsl/lib:ro -v /usr/lib/wsl/drivers:/usr/lib/wsl/drivers:ro -e LD_LIBRARY_PATH=/usr/lib/wsl/lib localhost/reranker:local
 ```
 
 Die Geräteweitergabe allein garantiert keine CUDA-Inferenz; auch die installierte torch-Variante muss CUDA unterstützen. Diese optionale Konfiguration ist kein Bestandteil der Standard-Testfixture. Die zusätzliche Einbindung von `/usr/lib/wsl/drivers` ist erforderlich: Fehlen diese Treiberdateien, kann CUDA trotz sichtbarem `/dev/dxg` mit `cuInit: 100` scheitern.

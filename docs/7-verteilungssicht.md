@@ -46,9 +46,18 @@ flowchart TB
                 moninfra["Infrastrukturcontainer · Portzuordnung"]
                 grafana["Grafana"]
                 tempo["Tempo"]
+                alloy["Alloy"]
+                loki["Loki"]
                 moninfra --> grafana
                 grafana -->|"Tempo-Abfrage · Loopback"| tempo
+                grafana -->|"Loki-Abfrage · Loopback"| loki
+                alloy -->|"Log-Push · Loopback"| loki
             end
+            journal["Podman-Journal"]
+            rag -. JSON-Logs .-> journal
+            vector -. JSON-Logs .-> journal
+            rerank -. JSON-Logs .-> journal
+            journal -->|"schreibgeschützt"| alloy
             rag -->|"OTLP/HTTP"| tempo
             vector -->|"OTLP/HTTP"| tempo
             rerank -->|"OTLP/HTTP"| tempo
@@ -89,6 +98,8 @@ Der Standardaufbau benötigt keine GPU. Der optionale Reranker läuft im selben 
 | `rag-api` | `localhost/rag-api:local`, [Dockerfile](../rag/Dockerfile) | Im gemeinsamen Aufbau in `vectorpod`; `VECTOR_API_URL=http://127.0.0.1:5500/search`. Ollama-Adresse automatisch oder über `OLLAMA_BASE_URL`. |
 | `reranker`, optional | `localhost/reranker:local`, [Dockerfile](../reranker/Dockerfile) | In `vectorpod`. Das Standardmodell `cross-encoder/ms-marco-MiniLM-L6-v2` wird beim Build heruntergeladen. |
 | `tempo` | `localhost/rag-tempo:2.9.0-healthcheck`, [Dockerfile auf Basis des offiziellen Tempo-Images](../monitoring/Dockerfile.tempo) | Im [Monitoring-Pod](#76-monitoring-pod). |
+| `loki` | `docker.io/grafana/loki:3.7.0` | Im [Monitoring-Pod](#76-monitoring-pod). |
+| `alloy` | `docker.io/grafana/alloy:v1.22.1` | Im [Monitoring-Pod](#76-monitoring-pod). |
 | `grafana` | `docker.io/grafana/grafana`, [offizielles Grafana-OSS-Image](https://grafana.com/docs/grafana/latest/setup-grafana/installation/docker/) | Im [Monitoring-Pod](#76-monitoring-pod). |
 | Ollama | Installierte Windows-App | Außerhalb von WSL/Containern; persistente Benutzervariable `OLLAMA_HOST=0.0.0.0:11434`. |
 | Dokumentimport | Python-Dateien im Repository | Auf Windows, mit HTTP-Zugriff auf Ollama und die veröffentlichte Vector-API. |
@@ -115,6 +126,8 @@ Die Tabelle legt die internen Dienstports und die veröffentlichten Windows-Host
 | Grafana-Weboberfläche | 3000/TCP | 3000, am Monitoring-Pod an `127.0.0.1` gebunden | Browserzugriff vom Windows-Host. [Grafana-Containerdokumentation](https://grafana.com/docs/grafana/latest/setup-grafana/installation/docker/) |
 | Tempo-Abfrage | 3200/TCP | Kein Hostport | Grafana fragt Tempo innerhalb des Monitoring-Pods über `http://127.0.0.1:3200` ab. [Tempo-Containerdokumentation](https://grafana.com/docs/tempo/latest/docker-example/) |
 | Tempo-Trace-Empfang | 4318/TCP | Kein Hostport | Die instrumentierten APIs in `vectorpod` exportieren Traces per OTLP/HTTP über das gemeinsame interne Podman-Netz zum Monitoring-Pod. [Tempo-Containerdokumentation](https://grafana.com/docs/tempo/latest/docker-example/) |
+| Loki HTTP und gRPC | 3100/TCP und 9096/TCP | Kein Hostport | Alloy sendet Logs und Grafana fragt sie über HTTP am Loopback des Monitoring-Pods ab. |
+| Alloy HTTP | 12345/TCP | Kein Hostport | Status und Diagnose am Loopback des Monitoring-Pods. |
 | Windows-Ollama | 11434/TCP | Kein Podman-Mapping | Windows-Aufrufe über `localhost`; Container über erreichbare Windows-Adresse. |
 
 Die veröffentlichten Hostports der Container in `vectorpod` müssen an diesem Pod an `127.0.0.1` gebunden sein. Ollama muss für die vorgesehenen Aufrufer auf dem Host und im Container erreichbar sein. Für seine Netzwerkfreigaben ist der Betreiber des Modelldienstes zuständig.
@@ -131,6 +144,7 @@ Für Ollama kann die RAG-API einen erreichbaren Endpunkt ermitteln oder eine exp
 | RAG- und Vector-API-Code | Images bzw. daraus erzeugte Container | Keine eigenen Datenvolumes im dokumentierten Start; Datenzugriffe gehen an PostgreSQL. |
 | Importquelldateien und Zwischenartefakte | Windows-Dateisystem, gemäß Eingabe- und Ausgabepfaden des Imports | Unabhängig von Podman-Volumes. |
 | Tempo-Traces | Named Volume `tempo-data`, siehe [Kapitel 7.6](#76-monitoring-pod). | Persistierte Traces bleiben innerhalb der Aufbewahrungsdauer bei erneuter Einbindung des Volumes verfügbar. |
+| API-Logs und Lesepositionen | Named Volumes `loki-data` und `alloy-data`, siehe [Kapitel 7.6](#76-monitoring-pod). | Logs und Journal-Lesepositionen bleiben bei erneutem Einbinden der Volumes erhalten. |
 | Grafana-Daten | Named Volume `grafana-data`, siehe [Kapitel 7.6](#76-monitoring-pod). | Die gespeicherten Daten bleiben bei erneuter Einbindung des Volumes erhalten. |
 | Monitoring-Konfiguration und Dashboard-Dateien | Projekt-Arbeitsverzeichnis, siehe [Kapitel 7.6](#76-monitoring-pod). | Die Dateien bleiben im Arbeitsverzeichnis erhalten und werden erneut eingebunden. |
 
@@ -157,16 +171,18 @@ Nach dem Lauf werden die eigenen Container, der Pod, das Testvolume und die Test
 
 ## 7.6 Monitoring-Pod
 
-In der lokalen Podman-Machine laufen Tempo und Grafana als separate Container im gemeinsamen Monitoring-Pod. RAG-API, Vector-API und optionaler Reranker laufen in `vectorpod`. Der Monitoring-Pod kann unabhängig von `vectorpod` gestartet und gestoppt werden.
+In der lokalen Podman-Machine laufen Tempo, Grafana, Loki und Alloy als separate Container im gemeinsamen Monitoring-Pod. RAG-API, Vector-API und optionaler Reranker laufen in `vectorpod`. Der Monitoring-Pod kann unabhängig von `vectorpod` gestartet und gestoppt werden.
 
 | Container im Monitoring-Pod | Persistentes Podman-Volume | Schreibgeschützte Dateieinbindung aus dem Projekt-Arbeitsverzeichnis |
 |---|---|---|
 | Tempo | `tempo-data` unter `/var/tempo` | Tempo-Konfiguration |
-| Grafana | `grafana-data` unter `/var/lib/grafana` | Provisionierungsdateien für die Tempo-Datenquelle und Definitionen der vorbereiteten Dashboards |
+| Loki | `loki-data` unter `/loki` | Loki-Konfiguration |
+| Alloy | `alloy-data` unter `/var/lib/alloy/data` | Alloy-Konfiguration |
+| Grafana | `grafana-data` unter `/var/lib/grafana` | Provisionierungsdateien für Tempo und Loki sowie Definitionen der vorbereiteten Dashboards |
 
-Die beiden Named Volumes liegen in der Podman-Machine und werden bei einer Neuerstellung wieder in den jeweiligen Container eingebunden. [Datenerhalt bei Container-Neuerstellung](#74-persistente-daten-und-lebensdauer)
+Die Named Volumes liegen in der Podman-Machine und werden bei einer Neuerstellung wieder eingebunden. Alloy liest das Journal der VM über schreibgeschützte Einbindungen von `/var/log/journal`, `/run/log/journal` und `/etc/machine-id`. Die API-Container verwenden den Podman-Logtreiber `journald`. Loki hält Logs sieben Tage vor. Alloy berücksichtigt beim Einlesen Journaleinträge mit einem Alter von bis zu 24 Stunden. [Datenerhalt bei Container-Neuerstellung](#74-persistente-daten-und-lebensdauer)
 
-Beide Pods sind für den Trace-Export an ein gemeinsames internes Podman-Netz angeschlossen. Grafana erreicht Tempo über den Loopback des Monitoring-Pods. Der Windows-Host erreicht die Grafana-Oberfläche über den dort veröffentlichten Loopback-Port. [Ports und Netzwerkgrenzen](#73-ports-und-netzwerkgrenzen)
+Beide Pods sind für den Trace-Export an ein gemeinsames internes Podman-Netz angeschlossen. Grafana erreicht Tempo und Loki über den Loopback des Monitoring-Pods. Der Windows-Host erreicht die Grafana-Oberfläche über den dort veröffentlichten Loopback-Port. [Ports und Netzwerkgrenzen](#73-ports-und-netzwerkgrenzen)
 
 Podman prüft im Monitoring-Pod alle 30 Sekunden Grafanas `/api/health` über Port 3000 und Tempos `/ready` über Port 3200. Grafana verwendet das im Image enthaltene `curl`. Das abgeleitete Tempo-Image enthält BusyBox für die HTTP-Abfrage innerhalb des Tempo-Containers.
 
