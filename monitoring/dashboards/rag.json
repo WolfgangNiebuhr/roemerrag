@@ -10,7 +10,8 @@
     {
       "id": 1,
       "type": "timeseries",
-      "title": "RAG-Anfragedauer",
+      "title": "HTTP-Anfragedauer je Dienst und Endpunkt (p95)",
+      "description": "Serverseitige Anfragedauer pro Dienst, HTTP-Methode und Routenvorlage. Einzelne Aufrufe sind mit ihrer Dauer im Tempo-Trace sichtbar.",
       "datasource": {
         "type": "tempo",
         "uid": "rag-tempo"
@@ -30,7 +31,7 @@
         {
           "refId": "A",
           "queryType": "traceql",
-          "query": "{ resource.service.name = \"rag-api\" && name = \"POST /process\" } | quantile_over_time(duration, 0.95)",
+          "query": "{ resource.service.name =~ \"rag-api|vector-api|reranker\" && span:kind = server && span.http.route != nil } | quantile_over_time(span:duration, 0.95) by (resource.service.name, span:name)",
           "tableType": "traces"
         }
       ]

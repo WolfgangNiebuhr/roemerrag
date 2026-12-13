@@ -122,7 +122,9 @@ $requestId
 
 Die Anfrage benötigt mindestens einen Treffer im gewählten Embedding-Set. Für den gezeigten Aufruf muss der Reranker laufen. Ohne Reranker `top_k = 0` verwenden. In Grafana **Explore**, Datenquelle **Tempo**, Modus **TraceQL** öffnen und mit `{ span.rag.request.id = "frage-..." }` nach der ausgegebenen ID suchen. Die Trace-Zeitachse zeigt die Verarbeitungsschritte und die HTTP-Spans.
 
-Im Dashboard **RAG / RAG-Monitoring** führt die Tabelle **HTTP-Aufrufversuche** jede Versuchs-ID einmal auf. Bei einem Timeout zeigt sie die Dauer aus Sicht der RAG-API. Die Tabelle berücksichtigt bis zu 1.000 Traces des gewählten Zeitraums mit bis zu 100 passenden Spans je Trace. Ältere Spans ohne Feld für die Messperspektive sind weiterhin in Explore sichtbar.
+Im Dashboard **RAG / RAG-Monitoring** zeigt **HTTP-Anfragedauer je Dienst und Endpunkt (p95)** die serverseitigen Laufzeiten aller aufgerufenen Endpunkte der RAG-API, Vector-API und des Rerankers einschließlich Health und Info. Die Zeitreihen sind nach Dienst, HTTP-Methode und Routenvorlage gruppiert. Einzelne Aufrufe und ihre Dauer findest du in Grafana Explore über die Tempo-Datenquelle, etwa anhand der `X-Request-ID` als Span-Attribut `rag.request.id`.
+
+Die Tabelle **HTTP-Aufrufversuche** führt jede Versuchs-ID einmal auf. Bei einem Timeout zeigt sie die Dauer aus Sicht der RAG-API. Die Tabelle berücksichtigt bis zu 1.000 Traces des gewählten Zeitraums mit bis zu 100 passenden Spans je Trace. Ältere Spans ohne Feld für die Messperspektive sind weiterhin in Explore sichtbar.
 
 Ein Integrationstest kann denselben Monitoring-Pod verwenden. Dazu vor dem Testlauf `$env:RAG_TEST_MONITORING = '1'` setzen. Der Test-Pod behält seine eigene Datenbank und benutzt Tempo über `rag-monitoring`. Der Testlauf verwaltet weder den Monitoring-Pod noch dessen Volumes. Anschließend die Variable mit `Remove-Item Env:RAG_TEST_MONITORING` zurücksetzen.
 

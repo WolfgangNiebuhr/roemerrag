@@ -1,4 +1,3 @@
-import logging
 import os
 import random
 import time
@@ -6,9 +5,8 @@ from urllib.parse import urlsplit
 
 import requests
 
+from rag_common.api_logging import logger
 from rag_common.monitoring import SafeMonitoringError, outgoing_attempt, record_http_result, record_transport_failure
-
-logger = logging.getLogger(__name__)
 
 # All adapters share bounded transport settings; generation is never retried.
 CONNECT_TIMEOUT = float(os.getenv("RAG_CONNECT_TIMEOUT", "5"))
@@ -48,9 +46,16 @@ def upstream_post(url, payload, stage, *, request_id=None):
             if attempt + 1 == attempts:
                 raise ProviderUnavailable(stage + " is unavailable.") from exc
             delay = 0.1 * (2 ** attempt) + random.uniform(0, 0.1)
+            duration_ms = (time.perf_counter() - started_at) * 1000
             logger.warning(
                 "upstream_retry service=rag request_id=%s stage=%s problem_type=dependency-unavailable "
                 "attempt=%s duration_ms=%.3f",
-                request_id, stage, attempt + 1, (time.perf_counter() - started_at) * 1000,
+                request_id, stage, attempt + 1, duration_ms,
+                extra={"api_fields": {
+                    "event": "upstream_retry", "request_id": request_id, "stage": stage,
+                    "problem_type": "dependency-unavailable", "target": target,
+                    "attempt": attempt + 1, "duration_ms": round(duration_ms, 3),
+                    "error_type": type(exc).__name__,
+                }},
             )
             time.sleep(delay)

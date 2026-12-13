@@ -5,6 +5,7 @@ from time import perf_counter
 from uuid import uuid4
 from flask import current_app, g, request, jsonify
 from werkzeug.exceptions import HTTPException
+from rag_common.api_logging import logger
 
 TYPES = {
     'upstream-invalid-response': (502, 'Invalid upstream response'),
@@ -75,13 +76,16 @@ def _render_problem(type_uri, status, title, detail, extensions):
     return response
 
 
-def problem_response(kind, detail, **extensions):
+def problem_response(kind, detail, *, log_fields=None, **extensions):
     status, title = TYPES[kind]
+    g.problem_type = kind
     if kind in ('dependency-unavailable', 'upstream-invalid-response'):
-        current_app.logger.warning(
+        logger.warning(
             'dependency_failure service=%s request_id=%s stage=%s problem_type=%s duration_ms=%.3f',
             current_app.name, g.request_id, g.stage, kind,
             (perf_counter() - g.request_started_at) * 1000,
+            extra={"api_fields": {"event": "dependency_failure", "problem_type": kind,
+                                  **(log_fields or {})}},
         )
     return _render_problem('urn:rag:problem:' + kind, status, title, detail, extensions)
 
@@ -97,6 +101,13 @@ def install(app, *, default_stage):
     @app.after_request
     def correlate(response):
         response.headers['X-Request-ID'] = g.request_id
+        logger.info("HTTP request completed", extra={"api_fields": {
+            "event": "http_request",
+            "method": request.method,
+            "route": request.url_rule.rule if request.url_rule else None,
+            "status": response.status_code,
+            "problem_type": g.get("problem_type"),
+        }})
         return response
 
     @app.errorhandler(Exception)
@@ -109,5 +120,6 @@ def install(app, *, default_stage):
                 if key.lower() not in ('content-type', 'content-length'):
                     response.headers[key] = value
             return response
-        app.logger.exception('Unhandled error request_id=%s stage=%s', g.request_id, g.stage)
+        logger.exception('Unhandled error request_id=%s stage=%s', g.request_id, g.stage,
+                         extra={"api_fields": {"event": "unhandled_error", "problem_type": "internal-error"}})
         return problem_response('internal-error', 'Ein interner Fehler ist aufgetreten.')

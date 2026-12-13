@@ -68,10 +68,13 @@ def test_retrieval_retry_and_final_failure_share_request_id(podman_stack, rag_ur
         logs = subprocess.run(["podman", "logs", podman_stack["rag_container"]],
                               check=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                               text=True, encoding="utf-8").stdout
-        events = [line for line in logs.splitlines() if f"request_id={request_id} " in line]
+        entries = [json.loads(line) for line in logs.splitlines() if line.startswith("{") and request_id in line]
+        events = [entry for entry in entries if entry["request_id"] == request_id
+                  and entry["event"] != "http_request"]
         assert len(events) == 2, events
-        assert "upstream_retry" in events[0] and "attempt=1 " in events[0]
-        assert "dependency_failure" in events[1]
-        assert all("stage=retrieval problem_type=dependency-unavailable " in line for line in events)
+        assert events[0]["event"] == "upstream_retry" and events[0]["attempt"] == 1
+        assert events[1]["event"] == "dependency_failure"
+        assert all(entry["stage"] == "retrieval" and entry["problem_type"] == "dependency-unavailable"
+                   for entry in events)
     finally:
         subprocess.run(["podman", "start", vector_container], check=True)

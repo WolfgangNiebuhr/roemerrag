@@ -3,8 +3,10 @@
 import os
 from concurrent.futures import ThreadPoolExecutor, wait
 from threading import Lock
+from time import perf_counter
 
 from flask import abort, jsonify, request, url_for
+from rag_common.api_logging import logger, request_fields
 
 UP = "UP"
 OUT_OF_SERVICE = "OUT_OF_SERVICE"
@@ -20,18 +22,23 @@ def install_actuator(app, *, info, status=lambda: UP, check=None, timeout=2):
         lock = Lock()
         pending = None
 
-    def run_check():
+    def run_check(context):
+        started = perf_counter()
         try:
             return UP if check() else DOWN
-        except Exception:
-            app.logger.warning("Health check failed")
+        except Exception as error:
+            logger.warning("Health check failed", extra={"api_fields": {
+                **context, "event": "health_check_failed", "stage": "health",
+                "error_type": type(error).__name__,
+                "duration_ms": round((perf_counter() - started) * 1000, 3),
+            }})
             return DOWN
 
     def check_status():
         nonlocal pending
         with lock:
             if pending is None or pending.done():
-                pending = executor.submit(run_check)
+                pending = executor.submit(run_check, request_fields())
             future = pending
         done, _ = wait((future,), timeout=timeout)
         return future.result() if done else DOWN

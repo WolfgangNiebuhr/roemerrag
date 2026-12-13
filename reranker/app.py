@@ -2,15 +2,13 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from rag_common.http_errors import Problem, install, invalid_request, json_object, text_field, validating_request
+from rag_common.api_logging import configure_api_logging, logger
 from rag_common.health import DOWN, OUT_OF_SERVICE, UP, install_actuator
 from rag_common.monitoring import install_monitoring
 from flask import Flask, jsonify
 import os
-import logging
 import math
 from threading import Lock, Thread
-
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 
 app = Flask(__name__)
 install(app, default_stage="reranking")
@@ -33,14 +31,19 @@ def load_model(model_name):
     if MODEL is None or ACTIVE_MODEL_NAME != model_name:
         if MODEL is None:
             MODEL_STATUS = OUT_OF_SERVICE
-        logging.info("Lade Rerank-Modell: %s", model_name)
+        logger.info("Loading reranker model", extra={"api_fields": {
+            "event": "model_loading", "stage": "reranking", "model": model_name,
+        }})
         try:
             from sentence_transformers import CrossEncoder
             candidate = CrossEncoder(model_name, trust_remote_code=False)
         except Exception as error:
             if MODEL is None:
                 MODEL_STATUS = DOWN
-            logging.exception("Modell konnte nicht geladen werden: %s", model_name)
+            logger.exception("Could not load reranker model", extra={"api_fields": {
+                "event": "model_load_failed", "stage": "reranking",
+                "problem_type": "model-unavailable", "model": model_name,
+            }})
             raise ModelUnavailable("Rerank model is not available") from error
         MODEL, ACTIVE_MODEL_NAME = candidate, model_name
         MODEL_STATUS = UP
@@ -81,7 +84,9 @@ def rerank():
     ]
 
     ranked_results = sorted(results, key=lambda x: x['score'], reverse=True)
-    logging.info("Rerank request processed: documents=%s", len(documents))
+    logger.info("Rerank request processed", extra={"api_fields": {
+        "event": "rerank_processed", "document_count": len(documents),
+    }})
     return jsonify({"ranked_documents": ranked_results, "model": model_name})
 
 
@@ -99,5 +104,6 @@ install_actuator(app, status=lambda: MODEL_STATUS,
 
 
 if __name__ == '__main__':
+    configure_api_logging("reranker")
     Thread(target=initialize_default_model, name="reranker-startup", daemon=True).start()
     app.run(host='0.0.0.0', port=5000)

@@ -21,10 +21,13 @@
 
 - Bei Änderungen und Erweiterungen die betroffenen Vorgaben der Soll-Architektur und die tatsächlichen Einstiegspunkte, Aufrufer und Datenflüsse prüfen. Dabei auch Abweichungen der bestehenden Umsetzung erkennen und benennen, soweit sie für den Auftrag relevant sind.
 - Bei Änderungen an Zuständigkeiten, Schnittstellen oder persistenten Daten vor der Umsetzung ein konkretes Abnahmebeispiel festhalten. Dazu die maßgebliche Soll-Vorgabe, den regulären Einstieg und seine Aufrufer, das erwartete Verhalten und den vorgesehenen Nachweis benennen.
+- Diese Abnahme auch bei Änderungen an Querschnittsverträgen und bei der Rekonstruktion betroffener Bausteine vorsehen. Für jede gemeinsame Vorgabe die betroffenen Bausteine, regulären Einstiegspunkte, relevanten Betriebsvarianten und die dort beobachtbare Wirkung festhalten. Den im Soll vorgesehenen gemeinsamen Mechanismus an diesen Einstiegen einbinden. Wenn das Soll eine gemeinsame Zuständigkeit vorgibt, sie bei der Rekonstruktion vor den dienstspezifischen Varianten umsetzen.
+- Vor dem Zusammenführen, Ersetzen oder Entfernen einer Implementierung die betroffenen Soll-Garantien und die von Aufrufern genutzten Wirkungen erfassen. Für jede weiterhin geltende Garantie festhalten, wo sie künftig erfüllt und mit welchem regulären Erfolgs-, Fehler- oder Grenzfall sie belegt wird.
 - Offene Entscheidungen mit Auswirkungen auf Schema, Schnittstellen oder Bedienung vor der Umsetzung anhand eines konkreten Ablaufs mit dem Nutzer klären.
 - Änderungen und Erweiterungen im Rahmen der geltenden Architektur umsetzen. Wenn eine Lösung die Soll-Architektur ändern würde, zuerst die betroffene Vorgabe, die vorgeschlagene Änderung und ihre wesentlichen Auswirkungen erläutern und vor der Umsetzung die ausdrückliche Bestätigung des Nutzers einholen. Dazu zählen etwa Änderungen an Bausteinzuständigkeiten, Abhängigkeiten oder grundlegenden Schnittstellen- und Datenregeln.
 - Bei neuen oder geänderten Bausteinen und Schnittstellen klären, wie sie im regulären Ablauf genutzt werden, wo Zuständigkeiten liegen und welche Auswirkungen sich für bestehende Aufrufer und Daten ergeben. Bestätigte Architekturänderungen im selben changeset in den zuständigen arc42-Kapiteln dokumentieren.
 - Geändertes Verhalten und relevante Grenzfälle möglichst über die regulären Einstiegspunkte prüfen. Dazu das [Testkonzept](docs/8-1-testkonzept.md) und die Regeln unter „Tests“ heranziehen.
+- Bei Querschnittsverträgen den belegten Geltungsbereich im Abschluss angeben. Offene Pfade sowie fehlende oder ausschließlich mit Testdoubles erbrachte Laufzeitnachweise kenntlich machen. Die [Querschnittsabnahme](docs/8-1-testkonzept.md#abnahme-von-querschnittsverträgen) bestimmt den Prüfumfang.
 
 ## Bearbeitung von Markdown-Dateien
 

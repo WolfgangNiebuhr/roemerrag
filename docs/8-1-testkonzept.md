@@ -64,6 +64,15 @@ Ollama ist ein externer, mit dem regulären Betrieb geteilter Host-Dienst. Der e
 
 Der separat aufgerufene Monitoring-Regressionstest verwendet einen eigenen RAG-Testcontainer mit kontrollierten HTTP-Upstreams und ein temporäres Browserprofil. Er liest Dashboard und Traces über den vorhandenen Monitoring-Pod. Seine eigenen Traces bleiben nach dem Test gemäß der konfigurierten Aufbewahrungsdauer verfügbar.
 
+## Abnahme von Querschnittsverträgen
+
+Bei Änderungen an einer bausteinübergreifenden Vorgabe und bei der Rekonstruktion betroffener Bausteine ist der Prüfumfang vor der Umsetzung aus dem zuständigen Soll-Kapitel abzuleiten. Für jede Vorgabe muss der Abnahmenachweis erkennen lassen, **welcher Baustein über welchen regulären Einstieg** geprüft wird, welche Konfiguration oder Betriebsvariante gilt und welche Wirkung an der zuständigen Grenze zu beobachten ist. Dazu gehören die betroffenen Aufrufer und Ausgaben sowie vereinbarte Seiteneffekte oder deren Ausbleiben.
+
+- **Geltungsbereich abdecken.** Jeder betroffene Baustein und jeder Einstieg, für den der Vertrag eine eigene beobachtbare Garantie zusichert, muss im Nachweis enthalten sein. Gemeinsame Fälle können parametrisiert werden. Relevante Varianten und Ausnahmen, etwa unterschiedliche Startpfade, Konfigurationen oder Abhängigkeiten, sind durch passende Fälle abzudecken. Bei einer systemweiten Zusicherung müssen auch Nebenpfade wie Verwaltungsendpunkte oder direkte Aufrufe einbezogen werden, soweit sie zum Vertrag gehören.
+- **Garantien bei Umbauten erhalten.** Für zusammengeführte, ersetzte oder entfernte Implementierungen ist jede weiterhin geltende Garantie am künftig zuständigen Einstieg zu prüfen. Erfolgsfälle, kontrollierte Fehler und Grenzfälle müssen die jeweils zugesicherte Wirkung auslösen. Wenn der Vertrag den Umgang mit unterschiedlichen Ursachen festlegt, ist jede relevante Ursache gezielt auszulösen.
+- **Die wirksame Grenze prüfen.** Unit-Tests sichern gemeinsame Regeln und kontrollierbare Fehlerursachen ab. Hängt eine Garantie von Startkonfiguration, Image-Build oder dem Zusammenspiel von Diensten ab, ist sie zusätzlich über den regulären Einstieg im isolierten Podman-Betrieb zu prüfen. Maßgeblich ist die Ausgabe oder Wirkung an der tatsächlich vorgesehenen Grenze, etwa die HTTP-Antwort beim Aufrufer, der gespeicherte Zustand, das Ereignis im Containerlog oder der Messwert an der vorgesehenen Abfrage.
+- **Abdeckung nachweisen.** Der Prüfnachweis muss die ausgeführten Fälle mit ihrem Geltungsbereich und ihrer Teststufe nennen. Offene Fälle und fehlende Laufzeitnachweise sind auszuweisen. Historische Ergebnisse stehen im Changelog.
+
 ## Automatisierte Prüffälle
 
 Die folgenden Prüffälle legen die erforderliche Abdeckung fest. Grenzfälle für Änderungen an Schnittstellen sind über die regulären HTTP- oder CLI-Einstiege abzusichern. Genannte Testdateien helfen bei der Zuordnung.

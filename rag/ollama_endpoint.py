@@ -21,6 +21,10 @@ class OllamaResolutionError(RuntimeError):
 
     monitoring_description = "No Ollama endpoint returned a valid model list."
 
+    def __init__(self, message, probes=()):
+        super().__init__(message)
+        self.probes = probes
+
 
 def wsl_gateways():
     if "microsoft" not in Path("/proc/sys/kernel/osrelease").read_text().lower():
@@ -64,12 +68,24 @@ def resolve_ollama_base_url():
                     record_transport_failure(span, headers, "ollama", attempt,
                                              time.perf_counter() - started_at, exc)
                     raise
-            if not isinstance(payload, dict) or not isinstance(payload.get("models"), list):
-                raise ValueError("response is not an Ollama model list")
-            return base_url
+            if isinstance(payload, dict) and isinstance(payload.get("models"), list):
+                return base_url
+            cause = {"reason": "invalid_model_list"}
+        except HTTPError as exc:
+            cause = {"reason": "http_error", "status": exc.code}
+        except (json.JSONDecodeError, UnicodeError):
+            cause = {"reason": "invalid_json"}
         except (OSError, ValueError, HTTPException) as exc:
-            errors.append(f"{base_url}: {exc}")
+            reason = exc.reason if isinstance(exc, urllib.error.URLError) else exc
+            cause = {"reason": type(reason).__name__}
+            if isinstance(reason, OSError) and reason.errno is not None:
+                cause["errno"] = reason.errno
+        errors.append({
+            "candidate": base_url, "attempt": attempt,
+            "duration_ms": round((time.perf_counter() - started_at) * 1000, 3),
+            **cause,
+        })
     # Exceptions are not cached, so a later request retries after Ollama starts.
     raise OllamaResolutionError(
-        "Ollama is unreachable. Set OLLAMA_BASE_URL explicitly if needed. " + "; ".join(errors)
+        "Ollama is unreachable. Set OLLAMA_BASE_URL explicitly if needed.", errors,
     )

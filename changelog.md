@@ -16,6 +16,44 @@ agent_instructions:
 
 Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge folgen der umgekehrten Reihenfolge der dortigen Nachträge. Nicht datierbare Einträge stehen am Ende. Anleitungen: [README](README.md). Fachkonzepte: [Testkonzept](docs/8-1-testkonzept.md) und [Error-Handling](docs/8-3-error-handling.md).
 
+## 2026-12-13
+
+### Abnahme von Querschnittsverträgen für Rekonstruktionen festgelegt
+
+`AGENTS.md` und das arc42-Testkonzept verankern die Abnahme gemeinsamer Garantien an den betroffenen regulären Einstiegspunkten. Die Regeln gelten auch beim Zusammenführen, Ersetzen oder Entfernen von Implementierungen und verlangen einen Nachweis des belegten Geltungsbereichs. Diff, Verweis und Erhalt der dateispezifischen Agentenanweisungen wurden geprüft. Anwendungstests entfielen bei dieser Dokumentationsänderung.
+
+### Grafana-p95 mit exakten Tempo-Span-Dauern verglichen
+
+Für dieselben 20 Live-Requests unter `live20-45bc99efaca0` wurden die exakten Tempo-Dauern aus den gespeicherten Start- und Endzeitpunkten berechnet und mit JSON-Log und Dashboard-p95 verglichen. Die HTTP-Server-Spans waren 0,168 bis 0,384 ms länger als die Logmessung. In allen 20 Fällen entsprach der p95 der oberen Grenze des jeweiligen Tempo-Histogrammintervalls. Bei `POST /process` lagen Log, exakter Span und p95 bei 2.278,603 ms, 2.278,912814 ms und 4.294,967296 ms.
+
+### Alle 20 Endpunkte im laufenden Stack nachgewiesen
+
+Für den Prüflauf `live20-45bc99efaca0` wurden alle 20 registrierten API-Endpunkte im laufenden `vectorpod` aufgerufen. Zu jedem Aufruf wurden Request-ID, Dienst, Methode, Routenvorlage und Status im JSON-Abschlusslog abgeglichen. Die Laufzeitabfrage des Grafana-Dashboards lieferte über die Tempo-Datenquelle für alle 20 Kombinationen einen positiven Messwert. Weitergereichte Request-IDs wurden anhand von Dienst und Route dem jeweiligen Aufruf zugeordnet.
+
+18 Aufrufe lieferten HTTP 200. `POST /vectors` und `DELETE /chunks` lieferten bei leeren JSON-Objekten HTTP 400 in der Validierung vor dem Datenbankzugriff. Vor und nach der Prüfung waren insgesamt 21.616 Chunks in fünf Embedding-Sets vorhanden. Die Chunkzahlen je Set stimmten ebenfalls überein.
+
+### JSON-Logging und Endpunktlaufzeiten im laufenden Podman-Stack verifiziert
+
+Der erste Ausrolllauf brach vor dem Containerwechsel ab. Der Retry-Test suchte das alte Textformat, und der isolierte RAG-Container konnte Ollama über die automatische Suche nicht erreichen. Der Test prüft nun dieselben Retry-Felder im JSON-Format. Für den Wiederholungslauf wurde der im Testnetz geprüfte Ollama-Endpunkt über `OLLAMA_CONTAINER_URL` gesetzt.
+
+Mit Freigabe `2026-12-13T09-11-24.390Z` bestanden alle 24 Podman-Integrationstests. Die drei APIs wurden in `vectorpod` aktualisiert und meldeten `healthy`. Die Live-Prüfung bestätigte 21.616 Chunks in fünf Embedding-Sets, zwei gültige Reranking-Scores und eine RAG-Antwort mit zwei ausgewählten Chunks. PostgreSQL-Container und Datenvolume blieben erhalten.
+
+Sechs zusätzliche Live-Requests unter `rollout-3a08ae7d2cea` lieferten HTTP 200, korrelierte JSON-Abschlusslogs und Laufzeitwerte über Grafanas Tempo-Datenquelle. Geprüft wurden `GET /chunks`, `POST /evaluate/rerank`, `POST /rerank` und `GET /actuator/info` auf allen drei Diensten.
+
+### Grafana-Laufzeiten auf alle API-Endpunkte ausgeweitet
+
+Das Laufzeitpanel wertet die HTTP-Server-Spans aller drei APIs aus und zeigt das 95. Perzentil je Dienst, Methode und Routenvorlage. Die aktualisierte Abfrage wurde im laufenden Grafana-Dashboard geprüft. Der gemeinsame HTTP-Abschlusshook protokolliert jeden aufgerufenen Endpunkt mit Request-ID und Dauer.
+
+Die drei Podman-HTTP-Integrationstests mit aktiviertem Monitoring und die drei Monitoring-Regressionstests waren erfolgreich. Für alle 20 Endpunkte wurden JSON-Abschlusslogs mit Request-ID und Dauer sowie positive Messwerte aus der TraceQL-Abfrage geprüft. Die 398 Unit-Tests waren ebenfalls erfolgreich.
+
+### Logging der drei APIs vereinheitlicht
+
+RAG-API, Vector-API und Reranker geben Anwendungs- und HTTP-Abschlussereignisse im gemeinsamen JSON-Format mit Request- oder Prozesslauf-ID aus. Bei fehlgeschlagener Ollama-Suche enthält die interne Warnung Kandidatenadressen und Probeursachen zusammen mit Request-ID und Verarbeitungsschritt. Die HTTP-Fehlerantwort bleibt allgemein.
+
+Die 398 containerfreien Unit-Tests waren erfolgreich. Neue Prüfungen decken das Zugriffslog aller drei APIs und einen Ollama-Ausfall mit zwei unterschiedlich fehlgeschlagenen Kandidaten über `POST /process` ab.
+
+Die beiden Podman-Integrationstests in `tests/podman/test_http_errors.py` waren mit aktiviertem RAG und Reranker erfolgreich. Sie prüften die HTTP-Fehlerverträge und Healthchecks der drei frisch gebauten API-Images.
+
 ## 2026-12-11
 
 ### Klärung offener Entscheidungen vor der Umsetzung festgelegt

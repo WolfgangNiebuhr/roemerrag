@@ -1,5 +1,7 @@
 ﻿"""Cross-service RFC 9457 and validation regression tests."""
+import io
 import json
+import logging
 from unittest.mock import Mock
 from uuid import UUID
 
@@ -7,7 +9,9 @@ import pytest
 import requests
 from flask import Flask
 from rag import app as rag, embedding, retrieval, transport
+from rag import ollama_endpoint
 from reranker import app as reranker
+from rag_common.api_logging import ApiLogFormatter, logger
 from rag_common.http_errors import install
 from test_vector_api_unit import vector_module, database
 
@@ -25,6 +29,68 @@ def problem(response, status, kind):
     assert body['request_id'] == response.headers['X-Request-ID']
     assert type(body['retryable']) is bool
     return body
+
+
+@pytest.fixture
+def api_log_stream(monkeypatch, caplog):
+    def capture(service):
+        stream = io.StringIO()
+        handler = logging.StreamHandler(stream)
+        handler.setFormatter(ApiLogFormatter(service))
+        monkeypatch.setattr(logger, "handlers", [handler])
+        caplog.set_level(logging.INFO, logger=logger.name)
+        return stream
+
+    return capture
+
+
+@pytest.mark.parametrize("service", ["rag-api", "vector-api", "reranker"])
+def test_api_access_log_uses_request_id_and_omits_query_string(service, vector_module, api_log_stream):
+    app = {"rag-api": rag.app, "vector-api": vector_module.app, "reranker": reranker.app}[service]
+    stream = api_log_stream(service)
+    response = app.test_client().get("/actuator?query=private-question", headers={"X-Request-ID": "access-test"})
+
+    assert response.status_code == 200
+    entry = json.loads(stream.getvalue())
+    assert entry["event"] == "http_request"
+    assert entry["service"] == service
+    assert entry["request_id"] == response.headers["X-Request-ID"] == "access-test"
+    assert entry["route"] == "/actuator"
+    assert entry["status"] == 200
+    assert entry["duration_ms"] >= 0
+    assert "private-question" not in stream.getvalue()
+
+
+def test_process_logs_ollama_candidates_and_safe_probe_causes(monkeypatch, api_log_stream):
+    stream = api_log_stream("rag-api")
+    monkeypatch.delenv("OLLAMA_BASE_URL", raising=False)
+    monkeypatch.setattr(ollama_endpoint, "wsl_gateways", lambda: ["172.24.64.1"])
+    opener = Mock()
+    opener.open.side_effect = [ConnectionRefusedError(111, "private socket text"), io.BytesIO(b"private body")]
+    monkeypatch.setattr(ollama_endpoint.urllib.request, "build_opener", lambda *args: opener)
+    resolver = ollama_endpoint.resolve_ollama_base_url
+    resolver.cache_clear()
+    try:
+        response = rag.app.test_client().post(
+            "/process", json={"query": "private question"}, headers={"X-Request-ID": "ollama-probes"},
+        )
+    finally:
+        resolver.cache_clear()
+
+    body = problem(response, 503, "urn:rag:problem:dependency-unavailable")
+    assert body["detail"] == "Ollama ist nicht erreichbar."
+    failure, access = map(json.loads, stream.getvalue().splitlines())
+    assert failure["event"] == "ollama_discovery_failed"
+    assert failure["request_id"] == access["request_id"] == body["request_id"] == "ollama-probes"
+    assert failure["stage"] == "embedding"
+    assert failure["problem_type"] == "dependency-unavailable"
+    assert [(probe["candidate"], probe["reason"]) for probe in failure["probes"]] == [
+        (ollama_endpoint.DEFAULT_URL, "ConnectionRefusedError"),
+        ("http://172.24.64.1:11434", "invalid_json"),
+    ]
+    assert failure["probes"][0]["errno"] == 111
+    assert "private" not in stream.getvalue()
+    assert ollama_endpoint.DEFAULT_URL not in response.get_data(as_text=True)
 
 
 def test_process_correlates_retry_and_final_dependency_failure(monkeypatch, caplog):

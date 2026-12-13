@@ -16,7 +16,7 @@ INPUTS = {
                 'rag_common/vector_contract.py'),
     'reranker': ('reranker/Dockerfile', 'reranker/app.py'),
 }
-COMMON = ('rag_common/__init__.py', 'rag_common/http_errors.py', 'rag_common/rag_results.py',
+COMMON = ('rag_common/__init__.py', 'rag_common/api_logging.py', 'rag_common/http_errors.py', 'rag_common/rag_results.py',
           'rag_common/health.py', 'rag_common/chunk_text.py', 'rag_common/monitoring.py',
           'rag_common/monitoring-requirements.txt')
 

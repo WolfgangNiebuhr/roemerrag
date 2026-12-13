@@ -1,6 +1,5 @@
 """PostgreSQL operations for the Vector API."""
 
-import logging
 import os
 from contextlib import contextmanager
 from threading import Lock
@@ -8,7 +7,7 @@ from threading import Lock
 import psycopg2
 from psycopg2 import OperationalError, pool
 
-logger = logging.getLogger(__name__)
+from rag_common.api_logging import logger
 
 DB_NAME = os.getenv("POSTGRES_DB", "vector_db")
 DB_USER = os.getenv("DB_USER", "admin")
@@ -39,9 +38,14 @@ def ensure_db_pool():
                 host=DB_HOST, port=DB_PORT, connect_timeout=3,
                 options="-c statement_timeout=3000 -c lock_timeout=3000"
             )
-            logger.info("DB-Connection-Pool erstellt")
-        except OperationalError:
-            logger.warning("Database pool initialization unavailable")
+            logger.info("DB-Connection-Pool erstellt", extra={"api_fields": {
+                "event": "database_pool_initialized", "stage": "storage",
+            }})
+        except OperationalError as error:
+            logger.warning("Database pool initialization unavailable", extra={"api_fields": {
+                "event": "database_pool_unavailable", "stage": "storage",
+                "problem_type": "dependency-unavailable", "error_type": type(error).__name__,
+            }})
     finally:
         pool_init_lock.release()
 

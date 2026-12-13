@@ -2,6 +2,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from rag_common.chunk_text import has_chunk_text
+from rag_common.api_logging import configure_api_logging
 from rag_common.http_errors import (
     Problem, boolean_field, install, invalid_request, json_object, problem_response, text_field, validating_request,
 )
@@ -143,4 +144,5 @@ def find_chunks():
 
 
 if __name__ == "__main__":
+    configure_api_logging("vector-api")
     app.run(host="0.0.0.0", port=5500)

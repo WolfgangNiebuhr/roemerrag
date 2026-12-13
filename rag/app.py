@@ -11,6 +11,7 @@ from flask import Flask, g, jsonify
 from rag import embedding, generation, reranking, retrieval, transport
 from rag.embedding_config import EMBEDDING_SET_ID
 from rag.ollama_endpoint import OllamaResolutionError
+from rag_common.api_logging import configure_api_logging
 from rag_common.health import install_actuator
 from rag_common.http_errors import (
     boolean_field, install, invalid_request, json_object, problem_response, text_field, validating_request,
@@ -37,7 +38,10 @@ def provider_unavailable(error):
 
 @app.errorhandler(OllamaResolutionError)
 def ollama_resolution_failed(error):
-    return problem_response("dependency-unavailable", "Ollama ist nicht erreichbar.")
+    return problem_response(
+        "dependency-unavailable", "Ollama ist nicht erreichbar.",
+        log_fields={"event": "ollama_discovery_failed", "target": "ollama", "probes": error.probes},
+    )
 
 
 @app.errorhandler(InvalidResults)
@@ -219,4 +223,5 @@ def process_request():
 
 
 if __name__ == '__main__':
+    configure_api_logging("rag-api")
     app.run(host='0.0.0.0', port=5600)
