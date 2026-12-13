@@ -18,6 +18,16 @@ Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge fo
 
 ## 2026-12-13
 
+### Ableitungsrichtung zwischen Anforderungen und Architektur klargestellt
+
+Der Katalog beschreibt fachliche und betriebliche Erwartungen als Entwurf zur Bestätigung. Die Fundstellen der Bestandsaufnahme wurden aus der Anforderungstabelle entfernt. Architektur und Prüfnachweise beziehen sich auf die Anforderungen. Bestehende IDs blieben erhalten.
+
+### Anforderungskatalog im Projektstamm angelegt
+
+`ANFORDERUNGEN.md` bündelt belegte fachliche und betriebliche Anforderungen mit stabilen IDs, Abnahmekriterien und Quellen. `AGENTS.md` verlangt den Bezug auf die betroffenen IDs bei Rekonstruktionen und Verhaltensänderungen. Die arc42-Dokumente verbleiben unter `docs/`.
+
+Die 29 eindeutigen IDs, ihre Quellenverweise und der Diff wurden geprüft. Anwendungstests entfielen bei dieser Dokumentationsänderung.
+
 ### API-Logs und Endpunktstatistik in eigene Grafana-Dashboards gelegt
 
 Das Dashboard **API-Logs** übernimmt die Logansicht samt standardmäßig ausgeblendeten Actuator-Aufrufen aus **RAG-Monitoring**. **API-Endpunktstatistik** bietet eine Detailansicht für jeden der 20 Endpunkte. Sie zeigt für den gewählten Zeitraum die Anzahl der Aufrufe und die mittlere, minimale sowie maximale serverseitige Laufzeit aus Tempo. Eine Übersicht zeigt die Anzahl je Endpunkt mit Messdaten.

@@ -13,6 +13,8 @@ agent_instructions:
 
 ## 1.1 Aufgabenstellung
 
+Die fachlichen und betrieblichen Erwartungen mit ihren Abnahmekriterien stehen im [Anforderungskatalog](../ANFORDERUNGEN.md). Die Architektursichten beschreiben, wie das System diese Erwartungen erfüllt.
+
 Das RAG-System dient dazu, unterschiedliche Parameter und Strategien für Retrieval Augmented Generation experimentell zu untersuchen und ihre Ergebnisse zu vergleichen. Texte zur römischen Geschichte bilden den Beispielkorpus. Der Experimentator importiert Texte, variiert Verarbeitung und Modelle, stellt Fragen und beurteilt die gefundenen Textstellen, generierten Antworten und verfügbaren Metriken.
 
 Das System unterstützt folgende Aufgaben:

@@ -2,6 +2,7 @@
 
 - Das Projekt ist ein RAG-System zur Evaluierung verschiedenster Parameter und Strategien. Als Beispieldaten werden Texte zu römischer Geschichte verwendet
 - Eine Architekturbeschreibung nach arc42 liegt im Verzeichnis docs
+- Der Katalog für fachliche und betriebliche Anforderungen steht in [ANFORDERUNGEN.md](ANFORDERUNGEN.md) im Projektstamm. Das Verzeichnis `docs/` ist der arc42-Dokumentation vorbehalten.
 
 # Out-of-Scope
 - Alle Verzeichnisse namens `k8s` sind historische Referenzen.
@@ -19,6 +20,8 @@
 
 ## Architektur prüfen und weiterentwickeln
 
+- Bei einer Rekonstruktion sowie bei Änderungen am fachlichen oder betrieblichen Verhalten die betroffenen Anforderungs-IDs und ihre Abnahmekriterien aus [ANFORDERUNGEN.md](ANFORDERUNGEN.md) ermitteln. Die IDs den betroffenen Soll-Vorgaben und regulären Prüfeinstiegen zuordnen und im Abnahmenachweis angeben. Bestehende IDs bei redaktionellen Änderungen erhalten.
+- Bestätigte fachliche und betriebliche Anforderungen als Ausgangspunkt für Architekturentscheidungen, Schnittstellen und Prüfungen verwenden. Nachgelagerte Beschreibungen verweisen zur Begründung auf die Anforderungs-IDs. Bei einer Bestandsaufnahme aus Implementierung, Architektur oder Tests erschlossene Anforderungen als Entwurf zur fachlichen Bestätigung kennzeichnen.
 - Bei Änderungen und Erweiterungen die betroffenen Vorgaben der Soll-Architektur und die tatsächlichen Einstiegspunkte, Aufrufer und Datenflüsse prüfen. Dabei auch Abweichungen der bestehenden Umsetzung erkennen und benennen, soweit sie für den Auftrag relevant sind.
 - Bei Änderungen an Zuständigkeiten, Schnittstellen oder persistenten Daten vor der Umsetzung ein konkretes Abnahmebeispiel festhalten. Dazu die maßgebliche Soll-Vorgabe, den regulären Einstieg und seine Aufrufer, das erwartete Verhalten und den vorgesehenen Nachweis benennen.
 - Diese Abnahme auch bei Änderungen an Querschnittsverträgen und bei der Rekonstruktion betroffener Bausteine vorsehen. Für jede gemeinsame Vorgabe die betroffenen Bausteine, regulären Einstiegspunkte, relevanten Betriebsvarianten und die dort beobachtbare Wirkung festhalten. Den im Soll vorgesehenen gemeinsamen Mechanismus an diesen Einstiegen einbinden. Wenn das Soll eine gemeinsame Zuständigkeit vorgibt, sie bei der Rekonstruktion vor den dienstspezifischen Varianten umsetzen.
