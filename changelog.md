@@ -18,6 +18,26 @@ Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge fo
 
 ## 2026-12-16
 
+### Testregeln in AGENTS.md verlinkt
+
+Der Abschnitt Tests verweist auf die Regeln zu Testimporten, Testdoubles und Monkeypatch-Zielen. Linkziel und Diff wurden geprüft. Laufzeittests entfielen.
+
+### Regeln für Testdoubles und Patchziele im Testkonzept präzisiert
+
+Kapitel 8.1 beschreibt statisch auflösbare Importe und Patchpfade, den Umgang mit dynamisch geladenen Modulen, das Zurücksetzen von Testzustand und die Prüfung neuer Testdateien in IntelliJ. Die Änderung betrifft die Dokumentation. Laufzeittests entfielen.
+
+### IntelliJ-Fehlmeldung im Rom-Ende-zu-Ende-Test behoben
+
+Die unveränderte Typprüfung für Metrikwerte referenziert `int` ausdrücklich als `builtins.int`. IntelliJ meldet in `tests/podman/test_rag_e2e.py` keine Fehler mehr. `test_early_rome_question_end_to_end` bestand mit isolierten Podman-Ressourcen und lokalem Ollama in 63,59 Sekunden.
+
+### IntelliJ-Referenzfehler in weiteren Unit-Tests behoben
+
+Die IntelliJ-Dateianalyse meldete in sechs der elf weiteren Unit-Testdateien insgesamt 30 unaufgelöste Monkeypatch-Ziele. Importierte Namen werden mit vollqualifizierten Pfaden an ihrem Verwendungsort gepatcht. Dynamisch geladene Testmodule verwenden ihr Modulattribut-Wörterbuch. Nach der Anpassung meldete IntelliJ in allen geprüften Unit-Testdateien keine Fehler. Alle 406 Unit-Tests bestanden. Podman-Tests entfielen, da nur Test-Patchziele angepasst wurden.
+
+### IntelliJ-Meldungen an HTTP-Fehlertests behoben
+
+Zwei Patchziele in `tests/unit/test_http_errors.py` verwenden vollqualifizierte Pfade. Fünf Stellen patchen das dynamisch geladene Vector-Modul über sein Modulwörterbuch. Die IntelliJ-Dateianalyse meldete vor der Anpassung sieben Fehler und danach keinen. Alle 406 Unit-Tests bestanden. Podman-Tests entfielen, da nur Test-Patchziele angepasst wurden.
+
 ### API-Images im laufenden vectorpod aktualisiert
 
 Der erste Ausrolllauf stoppte vor dem Containerwechsel, weil der Teststack im Monitoring-Netz Ollama nicht automatisch erreichte. Beim Wiederholungslauf mit `scripts/update-api-images.ps1 -Monitoring` wurde der aus dem Testnetz erreichbare Ollama-Endpunkt über `OLLAMA_CONTAINER_URL` angegeben. Alle 25 Podman-Tests bestanden mit den ausgerollten Images in 134,43 Sekunden.

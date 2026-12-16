@@ -16,10 +16,10 @@ def arguments(monkeypatch, *extra):
 ])
 def test_find_prints_first_ten_chunks(monkeypatch, capsys, set_options, expected_set):
     monkeypatch.setattr(sys, "argv", ["interact.py", "--find", "Rom_100%", *set_options])
-    monkeypatch.setattr(cli, "EMBEDDING_SET_ID", "local-set")
+    monkeypatch.setattr("interact.EMBEDDING_SET_ID", "local-set")
     monkeypatch.setattr(cli, "VECTOR_API_BASE_URL", "http://vector")
     post = Mock()
-    monkeypatch.setattr(cli, "post_json", post)
+    monkeypatch.setattr("interact.post_json", post)
     chunk_ids = [f"chunk-{number}" for number in range(12)]
 
     def get(url, *, params, timeout):
@@ -35,7 +35,7 @@ def test_find_prints_first_ten_chunks(monkeypatch, capsys, set_options, expected
         return response
 
     http_get = Mock(side_effect=get)
-    monkeypatch.setattr(requests, "get", http_get)
+    monkeypatch.setattr("requests.get", http_get)
     assert cli.main() == 0
     assert capsys.readouterr().out == "".join(
         f"{chunk_id}\nText {chunk_id}\n\n" for chunk_id in chunk_ids[:10]
@@ -48,7 +48,7 @@ def test_find_prints_first_ten_chunks(monkeypatch, capsys, set_options, expected
 def test_invalid_find_exits_before_http(monkeypatch, options):
     monkeypatch.setattr(sys, "argv", ["interact.py", *options])
     http_get = Mock()
-    monkeypatch.setattr(requests, "get", http_get)
+    monkeypatch.setattr("requests.get", http_get)
     with pytest.raises(SystemExit) as caught:
         cli.main()
     assert caught.value.code == 2
@@ -75,7 +75,7 @@ def test_network_errors_and_exit_code(monkeypatch, capsys, error, message):
 
 def test_no_context_skips_export(monkeypatch, capsys):
     arguments(monkeypatch)
-    monkeypatch.setattr(cli, 'post_json', Mock(return_value={
+    monkeypatch.setattr("interact.post_json", Mock(return_value={
         'status': 'no_context', 'response': 'Keine Antwort',
         'retrieved_results': [], 'selected_results': []}))
     export = Mock()
@@ -113,7 +113,7 @@ def test_invalid_cli_has_exit_two(monkeypatch, extra):
 def test_export_failure_aborts(monkeypatch, capsys):
     arguments(monkeypatch)
     rows = [{'chunk_id':'c','chunktext':'text'}]
-    monkeypatch.setattr(cli, 'post_json', Mock(return_value={'status':'ok',
+    monkeypatch.setattr("interact.post_json", Mock(return_value={'status':'ok',
         'response':'answer', 'retrieved_results':rows, 'selected_results':rows}))
     monkeypatch.setattr(cli, 'export_results', Mock(side_effect=OSError('disk full')))
     assert cli.main() == 1
@@ -127,7 +127,7 @@ def test_partial_export_write_preserves_previous_results(monkeypatch, capsys, tm
     previous = b'{"query":"Vorher","passages":[["c","alter Text"]]}\r\n'
     destination.write_bytes(previous)
     rows = [{"chunk_id": "c", "chunktext": "neuer Text"}]
-    monkeypatch.setattr(cli, "post_json", Mock(return_value={
+    monkeypatch.setattr("interact.post_json", Mock(return_value={
         "status": "ok", "response": "answer", "retrieved_results": rows, "selected_results": rows,
     }))
 
@@ -221,7 +221,7 @@ def test_cli_leaves_answer_default_to_service(monkeypatch):
     arguments(monkeypatch)
     post = Mock(return_value={'status':'no_context', 'response':'empty',
                              'retrieved_results':[], 'selected_results':[]})
-    monkeypatch.setattr(cli, 'post_json', post)
+    monkeypatch.setattr("interact.post_json", post)
     assert cli.main() == 0
     assert 'answer_model' not in post.call_args.args[1]
 
@@ -229,7 +229,7 @@ def test_cli_leaves_answer_default_to_service(monkeypatch):
 def test_output_groups_and_seconds(monkeypatch, capsys):
     arguments(monkeypatch)
     rows = [{'chunk_id':'c', 'chunktext':'text'}]
-    monkeypatch.setattr(cli, 'post_json', Mock(return_value={
+    monkeypatch.setattr("interact.post_json", Mock(return_value={
         'status':'ok', 'response':'answer', 'retrieved_results':rows, 'selected_results':rows,
         'reranking':{'model':'ranker', 'duration':0.012345},
         'timings':{'embedding_duration':0.4567, 'retrieval_duration':0.1234, 'pipeline_duration':14.5678},

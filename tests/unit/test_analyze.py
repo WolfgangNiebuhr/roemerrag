@@ -69,7 +69,7 @@ def test_analysis_reports_problem_and_stops_before_generation(monkeypatch, capsy
 @pytest.mark.parametrize("explicit_set", [True, False])
 def test_analysis_uses_stored_gold_chunk(monkeypatch, capsys, explicit_set):
     monkeypatch.setenv("VECTOR_API_BASE_URL", "http://vector.example/prefix/")
-    monkeypatch.setattr(analyze, "EMBEDDING_SET_ID", "default-set")
+    monkeypatch.setattr("analyze.EMBEDDING_SET_ID", "default-set")
     chunktext = "Gespeicherter Text\nZweiter Absatz."
     get = Mock(return_value=response(200, {"chunk_id": "gold-42", "chunktext": chunktext}))
     reference = {"cosine_similarity": 0.5, "euclidean_distance": 2.0}

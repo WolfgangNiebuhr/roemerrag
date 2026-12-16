@@ -479,8 +479,8 @@ def test_import_cli_correlates_vector_failure(experiment, tmp_path, monkeypatch,
             "type": "urn:rag:problem:dependency-unavailable", "detail": "private provider detail",
         })
 
-    monkeypatch.setattr(pipeline.requests, "post", send)
-    monkeypatch.setattr(pipeline.requests, "delete", send)
+    monkeypatch.setattr("requests.post", send)
+    monkeypatch.setattr("requests.delete", send)
     assert pipeline.main(["--file", str(source), "--config", str(config),
                           "--output-dir", str(tmp_path / "attempt")]) == 1
     stderr = capsys.readouterr().err

@@ -30,7 +30,7 @@ def test_stack_uses_allocated_ports_and_internal_retrieval(monkeypatch, reranker
     monkeypatch.setattr("shutil.which", lambda name: name)
     monkeypatch.setattr("subprocess.run", lambda *a, **kw: SimpleNamespace(returncode=0))
     ready = []
-    monkeypatch.setattr(stack, "_wait_health_ready", lambda url, timeout=120: ready.append((url, timeout)))
+    monkeypatch.setitem(vars(stack), "_wait_health_ready", lambda url, timeout=120: ready.append((url, timeout)))
     options = {"--include-rag": True, "--include-reranker": reranker}
     request = SimpleNamespace(config=SimpleNamespace(getoption=lambda key: options.get(key, False)))
     fixture = stack.podman_stack.__wrapped__(request)

@@ -1,5 +1,6 @@
 """Real-model ingestion, retrieval and answer generation against an isolated stack."""
 
+import builtins
 import json
 import math
 import os
@@ -142,7 +143,7 @@ def test_early_rome_question_end_to_end(
             "prompt_tokens", "answer_tokens", "answer_rate",
         ):
             value = metrics[key]
-            assert isinstance(value, (int, float)) and math.isfinite(value) and value >= 0, metrics
+            assert isinstance(value, (builtins.int, float)) and math.isfinite(value) and value >= 0, metrics
         assert metrics["prompt_tokens"] > 0, metrics
         assert metrics["answer_tokens"] > 0, metrics
     finally:

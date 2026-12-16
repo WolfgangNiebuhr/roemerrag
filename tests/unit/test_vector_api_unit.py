@@ -240,7 +240,7 @@ def test_legacy_embedding_does_not_satisfy_required_set_id(database, path, metho
 @pytest.mark.parametrize("set_id", [None, "chosen"])
 def test_count_ignores_legacy_embedding_query_parameter(vector_module, monkeypatch, set_id):
     count = MagicMock(return_value=7)
-    monkeypatch.setattr(vector_module.vector_business, "count_stored_chunks", count)
+    monkeypatch.setitem(vars(vector_module.vector_business), "count_stored_chunks", count)
     fields = {"embedding": "old"}
     if set_id is not None:
         fields["embedding_set_id"] = set_id
@@ -252,7 +252,7 @@ def test_count_ignores_legacy_embedding_query_parameter(vector_module, monkeypat
 
 def test_search_ignores_legacy_embedding_body_field(vector_module, monkeypatch):
     search = MagicMock(return_value=[])
-    monkeypatch.setattr(vector_module.vector_business, "search_vector_hits", search)
+    monkeypatch.setitem(vars(vector_module.vector_business), "search_vector_hits", search)
     response = vector_module.app.test_client().post("/search", json={
         "embedding": "old", "embedding_set_id": "chosen", "vector": [1] * 1024,
     })

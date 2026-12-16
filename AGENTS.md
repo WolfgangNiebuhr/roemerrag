@@ -51,6 +51,7 @@
 
 # Tests
 - Testkonzept: docs/8-1-testkonzept.md.
+- Bei neuen Tests die [Regeln zu Testimporten, Testdoubles und Monkeypatch-Zielen](docs/8-1-testkonzept.md#testimporte-testdoubles-und-patchziele) beachten.
 - Neue Tests und zusätzliche Testfälle dürfen ergänzt werden. Vor inhaltlichen Änderungen an bestehenden Tests, etwa an Prüffällen, Testdaten oder erwarteten Ergebnissen, die ausdrückliche Bestätigung des Nutzers einholen.
 - Bei bereits bestätigten strukturellen Schnittstellenanpassungen dürfen bestehende Tests im dafür erforderlichen Umfang mit angepasst werden. Weitergehende Änderungen an fachlichen Erwartungen brauchen eine eigene Bestätigung.
 - Containerfreie Unit-Tests: tests/unit.

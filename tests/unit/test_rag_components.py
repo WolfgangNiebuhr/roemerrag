@@ -16,8 +16,8 @@ TEST_OLLAMA_URL = "http://ollama.test:12345"
 
 @pytest.fixture(autouse=True)
 def fixed_ollama_endpoint(monkeypatch):
-    for step in (embedding, generation):
-        monkeypatch.setattr(step, "resolve_ollama_base_url", lambda: TEST_OLLAMA_URL)
+    monkeypatch.setattr("rag.embedding.resolve_ollama_base_url", lambda: TEST_OLLAMA_URL)
+    monkeypatch.setattr("rag.generation.resolve_ollama_base_url", lambda: TEST_OLLAMA_URL)
 
 
 def test_rag_api_success_with_mocked_dependencies():
@@ -268,8 +268,8 @@ def test_unavailable_retrieval_does_not_become_no_context(monkeypatch):
 ])
 def test_ollama_resolution_failure_returns_safe_problem(monkeypatch, path, payload, stage):
     error = rag_app.OllamaResolutionError("http://private-ollama.test:11434: private upstream body")
-    for step in (embedding, generation):
-        monkeypatch.setattr(step, "resolve_ollama_base_url", Mock(side_effect=error))
+    monkeypatch.setattr("rag.embedding.resolve_ollama_base_url", Mock(side_effect=error))
+    monkeypatch.setattr("rag.generation.resolve_ollama_base_url", Mock(side_effect=error))
     post = Mock()
     monkeypatch.setattr("requests.post", post)
 
@@ -392,7 +392,7 @@ def test_cli_and_http_equivalent_configuration(monkeypatch):
     def request_api(url, payload, operation, timeout):
         calls.append(url)
         return client.post('/process', json=payload).json
-    monkeypatch.setattr(interact, 'post_json', request_api)
+    monkeypatch.setattr("interact.post_json", request_api)
     export = Mock()
     monkeypatch.setattr(interact, 'export_results', export)
     monkeypatch.setattr(sys, 'argv', ['interact.py', '--query','q', '--top_k','0'])
@@ -419,11 +419,11 @@ def test_cli_addresses_and_rag_defaults(monkeypatch, capsys, configured, explici
         prefix = ""
         monkeypatch.delenv("RAG_API_BASE_URL", raising=False)
 
-    monkeypatch.setattr(rag_app, "EMBEDDING_SET_ID", "service-set")
-    monkeypatch.setattr(generation, "ANSWER_MODEL_NAME", "service-answer")
+    monkeypatch.setattr("rag.app.EMBEDDING_SET_ID", "service-set")
+    monkeypatch.setattr("rag.generation.ANSWER_MODEL_NAME", "service-answer")
     monkeypatch.setattr(reranking, "RERANKER_MODEL", "service-reranker")
-    monkeypatch.setattr(interact, "EMBEDDING_SET_ID", "client-set")
-    monkeypatch.setattr(analyze, "EMBEDDING_SET_ID", "client-set")
+    monkeypatch.setattr("interact.EMBEDDING_SET_ID", "client-set")
+    monkeypatch.setattr("analyze.EMBEDDING_SET_ID", "client-set")
     rows = [{"chunk_id": "c", "chunktext": "text"}]
     retrieve = Mock(return_value=rows)
     select = Mock(return_value=(rows, None))
@@ -446,7 +446,7 @@ def test_cli_addresses_and_rag_defaults(monkeypatch, capsys, configured, explici
         result.json.return_value = response.get_json()
         return result
 
-    monkeypatch.setattr(requests, "post", post)
+    monkeypatch.setattr("requests.post", post)
     options = ["--query", "q"]
     reranker_options = []
     expected_set, expected_answer, expected_reranker = "service-set", "service-answer", "service-reranker"
@@ -536,8 +536,8 @@ def test_pipeline_timings_include_all_steps_and_no_context(monkeypatch, mode):
     from types import SimpleNamespace
     clock = iter(range(20))
     fake_time = SimpleNamespace(monotonic=lambda: next(clock))
-    monkeypatch.setattr(rag_app, "time", fake_time)
-    monkeypatch.setattr(reranking, "time", fake_time)
+    monkeypatch.setattr("rag.app.time", fake_time)
+    monkeypatch.setattr("rag.reranking.time", fake_time)
     rows = [{'chunk_id':'c', 'chunktext':'text'}]
     monkeypatch.setattr(embedding, 'generate_embedding', Mock(return_value=[1]))
     monkeypatch.setattr(retrieval, 'retrieve_hits', Mock(return_value=[] if mode == 'empty' else rows))
@@ -739,7 +739,7 @@ def test_retrieval_timing_includes_text_filter(monkeypatch, endpoint, only_blank
     from types import SimpleNamespace
 
     elapsed = 0
-    monkeypatch.setattr(rag_app, "time", SimpleNamespace(monotonic=lambda: elapsed))
+    monkeypatch.setattr("rag.app.time", SimpleNamespace(monotonic=lambda: elapsed))
     monkeypatch.setattr(embedding, "embed_query", Mock(return_value=(np.array([1.0]), {})))
     monkeypatch.setattr(generation, "generate_answer", Mock(side_effect=lambda context, query, model=None, **kwargs: ("answer", {}, model or generation.ANSWER_MODEL_NAME)))
     usable = {"chunk_id": "text", "chunktext": " Text ", "distance": 0.2,
@@ -768,7 +768,7 @@ def test_retrieval_timing_includes_text_filter(monkeypatch, endpoint, only_blank
             "ranked_documents": [{"original_index": 0, "score": 0.9}],
         }))
 
-    monkeypatch.setattr(retrieval, "usable_hits", filter_hits)
+    monkeypatch.setattr("rag.retrieval.usable_hits", filter_hits)
     monkeypatch.setattr(rag_app, "upstream_post", post)
     payload = {"query": "q", "top_k": 1}
     if endpoint == "/evaluate/retrieve":
@@ -794,8 +794,8 @@ def test_evaluate_chain_preserves_hit_contract_and_metrics(monkeypatch, reported
 
     elapsed = 0
     clock = SimpleNamespace(monotonic=lambda: elapsed)
-    monkeypatch.setattr(rag_app, "time", clock)
-    monkeypatch.setattr(reranking, "time", clock)
+    monkeypatch.setattr("rag.app.time", clock)
+    monkeypatch.setattr("rag.reranking.time", clock)
     vector = [1.0] + [0.0] * 1023
     hit = {"embedding_set_id": "set", "chunk_id": "c", "chunktext": "Text", "distance": 0.0}
     token_counts = {} if reported_tokens is None else {"prompt_eval_count": reported_tokens}
@@ -1068,7 +1068,7 @@ def test_evaluate_prompt_template_validation(monkeypatch, template):
 
 def test_rag_actuator_exposes_configured_models_without_provider_calls(monkeypatch):
     get = Mock(side_effect=AssertionError("health and info must not call providers"))
-    monkeypatch.setattr(requests, "get", get)
+    monkeypatch.setattr("requests.get", get)
     client = rag_app.app.test_client()
 
     response = client.get("/actuator/health")
