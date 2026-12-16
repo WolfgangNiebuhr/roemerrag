@@ -57,8 +57,8 @@ def rerank():
         query = text_field(data, "query")
         model_name = (text_field(data, "model", required=False) or MODEL_NAME).strip()
         documents = data.get("documents")
-        if not isinstance(documents, list) or any(not isinstance(doc, str) or not doc.strip() for doc in documents):
-            invalid_request("documents muss eine Liste nichtleerer Strings sein.", "documents")
+        if not isinstance(documents, list) or any(not isinstance(doc, str) for doc in documents):
+            invalid_request("documents muss eine Liste von Strings sein.", "documents")
 
     if not documents:
         return jsonify({"ranked_documents": [], "model": model_name})

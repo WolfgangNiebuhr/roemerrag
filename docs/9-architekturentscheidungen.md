@@ -333,3 +333,9 @@ Für die Suche in Anwendungslogs liest Grafana Alloy die strukturierten API-Logs
 - Der lokale Betrieb umfasst Tempo, Loki, Alloy, Grafana und die vorbereiteten Dashboards in einem eigenen Monitoring-Pod. Die Nutzung der Dashboards erfolgt über grafische Filter. TraceQL dient der Trace-Auswertung, LogQL der Logsuche. [Verteilungssicht](7-verteilungssicht.md#76-monitoring-pod)
 - Für die Einzelfallanalyse werden alle Anfragen erfasst. Loki verwendet `service` als Label. Die Request-ID bleibt ein Feld der JSON-Zeile. Die Aufbewahrung der Logs ist in der Verteilungssicht festgelegt.
 - Dashboards kennzeichnen die Messperspektive und zählen jeden Aufrufversuch einmal, auch wenn zu einem clientseitigen Timeout ein Server-Span vorliegt.
+
+## 9.11 Leere Dokumenttexte beim Reranking zulassen
+
+**Status** · akzeptiert
+
+`POST /rerank` bewertet auch leere und ausschließlich aus Leerraum bestehende Strings. Die direkte Evaluation kann damit die vorgegebene Treffermenge einschließlich ihrer ursprünglichen Indizes untersuchen. Der reguläre Retrievalpfad und die Kontextbildung schließen leere Treffertexte weiterhin aus. Eine leere Dokumentliste löst keinen Modellaufruf aus. [Bausteinsicht](5-bausteinsicht.md#534-ollama-und-reranker)

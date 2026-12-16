@@ -9,7 +9,7 @@ RERANKER_URL = os.getenv("RERANKER_URL", "http://host.containers.internal:5000/r
 RERANKER_MODEL = os.getenv("RERANK_MODEL", "cross-encoder/ms-marco-MiniLM-L6-v2")
 
 
-@traced_step("rag.reranking", lambda hits: {"rag.reranking.selected_count": len(hits)})
+@traced_step("rag.reranking", lambda result: {"rag.reranking.selected_count": len(result[0])})
 def rerank_results(query, results, model, top_k, with_scores=False, *, post=upstream_post):
     response = post(RERANKER_URL, {
         "model": model, "query": query,
@@ -20,6 +20,9 @@ def rerank_results(query, results, model, top_k, with_scores=False, *, post=upst
         raise ProviderUnavailable("Reranking is unavailable.")
     try:
         body = response.json()
+        reported_model = body["model"]
+        if reported_model != model.strip():
+            raise InvalidProviderResponse("Reranking returned an unexpected model.")
         ranked = body["ranked_documents"]
         if not isinstance(ranked, list):
             raise ValueError()
@@ -38,7 +41,7 @@ def rerank_results(query, results, model, top_k, with_scores=False, *, post=upst
             if with_scores:
                 result.update(rerank_score=row["score"], original_index=row["original_index"])
             selected.append(result)
-        return selected
+        return selected, reported_model
     except InvalidProviderResponse:
         raise
     except (ValueError, TypeError, KeyError, OverflowError) as exc:
@@ -49,5 +52,5 @@ def select_hits(query, results, model, top_k, *, with_scores, post=upstream_post
     if not results or top_k == 0:
         return results, None
     started = time.monotonic()
-    selected = rerank_results(query, results, model, top_k, with_scores=with_scores, post=post)
-    return selected, {"model": model, "duration": time.monotonic() - started}
+    selected, reported_model = rerank_results(query, results, model, top_k, with_scores=with_scores, post=post)
+    return selected, {"model": reported_model, "duration": time.monotonic() - started}

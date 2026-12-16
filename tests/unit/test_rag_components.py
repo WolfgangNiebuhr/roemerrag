@@ -35,6 +35,7 @@ def test_rag_api_success_with_mocked_dependencies():
     vector_response.json.return_value = retrieved
     ollama_answer = Mock(status_code=200)
     ollama_answer.json.return_value = {
+        "model": generation.ANSWER_MODEL_NAME,
         "response": "Rom beherrschte große Teile des westlichen Mittelmeers.",
         "total_duration": 2_000_000_000,
         "load_duration": 100_000_000,
@@ -145,14 +146,14 @@ def test_retrieve_hits_sends_filters_and_rejects_non_list(monkeypatch):
 def test_generate_answer_converts_metrics_and_reports_http_error(monkeypatch):
     response = Mock(status_code=200)
     response.json.return_value = {
-        "response": "answer", "total_duration": 2_000_000_000,
+        "model": generation.ANSWER_MODEL_NAME, "response": "answer", "total_duration": 2_000_000_000,
         "load_duration": 500_000_000, "prompt_eval_duration": 250_000_000,
         "eval_duration": 1_000_000_000, "prompt_eval_count": 12, "eval_count": 8,
     }
     post = Mock(return_value=response)
     monkeypatch.setattr("requests.post", post)
 
-    answer, metrics = generation.generate_answer("context", "question")
+    answer, metrics, _ = generation.generate_answer("context", "question")
 
     assert answer == "answer"
     assert metrics == {
@@ -175,7 +176,7 @@ def test_process_selects_embedding_set(monkeypatch, fields, expected_set):
     monkeypatch.setattr(embedding, "generate_embedding", Mock(return_value=[1]))
     search = Mock(return_value=[{"chunktext": "text", "chunk_id": "c"}])
     monkeypatch.setattr(retrieval, "retrieve_hits", search)
-    monkeypatch.setattr(generation, "generate_answer", Mock(return_value=("answer", {})))
+    monkeypatch.setattr(generation, "generate_answer", Mock(side_effect=lambda context, query, model=None, **kwargs: ("answer", {}, model or generation.ANSWER_MODEL_NAME)))
     response = rag_app.app.test_client().post("/process", json={"query": "q", **fields})
     assert response.status_code == 200
     assert search.call_args.args[1] == expected_set
@@ -189,7 +190,7 @@ def test_cli_reranking_keeps_chunktext_and_chunk_identity(monkeypatch):
     post = Mock(return_value=response)
     monkeypatch.setattr("requests.post", post)
     rows = [{"chunk_id": "a", "chunktext": "first"}, {"chunk_id": "b", "chunktext": "second"}]
-    assert reranking.rerank_results("q", rows, "model", 1) == [{"chunk_id": "b", "chunktext": "second"}]
+    assert reranking.rerank_results("q", rows, "model", 1) == ([{"chunk_id": "b", "chunktext": "second"}], "model")
     assert post.call_args.kwargs["json"]["documents"] == ["first", "second"]
 
 @pytest.mark.parametrize('results', [None, {}, [None], [{}], [{'chunk_id': 1, 'chunktext': 'text'}], [{'chunk_id': 'c', 'chunktext': None}]])
@@ -229,9 +230,9 @@ def test_no_context_skips_generation(monkeypatch, results):
 @pytest.mark.parametrize('value', [None, 0, -1, 'bad', True, float('nan'), float('inf')])
 def test_invalid_optional_metrics_preserve_answer(monkeypatch, value):
     response = Mock(status_code=200)
-    response.json.return_value = {'response': 'answer', 'eval_duration': value, 'eval_count': 2}
+    response.json.return_value = {'model': generation.ANSWER_MODEL_NAME, 'response': 'answer', 'eval_duration': value, 'eval_count': 2}
     monkeypatch.setattr("requests.post", Mock(return_value=response))
-    answer, metrics = generation.generate_answer('context', 'question')
+    answer, metrics, _ = generation.generate_answer('context', 'question')
     assert answer == 'answer'
     assert metrics['answer_rate'] is None
     assert metrics['total_duration'] is None
@@ -295,7 +296,7 @@ def test_metrics_zero_tokens_and_invalid_counts():
     [{"original_index": 0, "score": 0.9}, {"original_index": 0, "score": 0.8}], None])
 def test_reranking_rejects_invalid_mapping(monkeypatch, mapping):
     response = Mock(status_code=200)
-    response.json.return_value = {"ranked_documents": mapping}
+    response.json.return_value = {"model": "m", "ranked_documents": mapping}
     monkeypatch.setattr("requests.post", Mock(return_value=response))
     with pytest.raises(transport.InvalidProviderResponse):
         reranking.rerank_results("q", [{"chunk_id":"c", "chunktext":"text"}], "m", 1)
@@ -313,7 +314,7 @@ def test_rag_rejects_invalid_score_beyond_top_k(monkeypatch, endpoint, invalid_s
     generate = Mock()
     monkeypatch.setattr(generation, "generate_answer", generate)
     response = Mock(status_code=200)
-    response.json.return_value = {"ranked_documents": [
+    response.json.return_value = {"model": reranking.RERANKER_MODEL, "ranked_documents": [
         {"original_index": 0, "score": 0.9}, {"original_index": 1, **invalid_score},
     ]}
     monkeypatch.setattr("requests.post", Mock(return_value=response))
@@ -351,9 +352,9 @@ def test_process_reranks_and_preserves_original_results(monkeypatch, selected):
     rows = [{"chunk_id":"a", "chunktext":"first"}, {"chunk_id":"b", "chunktext":"second"}]
     monkeypatch.setattr(embedding, "generate_embedding", Mock(return_value=[1]))
     monkeypatch.setattr(retrieval, "retrieve_hits", Mock(return_value=rows))
-    rerank = Mock(return_value=selected)
+    rerank = Mock(return_value=(selected, "rerank"))
     monkeypatch.setattr(reranking, "rerank_results", rerank)
-    generate = Mock(return_value=("answer", {}))
+    generate = Mock(side_effect=lambda context, query, model=None, **kwargs: ("answer", {}, model or generation.ANSWER_MODEL_NAME))
     monkeypatch.setattr(generation, "generate_answer", generate)
     response = rag_app.app.test_client().post('/process', json={'query':'q', 'top_k':1,
                                             'reranker':'rerank', 'answer_model':'answer-model'})
@@ -385,7 +386,7 @@ def test_cli_and_http_equivalent_configuration(monkeypatch):
     rows = [{'chunk_id':'c', 'chunktext':'text'}]
     monkeypatch.setattr(embedding, 'generate_embedding', Mock(return_value=[1]))
     monkeypatch.setattr(retrieval, 'retrieve_hits', Mock(return_value=rows))
-    monkeypatch.setattr(generation, 'generate_answer', Mock(return_value=('answer', {})))
+    monkeypatch.setattr(generation, 'generate_answer', Mock(side_effect=lambda context, query, model=None, **kwargs: ('answer', {}, model or generation.ANSWER_MODEL_NAME)))
     client = rag_app.app.test_client()
     calls = []
     def request_api(url, payload, operation, timeout):
@@ -426,7 +427,7 @@ def test_cli_addresses_and_rag_defaults(monkeypatch, capsys, configured, explici
     rows = [{"chunk_id": "c", "chunktext": "text"}]
     retrieve = Mock(return_value=rows)
     select = Mock(return_value=(rows, None))
-    generate = Mock(return_value=("answer", {}))
+    generate = Mock(side_effect=lambda context, query, model=None, **kwargs: ("answer", {}, model or generation.ANSWER_MODEL_NAME))
     monkeypatch.setattr(embedding, "embed_query", Mock(return_value=([1], None)))
     monkeypatch.setattr(retrieval, "retrieve_hits", retrieve)
     monkeypatch.setattr(retrieval, "retrieval_distances", Mock(return_value=[]))
@@ -540,8 +541,8 @@ def test_pipeline_timings_include_all_steps_and_no_context(monkeypatch, mode):
     rows = [{'chunk_id':'c', 'chunktext':'text'}]
     monkeypatch.setattr(embedding, 'generate_embedding', Mock(return_value=[1]))
     monkeypatch.setattr(retrieval, 'retrieve_hits', Mock(return_value=[] if mode == 'empty' else rows))
-    monkeypatch.setattr(reranking, 'rerank_results', Mock(return_value=[] if mode == 'empty_rerank' else rows))
-    generate = Mock(return_value=('answer', {}))
+    monkeypatch.setattr(reranking, 'rerank_results', Mock(return_value=([] if mode == 'empty_rerank' else rows, reranking.RERANKER_MODEL)))
+    generate = Mock(side_effect=lambda context, query, model=None, **kwargs: ('answer', {}, model or generation.ANSWER_MODEL_NAME))
     monkeypatch.setattr(generation, 'generate_answer', generate)
     enabled = mode in ('rerank', 'empty_rerank')
     body = rag_app.app.test_client().post('/process', json={'query':'q', 'top_k':1 if enabled else 0}).json
@@ -580,10 +581,10 @@ def test_evaluation_chain_is_reusable_and_isolated(monkeypatch):
     monkeypatch.setattr(embedding, 'generate_embedding', embed)
     monkeypatch.setattr(retrieval, 'retrieve_hits', search)
     response = Mock(status_code=200)
-    response.json.return_value = {'ranked_documents':[{'original_index':1,'score':0.9}]}
+    response.json.return_value = {'model': reranking.RERANKER_MODEL, 'ranked_documents':[{'original_index':1,'score':0.9}]}
     post = Mock(return_value=response)
     monkeypatch.setattr("requests.post", post)
-    generate = Mock(return_value=('answer', {'generation_duration':1}))
+    generate = Mock(side_effect=lambda context, query, model=None, **kwargs: ('answer', {'generation_duration':1}, model or generation.ANSWER_MODEL_NAME))
     monkeypatch.setattr(generation, 'generate_answer', generate)
     client = rag_app.app.test_client()
     retrieved = client.post('/evaluate/retrieve', json={'query':'q'}).json
@@ -654,7 +655,7 @@ def test_process_and_evaluation_share_business_steps(
     found = Mock(status_code=200)
     found.json.return_value = rows
     ranked = Mock(status_code=200)
-    ranked.json.return_value = {"ranked_documents": [{"original_index": 1, "score": 0.9}]}
+    ranked.json.return_value = {"model": "rerank", "ranked_documents": [{"original_index": 1, "score": 0.9}]}
     reranker = Mock(return_value=ranked)
 
     def post(url, payload, stage):
@@ -664,7 +665,7 @@ def test_process_and_evaluation_share_business_steps(
         return reranker(url, payload, stage)
 
     monkeypatch.setattr(rag_app, "upstream_post", post)
-    generator = Mock(return_value=("answer", {"answer_tokens": 1}))
+    generator = Mock(side_effect=lambda context, query, model=None, **kwargs: ("answer", {"answer_tokens": 1}, model or generation.ANSWER_MODEL_NAME))
     monkeypatch.setattr(generation, "generate_answer", generator)
 
     steps = Mock()
@@ -740,7 +741,7 @@ def test_retrieval_timing_includes_text_filter(monkeypatch, endpoint, only_blank
     elapsed = 0
     monkeypatch.setattr(rag_app, "time", SimpleNamespace(monotonic=lambda: elapsed))
     monkeypatch.setattr(embedding, "embed_query", Mock(return_value=(np.array([1.0]), {})))
-    monkeypatch.setattr(generation, "generate_answer", Mock(return_value=("answer", {})))
+    monkeypatch.setattr(generation, "generate_answer", Mock(side_effect=lambda context, query, model=None, **kwargs: ("answer", {}, model or generation.ANSWER_MODEL_NAME)))
     usable = {"chunk_id": "text", "chunktext": " Text ", "distance": 0.2,
               "embedding_set_id": rag_app.EMBEDDING_SET_ID}
     rows = [{"chunk_id": "blank", "chunktext": "\t\u2003"}]
@@ -763,6 +764,7 @@ def test_retrieval_timing_includes_text_filter(monkeypatch, endpoint, only_blank
         assert payload["documents"] == [" Text "]
         elapsed += 7
         return Mock(status_code=200, json=Mock(return_value={
+            "model": payload["model"],
             "ranked_documents": [{"original_index": 0, "score": 0.9}],
         }))
 
@@ -800,8 +802,8 @@ def test_evaluate_chain_preserves_hit_contract_and_metrics(monkeypatch, reported
     responses = {
         "embedding": (2, {"embeddings": [vector], "total_duration": 1_000_000_000, **token_counts}),
         "retrieval": (3, [{**hit, "id": 42, "internal": "private", "vector": vector}]),
-        "reranking": (5, {"ranked_documents": [{"original_index": 0, "score": 0.9}]}),
-        "generation": (7, {"response": "Answer", "eval_duration": 2_000_000_000,
+        "reranking": (5, {"model": reranking.RERANKER_MODEL, "ranked_documents": [{"original_index": 0, "score": 0.9}]}),
+        "generation": (7, {"model": generation.ANSWER_MODEL_NAME, "response": "Answer", "eval_duration": 2_000_000_000,
                             "eval_count": 8, **token_counts}),
     }
 
@@ -867,7 +869,7 @@ def test_evaluate_validates_only_its_own_options(monkeypatch):
     hit = {"chunk_id": "c", "chunktext": "Text", "embedding_set_id": "set", "distance": 0}
     post = Mock(side_effect=[
         Mock(status_code=200, json=Mock(return_value=[hit])),
-        *[Mock(status_code=200, json=Mock(return_value={"response": "Answer"})) for _ in range(3)],
+        *[Mock(status_code=200, json=Mock(return_value={"model": "answer", "response": "Answer"})) for _ in range(3)],
     ])
     monkeypatch.setattr(rag_app, "upstream_post", post)
     client = rag_app.app.test_client()
@@ -954,6 +956,7 @@ def test_evaluate_reports_timings_when_model_calls_are_skipped(monkeypatch):
 def test_evaluate_rerank_preserves_caller_supplied_texts(monkeypatch, top_k):
     rows = [{"chunk_id": "blank", "chunktext": "\t\u2003"}, {"chunk_id": "text", "chunktext": " Text "}]
     ranked = Mock(status_code=200, json=Mock(return_value={
+        "model": reranking.RERANKER_MODEL,
         "ranked_documents": [{"original_index": 1, "score": 0.9}],
     }))
     post = Mock(return_value=ranked)
@@ -1162,3 +1165,45 @@ def test_health_bounds_wait_and_shares_running_check(monkeypatch):
     finally:
         release.set()
         assert finished.wait(1)
+
+
+
+@pytest.mark.parametrize("model", [None, "other"])
+@pytest.mark.parametrize("path", ["/process", "/evaluate/generate", "/evaluate/rerank"])
+def test_rag_rejects_unconfirmed_provider_model(monkeypatch, model, path):
+    rows = [{"chunk_id": "c", "chunktext": "Rome"}]
+    monkeypatch.setattr(embedding, "generate_embedding", Mock(return_value=[1]))
+    monkeypatch.setattr(retrieval, "retrieve_hits", Mock(return_value=rows))
+    body = {"response": "Rome", "ranked_documents": [{"original_index": 0, "score": 1}]}
+    if model is not None:
+        body["model"] = model
+    monkeypatch.setattr(rag_app, "upstream_post", Mock(
+        return_value=Mock(status_code=200, json=Mock(return_value=body)),
+    ))
+    response = rag_app.app.test_client().post(path, json={"query": "q", "results": rows})
+    assert response.status_code == 502
+    assert response.json["stage"] == ("reranking" if path.endswith("rerank") else "generation")
+
+
+def test_evaluate_rerank_preserves_blank_documents_at_service_boundary(monkeypatch):
+    from reranker import app as reranker_service
+
+    texts = ["Rome", "", " 	"]
+    model = Mock()
+    model.predict.return_value = [0.2, 0.1, 0.9]
+    monkeypatch.setattr(reranker_service, "load_model", Mock(return_value=model))
+
+    def post(url, payload, stage):
+        response = reranker_service.app.test_client().post("/rerank", json=payload)
+        return Mock(status_code=response.status_code, json=Mock(return_value=response.json))
+
+    monkeypatch.setattr(rag_app, "upstream_post", post)
+    response = rag_app.app.test_client().post("/evaluate/rerank", json={
+        "query": "q", "top_k": 3,
+        "results": [{"chunk_id": str(i), "chunktext": text} for i, text in enumerate(texts)],
+    })
+    assert response.status_code == 200
+    model.predict.assert_called_once_with([["q", text] for text in texts])
+    ranked = response.json["results"]
+    assert [row["original_index"] for row in ranked] == [2, 0, 1]
+    assert [row["chunktext"] for row in ranked] == [texts[i] for i in [2, 0, 1]]

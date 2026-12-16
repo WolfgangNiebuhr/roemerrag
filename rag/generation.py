@@ -31,22 +31,32 @@ def generate_answer(context, question, model=None, system_prompt=None, user_prom
         raise InvalidProviderResponse("Generation returned invalid JSON.") from exc
     if not isinstance(data, dict) or not isinstance(data.get("response"), str):
         raise InvalidProviderResponse("Generation returned an invalid answer.")
+    reported_model = data.get("model")
+    requested_model = payload["model"]
+    # A missing tag on the final path segment selects Ollama's latest tag.
+    def tagged(name):
+        return name if ":" in name.rsplit("/", 1)[-1] else name + ":latest"
+
+    if (not isinstance(reported_model, str) or not reported_model.strip()
+            or tagged(reported_model) != tagged(requested_model)):
+        raise InvalidProviderResponse("Generation returned an unexpected model.")
     answer = data["response"]
     metrics = generation_metrics(data)
-    return answer, metrics
+    return answer, metrics, reported_model
 
 
 def generate_from_hits(query, results, model, *, post=upstream_post, **prompts):
     selected = usable_hits(results)
     context = "\n".join(row["chunktext"] for row in selected)
     if selected:
-        answer, metrics = generate_answer(context, query, model, post=post, **prompts)
+        answer, metrics, reported_model = generate_answer(context, query, model, post=post, **prompts)
     else:
         answer = "Die Frage kann basierend auf dem gegebenen Kontext nicht beantwortet werden."
         metrics = None
+        reported_model = None
     return {
         "results": selected, "context": context, "status": "ok" if selected else "no_context",
-        "response": answer, "metrics": metrics, "chunks": [row["chunk_id"] for row in selected],
+        "response": answer, "metrics": metrics, "answer_model": reported_model, "chunks": [row["chunk_id"] for row in selected],
     }
 
 

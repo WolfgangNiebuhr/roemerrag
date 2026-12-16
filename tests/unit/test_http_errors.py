@@ -166,7 +166,7 @@ def test_rag_ignores_removed_set_alias(monkeypatch, path, set_options):
 
 
 @pytest.mark.parametrize('payload', [123, {}, {'query': ' ', 'documents': []},
-    {'query': 'q', 'documents': None}, {'query': 'q', 'documents': [' ']},
+    {'query': 'q', 'documents': None},
     {'query': 'q', 'documents': [False]}, {'query': 'q', 'documents': [], 'model': None}])
 def test_reranker_validation_precedes_loading(monkeypatch, payload):
     load = Mock()

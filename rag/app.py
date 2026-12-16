@@ -163,7 +163,7 @@ def evaluate_rerank():
     selected, reranking_info = reranking.select_hits(
         data["query"], data["results"], model, top_k, with_scores=True, post=upstream_post,
     )
-    return jsonify(results=selected, reranker=model,
+    return jsonify(results=selected, reranker=reranking_info["model"] if reranking_info else model,
                    status="ok" if selected else "no_context",
                    metrics={"input_count": len(data["results"]), "selected_count": len(selected)},
                    timings={"reranking_duration": time.monotonic() - started,
@@ -182,7 +182,8 @@ def evaluate_generate():
         data["query"], data["results"], answer_model, post=upstream_post, **prompts,
     )
     return jsonify(response=generated["response"], context=generated["context"], chunks=generated["chunks"],
-                   status=generated["status"], metrics=generated["metrics"], answer_model=answer_model,
+                   status=generated["status"], metrics=generated["metrics"],
+                   answer_model=generated["answer_model"] or answer_model,
                    timings={"generation_request_duration": time.monotonic() - started})
 
 
@@ -219,7 +220,7 @@ def process_request():
                    selected_results=process_hit_fields(generated["results"]),
                    reranking=reranking_info, timings=timings, chunks=generated["chunks"],
                    status=generated["status"], response=generated["response"], metrics=generated["metrics"],
-                   answer_model=answer_model if generated["status"] == "ok" else None)
+                   answer_model=generated["answer_model"])
 
 
 if __name__ == '__main__':

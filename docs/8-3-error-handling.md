@@ -25,7 +25,7 @@ Fehler werden an ihrer Ursache eingeordnet, mit ihrem Verarbeitungsschritt verse
 - Zentrale Flask-Handler erzeugen die HTTP-Fehlerantworten. Ein letzter Auffanghandler protokolliert unerwartete Exceptions und liefert einen neutralen internen Fehler. Bestehende HTTP-Statuscodes und erforderliche Header, etwa `Allow` bei 405, bleiben erhalten.
 - Ein kleines gemeinsames Python-Paket enthält Fehlerklassen, Problemtypregister, Serialisierung und Logging-Konventionen. Die Container-Builds müssen dieses Paket explizit bereitstellen.
 
-Für Suchanfragen sind die Metriken `euclidean` und `cosine` zulässig. Eine angegebene Trefferzahl muss eine JSON-Ganzzahl von 1 bis 100 sein. Booleans und Zahlenstrings sind ungültig. Das Eingabefeld `vector` verlangt eine JSON-Zahlenliste mit genau 1024 endlichen Zahlen. Als String übergebene Listen sind ungültig. Bei `cosine` sind Nullvektoren ungültig. Der Reranker erwartet für `documents` eine Liste nichtleerer Strings und akzeptiert eine leere Liste. Bei `POST /vectors` muss `chunktext` ein String mit mindestens einem Zeichen außerhalb von Leerzeichen, LF und CR sein. PostgreSQL erzwingt dieselbe Regel.
+Für Suchanfragen sind die Metriken `euclidean` und `cosine` zulässig. Eine angegebene Trefferzahl muss eine JSON-Ganzzahl von 1 bis 100 sein. Booleans und Zahlenstrings sind ungültig. Das Eingabefeld `vector` verlangt eine JSON-Zahlenliste mit genau 1024 endlichen Zahlen. Als String übergebene Listen sind ungültig. Bei `cosine` sind Nullvektoren ungültig. Der Reranker erwartet für `documents` eine Liste von Strings. Leere Listen, leere Strings und Strings ausschließlich aus Leerraum sind zulässig. Für `POST /vectors` und PostgreSQL gilt die [Leertextregel für gespeicherten Chunktext](5-bausteinsicht.md#regeln-für-speicherung-und-suche).
 
 ## 8.3.2 HTTP-Fehlerantworten nach RFC 9457
 
@@ -142,6 +142,8 @@ Die Evaluationsendpunkte verwenden dieselben Problem-Details-Regeln und Provider
 `interact.py` delegiert die Verarbeitung mit einem Aufruf an die RAG-API. Die CLI meldet HTTP-Fehler mit Schritt, tatsächlichem Status, verständlichen Problemfeldern und vorhandener Request-ID auf stderr. Exitcode `0` steht für Erfolg einschließlich fehlendem Kontext, `1` für Verarbeitungs- oder Exportabbruch und `2` für ungültige Argumente. Ohne Kontext entfallen Export, Reranking und Generierung. Ein leeres Rerankingergebnis unterbindet die Generierung. Argumentfehler werden auf Deutsch ausgegeben. Parameterabkürzungen sind deaktiviert.
 
 Der Import bricht im Standardmodus bei Fehlern ab. Bestätigte Writes bleiben abrufbar. Beim Abbruch gibt die Pipeline Fehlerphase, Fehlerklasse und das passende `--start` für die nächste unbestätigte Chunknummer aus. Die Wiederaufnahme verwendet dieselbe Eingabe und Verarbeitungskonfiguration.
+
+Der Import sendet pro HTTP-Aufruf eine eigene Request-ID. Bei HTTP-Fehlern meldet er Status, bestätigte Request-ID und den verfügbaren Problemtyp. Bei Transportfehlern meldet er die gesendete Request-ID. Die RAG-API prüft die vom Reranker und vom Antwortprovider gemeldeten Modellkennungen und gibt sie bei ausgeführten Schritten aus. Eine fehlende oder abweichende Kennung ergibt HTTP 502. Bei Ollama entspricht ein ausgelassener Tag dem Tag `latest`.
 
 Die Importpipeline liefert `0` bei erfolgreicher Bereinigung, `1` bei Abbruch und `2` bei ungültigen Eingaben. Die Fehlerausgabe geht an stderr.
 

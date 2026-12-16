@@ -459,3 +459,34 @@ def test_custom_prompt_and_failed_enrichment_leave_no_artifact(experiment, tmp_p
     assert enrich.main(["--input", str(chunks), "--config", str(config),
                         "--output", str(output)]) == 1
     assert not output.exists()
+
+
+
+@pytest.mark.parametrize("phase", ["storage", "cleanup"])
+def test_import_cli_correlates_vector_failure(experiment, tmp_path, monkeypatch, capsys, phase):
+    source, config = experiment
+    received = []
+
+    def send(url, *, json, timeout, allow_redirects, headers):
+        received.append(headers["X-Request-ID"])
+        if url.endswith("/api/embed"):
+            return SimpleNamespace(status_code=200, headers={}, json=lambda: {
+                "embeddings": [[1] + [0] * 1023],
+            })
+        if url.endswith("/vectors") and phase == "cleanup":
+            return SimpleNamespace(status_code=201, headers={}, json=lambda: {"message": "Vector stored"})
+        return SimpleNamespace(status_code=503, headers={"X-Request-ID": received[-1]}, json=lambda: {
+            "type": "urn:rag:problem:dependency-unavailable", "detail": "private provider detail",
+        })
+
+    monkeypatch.setattr(pipeline.requests, "post", send)
+    monkeypatch.setattr(pipeline.requests, "delete", send)
+    assert pipeline.main(["--file", str(source), "--config", str(config),
+                          "--output-dir", str(tmp_path / "attempt")]) == 1
+    stderr = capsys.readouterr().err
+    assert f"failed in {phase}" in stderr
+    assert f"HTTP 503, request_id={received[-1]}" in stderr
+    assert "type=urn:rag:problem:dependency-unavailable" in stderr
+    assert "private provider detail" not in stderr
+    assert f"--start {1 if phase == 'storage' else 4}" in stderr
+    assert len(set(received)) == len(received)

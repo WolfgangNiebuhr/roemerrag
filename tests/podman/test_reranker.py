@@ -43,3 +43,20 @@ def test_reranker(reranker_url, restart_reranker):
 
     restart_reranker()
     assert request(reranker_url, "/actuator/info")["models"]["active"] == result["model"]
+
+
+@pytest.mark.podman
+@pytest.mark.rag
+@pytest.mark.reranker
+def test_evaluate_rerank_with_blank_documents(rag_url, reranker_url):
+    texts = ["Rome", "", " \t"]
+    result = request(rag_url, "/evaluate/rerank", "POST", {
+        "query": "What is Rome?", "top_k": 3,
+        "results": [{"chunk_id": str(i), "chunktext": text} for i, text in enumerate(texts)],
+    })
+    by_index = {row["original_index"]: row for row in result["results"]}
+    assert set(by_index) == {0, 1, 2}
+    for index, text in enumerate(texts):
+        assert by_index[index]["chunktext"] == text
+        assert by_index[index]["chunk_id"] == str(index)
+        assert math.isfinite(by_index[index]["rerank_score"])

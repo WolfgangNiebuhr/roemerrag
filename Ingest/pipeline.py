@@ -7,12 +7,14 @@ import hashlib
 import json
 import math
 import os
+import re
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from time import monotonic
+from uuid import uuid4
 
 import requests
 from rag_common.chunk_text import has_chunk_text
@@ -41,11 +43,32 @@ def recursive(text, *, size=1000, overlap=150, separators=DEFAULT_SEPARATORS):
     return split_recursive(text, size, overlap, separators=list(separators))
 
 
+class ImportRequestError(ValueError):
+    """Safe diagnostic for one provider request."""
+
+
 def request_json(send, url, payload, timeout, status):
-    response = send(url, json=payload, timeout=timeout, allow_redirects=False)
+    request_id = str(uuid4())
+    try:
+        response = send(url, json=payload, timeout=timeout, allow_redirects=False,
+                        headers={"X-Request-ID": request_id})
+    except requests.RequestException as error:
+        raise ImportRequestError(f"{type(error).__name__}, request_id={request_id}") from error
+
+    confirmed_id = response.headers.get("X-Request-ID", "")
+    if re.fullmatch(r"[A-Za-z0-9._-]{1,128}", confirmed_id):
+        request_id = confirmed_id
+    diagnostic = f"HTTP {response.status_code}, request_id={request_id}"
+    try:
+        body = response.json()
+    except ValueError as error:
+        raise ImportRequestError(diagnostic) from error
     if response.status_code != status:
-        raise ValueError(f"HTTP {response.status_code}")
-    return response.json()
+        problem = body.get("type") if isinstance(body, dict) else None
+        if isinstance(problem, str) and re.fullmatch(r"urn:rag:problem:[a-z-]{1,64}|about:blank", problem):
+            diagnostic += f", type={problem}"
+        raise ImportRequestError(diagnostic)
+    return body
 
 
 # Ermittelt Keywords mit Ollama und erfasst die Anfrage- und Providermetriken.
@@ -331,7 +354,8 @@ def run(args, config, artifact, start, vector_url):
         require(isinstance(data, dict) and type(data.get("deleted")) is int and data["deleted"] >= 0,
                 "Invalid Vector API cleanup acknowledgement")
     except (OSError, ValueError, OverflowError, KeyboardInterrupt) as error:
-        print(f"Import failed in {phase} at chunk {next_chunk} ({type(error).__name__}). "
+        diagnostic = f", {error}" if isinstance(error, ImportRequestError) else ""
+        print(f"Import failed in {phase} at chunk {next_chunk} ({type(error).__name__}{diagnostic}). "
               f"Continue with --start {next_chunk}. Choose a new path with --output-dir.",
               file=sys.stderr)
         return 1

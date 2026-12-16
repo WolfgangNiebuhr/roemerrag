@@ -16,6 +16,24 @@ agent_instructions:
 
 Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge folgen der umgekehrten Reihenfolge der dortigen Nachträge. Nicht datierbare Einträge stehen am Ende. Anleitungen: [README](README.md). Fachkonzepte: [Testkonzept](docs/8-1-testkonzept.md) und [Error-Handling](docs/8-3-error-handling.md).
 
+## 2026-12-16
+
+### API-Images im laufenden vectorpod aktualisiert
+
+Der erste Ausrolllauf stoppte vor dem Containerwechsel, weil der Teststack im Monitoring-Netz Ollama nicht automatisch erreichte. Beim Wiederholungslauf mit `scripts/update-api-images.ps1 -Monitoring` wurde der aus dem Testnetz erreichbare Ollama-Endpunkt über `OLLAMA_CONTAINER_URL` angegeben. Alle 25 Podman-Tests bestanden mit den ausgerollten Images in 134,43 Sekunden.
+
+Release `2026-12-16T10-01-55.406Z` läuft im `vectorpod`: Reranker `ebde05051d04`, Vector-API `fe8aea7fc988` und RAG-API `1492cf6b61a4`. Health-Abfragen bestanden. Die Live-Prüfung lieferte eine RAG-Antwort mit zwei ausgewählten Chunks und bestätigte den Einzelabruf. `/evaluate/rerank` bewertete sichtbaren, leeren und reinen Leerraumtext mit den erwarteten Indizes. Die Datenbankidentität, Startzeit und Mounts blieben gleich. Die Vector-API meldete vor und nach dem Wechsel 21.616 Chunks in fünf Sets. Der Monitoring-Pod lief weiter.
+
+### Vollständige Podman-Testsuite mit Ollama bestanden
+
+`python -m pytest -c tests/pytest.ini tests/podman --all -rs --tb=short` lief mit isolierten Podman-Testressourcen und lokalem Ollama. Alle 25 Tests bestanden in 138,99 Sekunden. Dazu gehörten beide optionalen Importtests mit Ollama: Keyword-Anreicherung und Embeddings mit echten Modellen sowie Speichern und Abrufen der Experimentvarianten unter ihren konfigurierten Set-IDs. Es gab keine fehlgeschlagenen oder übersprungenen Tests.
+
+### Reranking-Vertrag, Modellkennungen und Importdiagnose präzisiert
+
+Der Reranker bewertet auch leere Dokumenttexte. RAG prüft die von Reranking und Generierung gemeldeten Modellkennungen. Importfehler enthalten die Request-ID des betroffenen HTTP-Aufrufs. Die Bausteinsicht definiert Leerraum über Unicode-Codepunkte.
+
+406 Unit-Tests waren erfolgreich. Im isolierten Podman-Test bestand der gemischte Reranking-Fall mit echtem Modell sowie der Import-Integrationstest ohne Ollama. Zwei Importvarianten mit Ollama waren in diesem Lauf deaktiviert. Ein separater Podman-Lauf mit lokalem Ollama bestand den CLI- und den Rom-Ende-zu-Ende-Fall. Die 29 dokumentierten Leerraumzeichen stimmen mit Python und dem SQL-Constraint überein. Fehlerhafte Modellkennungen und Importfehler mit Request-ID wurden an den regulären Einstiegen mit Testdoubles geprüft.
+
 ## 2026-12-13
 
 ### API-Logs und Endpunktstatistik in eigene Grafana-Dashboards gelegt
