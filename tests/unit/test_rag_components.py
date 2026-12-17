@@ -374,7 +374,7 @@ def test_process_reranks_and_preserves_original_results(monkeypatch, selected):
 def test_transport_retries_are_bounded(monkeypatch, stage, attempts):
     post = Mock(side_effect=requests.Timeout())
     monkeypatch.setattr("requests.post", post)
-    with pytest.raises(transport.ProviderUnavailable):
+    with pytest.raises(transport.ProviderTimeout):
         transport.upstream_post('url', {}, stage)
     assert post.call_count == attempts
 

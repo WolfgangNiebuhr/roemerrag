@@ -337,7 +337,7 @@ Bei erfolgreicher GPU-Einrichtung liefert die Prüfung `CUDA verfügbar: True` u
 
 ### Vector-API nach Pod-Neustart
 
-`podman pod start vectorpod` startet die Container, wartet aber nicht auf die Datenbankbereitschaft. Sobald PostgreSQL bereit ist, erholt sich die Vector-API ohne Containerneustart. Solange die Datenbank nicht verfügbar ist, liefern gültige Anfragen HTTP 503 mit Problem Details. Ungültige Requests werden vorher mit HTTP 400 zurückgewiesen. [Zeitlimits und Initialisierungsversuche](docs/8-3-error-handling.md#834-timeouts-und-wiederholungen)
+`podman pod start vectorpod` startet die Container, wartet aber nicht auf die Datenbankbereitschaft. Sobald PostgreSQL bereit ist, erholt sich die Vector-API ohne Containerneustart. Bei einem Datenbankausfall liefern gültige Anfragen an die Datenendpunkte HTTP 503 mit `dependency-unavailable`. Ungültige Requests werden vorher mit HTTP 400 zurückgewiesen. `/actuator/info` liefert die lokalen Informationen auch bei fehlendem Datenbankzugriff. [Zeitlimits und Initialisierungsversuche](docs/8-3-error-handling.md#834-timeouts-und-wiederholungen)
 
 Für die Übernahme von Codeänderungen im laufenden Stack gilt der Ablauf unter [Laufende API-Images aktualisieren](#laufende-api-images-aktualisieren). Ein Containerneustart verwendet weiterhin das Image, aus dem der Container erstellt wurde.
 
@@ -361,7 +361,7 @@ Für `interact.py` und `analyze.py` konfiguriert `RAG_API_BASE_URL` die RAG-Basi
 
 Die RAG-API erreicht den Reranker im gemeinsamen Pod über `RERANKER_URL=http://127.0.0.1:5000/rerank`. Das Standardmodell des Rerankers lässt sich über `RERANK_MODEL` konfigurieren.
 
-Die Konfiguration der Zeitlimits und die Wiederholungsregeln für RAG-API, CLI und Importpipeline stehen im [Fehlerkonzept](docs/8-3-error-handling.md#834-timeouts-und-wiederholungen). Die RAG-API gibt die Request-ID als `X-Request-ID` an aufgerufene Dienste weiter.
+Bei einem endgültigen Timeout eines HTTP-Provideraufrufs liefert die RAG-API HTTP 504 mit `dependency-timeout`. Ein endgültiger Verbindungsfehler ergibt HTTP 503 mit `dependency-unavailable`. Fehlende oder nicht ladbare Modelle, die der Provider als Modellfehler meldet, ergeben HTTP 503 mit `model-unavailable`. Die RAG-API gibt die Request-ID als `X-Request-ID` an aufgerufene Dienste weiter. Die Zeitlimits und Wiederholungsregeln stehen im [Fehlerkonzept](docs/8-3-error-handling.md#834-timeouts-und-wiederholungen).
 
 CLI-Validierung: --metric erlaubt ausschließlich cosine und euclidean (euklidische/L2-Distanz). L2 ist kein akzeptierter Parameterwert. Ungültige Optionen werden einzeln mit Parametername und erlaubten Werten beziehungsweise Grenzen gemeldet; Exitcode 2, ohne Dienstaufruf.
 

@@ -108,16 +108,101 @@ def test_process_correlates_retry_and_final_dependency_failure(monkeypatch, capl
     response = rag.app.test_client().post('/process', json={'query': 'q'},
                                          headers={'X-Request-ID': request_id})
 
-    body = problem(response, 503, 'urn:rag:problem:dependency-unavailable')
+    body = problem(response, 504, 'urn:rag:problem:dependency-timeout')
     assert body['request_id'] == request_id
     assert post.call_count == 2
     assert all(call.kwargs['headers'] == {'X-Request-ID': request_id} for call in post.call_args_list)
     assert [message.split(' duration_ms=')[0] for message in caplog.messages] == [
         'upstream_retry service=rag request_id=ts36-request stage=embedding '
-        'problem_type=dependency-unavailable attempt=1',
+        'problem_type=dependency-timeout attempt=1',
         f'dependency_failure service={rag.app.name} request_id=ts36-request stage=embedding '
-        'problem_type=dependency-unavailable',
+        'problem_type=dependency-timeout',
     ]
+
+
+@pytest.mark.parametrize("stage,path,attempts", [
+    ("embedding", "/process", 2),
+    ("embedding", "/evaluate/retrieve", 2),
+    ("retrieval", "/process", 2),
+    ("retrieval", "/evaluate/retrieve", 2),
+    ("reranking", "/process", 2),
+    ("reranking", "/evaluate/rerank", 2),
+    ("generation", "/process", 1),
+    ("generation", "/evaluate/generate", 1),
+])
+def test_rag_http_upstream_timeout(monkeypatch, stage, path, attempts):
+    vector = [1.0] + [0.0] * 1023
+    hit = {"chunk_id": "c", "chunktext": "Text", "distance": 0.0,
+           "embedding_set_id": "test-set"}
+    monkeypatch.setattr("rag.embedding.resolve_ollama_base_url", lambda: "http://ollama")
+    monkeypatch.setattr("rag.generation.resolve_ollama_base_url", lambda: "http://ollama")
+    monkeypatch.setattr("rag.transport.time.sleep", Mock())
+    replies = {
+        "embed": ("embedding", {"embeddings": [vector]}),
+        "search": ("retrieval", [hit]),
+        "rerank": ("reranking", {"model": "ranker", "ranked_documents": [
+            {"original_index": 0, "score": 1.0},
+        ]}),
+        "generate": ("generation", {}),
+    }
+
+    def send(url, **kwargs):
+        operation, payload = replies[url.rsplit("/", 1)[-1]]
+        if operation == stage:
+            raise requests.ReadTimeout("private timeout details")
+        return Mock(status_code=200, json=Mock(return_value=payload))
+
+    post = Mock(side_effect=send)
+    monkeypatch.setattr("requests.post", post)
+    response = rag.app.test_client().post(path, headers={"X-Request-ID": "timeout-case"}, json={
+        "query": "q", "embedding_set_id": "test-set", "results": [hit], "top_k": 1, "reranker": "ranker",
+    })
+
+    body = problem(response, 504, "urn:rag:problem:dependency-timeout")
+    assert body["stage"] == stage
+    assert body["request_id"] == response.headers["X-Request-ID"] == "timeout-case"
+    assert body["retryable"] is (stage != "generation")
+    assert "private timeout details" not in response.text
+    assert sum(replies[call.args[0].rsplit("/", 1)[-1]][0] == stage
+               for call in post.call_args_list) == attempts
+
+
+@pytest.mark.parametrize("path,payload,status,upstream_type,upstream_id,expected_type", [
+    ("/evaluate/retrieve", {}, 404, None, None, "model-unavailable"),
+    ("/evaluate/retrieve", {}, 404, None, "route-response", "dependency-unavailable"),
+    ("/evaluate/retrieve", {"vector": [1.0] + [0.0] * 1023}, 503,
+     "dependency-unavailable", "vector-response", "dependency-unavailable"),
+    ("/evaluate/rerank", {"top_k": 1}, 503, "model-unavailable", "ranker-response", "model-unavailable"),
+    ("/evaluate/generate", {}, 404, None, "ollama-response", "model-unavailable"),
+])
+def test_rag_logs_safe_upstream_failure_metadata(
+    monkeypatch, caplog, path, payload, status, upstream_type, upstream_id, expected_type,
+):
+    monkeypatch.setattr("rag.embedding.resolve_ollama_base_url", lambda: "http://ollama")
+    monkeypatch.setattr("rag.generation.resolve_ollama_base_url", lambda: "http://ollama")
+    body = {"detail": "private provider detail"}
+    if status == 404 and expected_type == "model-unavailable":
+        body["error"] = "model 'private-provider-model' not found, try pulling it first"
+    if upstream_type:
+        body["type"] = f"urn:rag:problem:{upstream_type}"
+    post = Mock(return_value=Mock(status_code=status, json=Mock(return_value=body),
+                                  headers={"X-Request-ID": upstream_id} if upstream_id else {}))
+    monkeypatch.setattr("requests.post", post)
+
+    response = rag.app.test_client().post(path, headers={"X-Request-ID": "client-request"}, json={
+        "query": "q", "results": [{"chunk_id": "c", "chunktext": "Text"}], **payload,
+    })
+
+    assert problem(response, 503, f"urn:rag:problem:{expected_type}")["request_id"] == "client-request"
+    fields, = [record.api_fields for record in caplog.records
+               if getattr(record, "api_fields", {}).get("event") == "dependency_failure"]
+    assert fields["upstream_status"] == status
+    assert fields.get("upstream_request_id") == upstream_id
+    assert fields.get("upstream_problem_type") == body.get("type")
+    diagnostics = response.text + caplog.text + str(fields)
+    assert "private provider detail" not in diagnostics
+    assert "private-provider-model" not in diagnostics
+    post.assert_called_once()
 
 
 @pytest.mark.parametrize("path", ["/vectors", "/search", "/evaluate/retrieve"])

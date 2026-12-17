@@ -8,6 +8,7 @@ from werkzeug.exceptions import HTTPException
 from rag_common.api_logging import logger
 
 TYPES = {
+    'dependency-timeout': (504, 'Zeitlimit einer Abhängigkeit überschritten'),
     'upstream-invalid-response': (502, 'Invalid upstream response'),
     'invalid-request': (400, 'Ungültige Anfrage'),
     'not-found': (404, 'Ressource nicht gefunden'),
@@ -67,19 +68,19 @@ def boolean_field(data, key, *, query_parameter=False):
     invalid_request(key + " muss ein boolescher Wert sein.", key, query_parameter=query_parameter)
 
 
-def _render_problem(type_uri, status, title, detail, extensions):
+def _render_problem(type_uri, status, title, detail, extensions, *, retryable=False):
     response = jsonify(type=type_uri, title=title, status=status, detail=detail,
                        instance='urn:uuid:' + str(uuid4()), request_id=g.request_id,
-                       stage=g.stage, retryable=False, **extensions)
+                       stage=g.stage, retryable=retryable, **extensions)
     response.status_code = status
     response.content_type = 'application/problem+json'
     return response
 
 
-def problem_response(kind, detail, *, log_fields=None, **extensions):
+def problem_response(kind, detail, *, log_fields=None, retryable=False, **extensions):
     status, title = TYPES[kind]
     g.problem_type = kind
-    if kind in ('dependency-unavailable', 'upstream-invalid-response'):
+    if kind in ('dependency-unavailable', 'dependency-timeout', 'model-unavailable', 'upstream-invalid-response'):
         logger.warning(
             'dependency_failure service=%s request_id=%s stage=%s problem_type=%s duration_ms=%.3f',
             current_app.name, g.request_id, g.stage, kind,
@@ -87,7 +88,7 @@ def problem_response(kind, detail, *, log_fields=None, **extensions):
             extra={"api_fields": {"event": "dependency_failure", "problem_type": kind,
                                   **(log_fields or {})}},
         )
-    return _render_problem('urn:rag:problem:' + kind, status, title, detail, extensions)
+    return _render_problem('urn:rag:problem:' + kind, status, title, detail, extensions, retryable=retryable)
 
 
 def install(app, *, default_stage):

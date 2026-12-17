@@ -8,7 +8,7 @@ from rag_common.vector_contract import VECTOR_DIMENSIONS, embedding_norm
 
 from .embedding_config import EMBEDDING_MODEL as EMBEDDING_MODEL_NAME
 from .ollama_endpoint import resolve_ollama_base_url
-from .transport import InvalidProviderResponse, ProviderUnavailable, upstream_post
+from .transport import InvalidProviderResponse, provider_failure, upstream_post
 
 
 def generate_embedding(query, with_metrics=False, *, post=upstream_post):
@@ -37,7 +37,7 @@ def generate_embedding(query, with_metrics=False, *, post=upstream_post):
             return normalized
         except (ValueError, TypeError, AttributeError, OverflowError) as exc:
             raise InvalidProviderResponse("Embedding returned an invalid vector.") from exc
-    raise ProviderUnavailable("Embedding is unavailable.")
+    raise provider_failure(response, "Embedding is unavailable.", ollama=True)
 
 
 @traced_step("rag.embedding", lambda result: {"rag.embedding.available": result[0] is not None})

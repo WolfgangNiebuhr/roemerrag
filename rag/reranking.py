@@ -2,7 +2,7 @@ import math
 import os
 import time
 
-from .transport import InvalidProviderResponse, ProviderUnavailable, upstream_post
+from .transport import InvalidProviderResponse, provider_failure, upstream_post
 from rag_common.monitoring import traced_step
 
 RERANKER_URL = os.getenv("RERANKER_URL", "http://host.containers.internal:5000/rerank")
@@ -14,10 +14,8 @@ def rerank_results(query, results, model, top_k, with_scores=False, *, post=upst
     response = post(RERANKER_URL, {
         "model": model, "query": query,
         "documents": [row["chunktext"] for row in results]}, "reranking")
-    if response.status_code == 502:
-        raise InvalidProviderResponse("Reranker rejected an invalid upstream response.")
     if response.status_code != 200:
-        raise ProviderUnavailable("Reranking is unavailable.")
+        raise provider_failure(response, "Reranking is unavailable.", reranker=True)
     try:
         body = response.json()
         reported_model = body["model"]

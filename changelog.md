@@ -18,6 +18,22 @@ Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge fo
 
 ## 2026-12-16
 
+### Korrigierten Fehlervertrag in vectorpod ausgerollt
+
+Release `2026-12-16T16-37-53.127Z` läuft mit RAG-API `9158d564b7f0`, Vector-API `60e2cb7c3adf` und Reranker `f2ae129a4bcb`. In zwei isolierten Läufen brach der CLI-Ende-zu-Ende-Fall unmittelbar nach dem Neustart des Test-Vector-Containers ab. Der vollständige Wiederholungslauf mit denselben Image-IDs und dem Neustarttest am Ende bestand mit 27 Tests. Der Rollout nutzte diese geprüften Images.
+
+Im laufenden Pod waren alle drei Dienste bereit. Eine RAG-Anfrage lieferte eine Antwort mit zwei ausgewählten Chunks. Eine ungültige Vector-Suche lieferte HTTP 400. Ein fehlendes Ollama-Modell lieferte HTTP 503 mit `model-unavailable`. Das korrelierte RAG-Log enthielt den Upstream-Status 404. Isolierte Container mit denselben Image-IDs bestätigten HTTP 504 nach zwei Retrieval-Timeouts, HTTP 503 beim Verbindungsfehler sowie den Vector-Vertrag bei nicht erreichbarer Datenbank einschließlich HTTP 200 für `/actuator/info`.
+
+PostgreSQL behielt Container-ID, Startzeit und Volume `pgvector-data`. Die fünf Set-Zählungen und der Prüfabdruck aller 21.616 gespeicherten Zeilen stimmten vor und nach dem Rollout überein.
+
+### Fehlervertrag der RAG- und Vector-API umgesetzt
+
+Die RAG-API meldet endgültige HTTP-Provider-Timeouts als 504 und unterscheidet fehlende Modelle von allgemeinen Dienstausfällen. Das strukturierte Fehlerereignis erfasst den Upstream-HTTP-Status, eine gültige bestätigte Request-ID und den verfügbaren Problemtyp. Die Vector-API meldet Verbindungsverluste während SQL-Ausführung und Commit als 503. Bei fehlendem Vektorschema liefert `/actuator/info` die verfügbaren lokalen Informationen.
+
+420 Unit-Tests waren erfolgreich. Der isolierte Vector-Test bestätigte den Info- und Health-Vertrag vor und nach Wiederherstellung des Schemas. Der isolierte RAG-Container meldete ein fehlendes Antwortmodell am lokalen Ollama mit HTTP 503 und `model-unavailable`. Alle drei separat ausgeführten Monitoring-Prüfungen bestanden. Sie belegten HTTP 504, zwei korrelierte Timeout-Versuche im Tempo-Trace, die Darstellung je Versuch in Grafana und die Bereinigung von Provider-Fehlern. Die HTTP-Upstreams des Monitoring-Tests waren kontrollierte Testdienste.
+
+Der vollständige Podman-Lauf mit RAG, Reranker und lokalem Ollama bestand mit 26 Tests. Der zusätzlich aufgenommene Modellfehlerfall bestand im separaten Lauf.
+
 ### Testregeln in AGENTS.md verlinkt
 
 Der Abschnitt Tests verweist auf die Regeln zu Testimporten, Testdoubles und Monkeypatch-Zielen. Linkziel und Diff wurden geprüft. Laufzeittests entfielen.

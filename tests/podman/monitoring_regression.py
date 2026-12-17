@@ -192,7 +192,7 @@ def ask(instrumented_api, variant):
 def timeout_trace(instrumented_api):
     _, name = instrumented_api
     start_ms = int(time.time()) * 1_000
-    assert ask(instrumented_api, "slow").status_code == 503
+    assert ask(instrumented_api, "slow").status_code == 504
     end_ms = (int(time.time()) + 1) * 1_000
     spans = trace_spans(f"{name}-slow", expected_search_spans=2)
     return start_ms, end_ms, spans

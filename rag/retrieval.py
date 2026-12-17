@@ -6,7 +6,7 @@ from rag_common.rag_results import usable_hits, validate_results
 from rag_common.vector_contract import VectorInputError, parse_vector
 
 from .embedding import compare_embeddings
-from .transport import InvalidProviderResponse, ProviderUnavailable, upstream_post
+from .transport import InvalidProviderResponse, provider_failure, upstream_post
 
 VECTOR_API_URL = os.environ.get("VECTOR_API_URL", "http://host.containers.internal:5500/search")
 NUM_RESULTS = 5
@@ -25,7 +25,7 @@ def retrieve_hits(embedding, embedding_set_id, metric, num_results, *, include_v
         payload["include_vector"] = True
     response = post(VECTOR_API_URL, payload, "retrieval")
     if response.status_code != 200:
-        raise ProviderUnavailable("Retrieval is unavailable.")
+        raise provider_failure(response, "Retrieval is unavailable.")
     try:
         results = response.json()
     except ValueError as error:

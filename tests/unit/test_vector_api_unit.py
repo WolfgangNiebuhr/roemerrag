@@ -10,13 +10,17 @@ import pytest
 
 @pytest.fixture
 def vector_module(monkeypatch):
-    class OperationalError(Exception):
+    class DatabaseError(Exception):
+        pgcode = None
+
+    class OperationalError(DatabaseError):
         pass
 
     def no_database_pool(**kwargs):
         raise OperationalError("unit test has no database")
 
     psycopg2_stub = types.ModuleType("psycopg2")
+    psycopg2_stub.Error = DatabaseError
     psycopg2_stub.OperationalError = OperationalError
     psycopg2_stub.pool = types.SimpleNamespace(ThreadedConnectionPool=no_database_pool)
     monkeypatch.setitem(sys.modules, "psycopg2", psycopg2_stub)
@@ -46,6 +50,54 @@ def database(monkeypatch, vector_module):
     pool.getconn.return_value = connection
     monkeypatch.setitem(vars(vector_module.vector_business), "db_pool", pool)
     return vector_module, pool, connection, cursor
+
+
+@pytest.mark.parametrize("method,path,payload", [
+    ("GET", "/chunks", None),
+    ("GET", "/chunks/rome-1", None),
+    ("GET", "/find", None),
+    ("POST", "/search", {"vector": [1.0] * 1024}),
+    ("POST", "/vectors", {"chunk_id": "rome-1", "chunktext": "Rome", "vector": [1.0] * 1024}),
+    ("DELETE", "/chunks", {"document_id": "rome", "from": 1}),
+])
+@pytest.mark.parametrize("failure_point", ["execute", "commit"])
+def test_vector_database_connection_loss_returns_503(database, method, path, payload, failure_point):
+    module, pool, connection, cursor = database
+    cursor.fetchone.return_value = (1,)
+    target = cursor.execute if failure_point == "execute" else connection.commit
+    target.side_effect = module.vector_business.OperationalError("private database details")
+    if method == "GET":
+        response = module.app.test_client().open(path, method=method, query_string={"embedding_set_id": "set",
+                                                                                   "query": "Rome"})
+    else:
+        response = module.app.test_client().open(path, method=method, json={**payload, "embedding_set_id": "set"})
+
+    assert response.status_code == 503
+    assert response.json["type"] == "urn:rag:problem:dependency-unavailable"
+    assert "private database details" not in response.text
+    target.assert_called_once()
+    connection.rollback.assert_called_once()
+    pool.putconn.assert_called_once_with(connection, close=True)
+
+
+def test_vector_info_omits_sets_until_schema_exists(database):
+    module, _, connection, cursor = database
+    error = module.vector_business.psycopg2.Error("missing vectors")
+    error.pgcode = "42P01"
+    cursor.execute.side_effect = error
+    client = module.app.test_client()
+
+    response = client.get("/actuator/info")
+
+    assert response.status_code == 200
+    assert response.json["database"] == {"poolInitialized": True}
+    assert "embeddingSetIds" not in response.json
+    connection.rollback.assert_called_once()
+    assert client.get("/actuator/health").status_code == 503
+    cursor.execute.side_effect = None
+    cursor.fetchall.return_value = [("set",)]
+    assert client.get("/actuator/info").json["embeddingSetIds"] == ["set"]
+    assert client.get("/actuator/health").status_code == 200
 
 
 def test_count_chunks_uses_embedding_filter_and_returns_count(database):

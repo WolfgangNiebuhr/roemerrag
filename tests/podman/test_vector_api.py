@@ -230,6 +230,28 @@ app.vector_business.db_pool.closeall()
 
 
 @pytest.mark.podman
+def test_vector_info_while_schema_is_unavailable(podman_stack, vector_url):
+    import subprocess
+
+    def sql(statement):
+        subprocess.run(["podman", "exec", f"rag-test-db-{podman_stack['id']}",
+                        "psql", "-U", "admin", "-d", "vector_db", "-v", "ON_ERROR_STOP=1",
+                        "-c", statement], check=True, capture_output=True, text=True, timeout=30)
+
+    sql("ALTER TABLE vectors RENAME TO vectors_schema_check")
+    try:
+        info = request(vector_url, "/actuator/info")
+        assert info["database"] == {"poolInitialized": True}
+        assert "embeddingSetIds" not in info
+        assert request(vector_url, "/actuator/health", expected=503) == {"status": "DOWN"}
+    finally:
+        sql("ALTER TABLE vectors_schema_check RENAME TO vectors")
+
+    assert request(vector_url, "/actuator/health") == {"status": "UP"}
+    assert "embeddingSetIds" in request(vector_url, "/actuator/info")
+
+
+@pytest.mark.podman
 def test_database_recovery_preserves_data_after_container_recreation(podman_stack):
     import subprocess
     import time

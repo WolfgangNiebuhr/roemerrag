@@ -19,6 +19,19 @@ def test_rag_api_rejects_empty_query(rag_url):
 
 @pytest.mark.rag
 @pytest.mark.podman
+@pytest.mark.ollama
+def test_missing_ollama_answer_model_is_reported(rag_url, test_id, e2e_ollama_url):
+    model = f"missing-answer-model-{test_id}"
+    result = request(rag_url, "/evaluate/generate", "POST", {
+        "query": "q", "results": [{"chunk_id": "c", "chunktext": "Kontext"}], "answer_model": model,
+    }, expected=503)
+    assert result["type"] == "urn:rag:problem:model-unavailable"
+    assert result["stage"] == "generation"
+    assert model not in result["detail"]
+
+
+@pytest.mark.rag
+@pytest.mark.podman
 def test_retrieval_diagnostics_for_stored_vector(rag_url, vector_url, test_id):
     variant = "diagnostics-" + test_id
     chunk_id = f"{variant}-1"

@@ -63,7 +63,11 @@ def database_info():
             with conn.cursor() as cur:
                 cur.execute("SELECT DISTINCT embedding_set_id FROM vectors ORDER BY embedding_set_id")
                 embedding_set_ids = [row[0] for row in cur.fetchall()]
-    except (DatabaseUnavailable, OperationalError):
+    except DatabaseUnavailable:
+        return {"database": {"poolInitialized": db_pool is not None}}
+    except psycopg2.Error as error:
+        if error.pgcode not in ("42P01", "42703"):
+            raise
         return {"database": {"poolInitialized": db_pool is not None}}
     return {
         "database": {"poolInitialized": db_pool is not None},
@@ -95,6 +99,7 @@ def transaction():
             discard = True
         if isinstance(exc, psycopg2.OperationalError):
             discard = True
+            raise DatabaseUnavailable("Database operation is unavailable.") from exc
         raise
     finally:
         try:

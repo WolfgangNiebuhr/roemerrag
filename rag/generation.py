@@ -5,7 +5,7 @@ from rag_common.rag_results import generation_metrics, usable_hits
 
 from .embedding_config import ANSWER_MODEL as ANSWER_MODEL_NAME
 from .ollama_endpoint import resolve_ollama_base_url
-from .transport import InvalidProviderResponse, ProviderUnavailable, upstream_post
+from .transport import InvalidProviderResponse, provider_failure, upstream_post
 
 
 @traced_step("rag.generation")
@@ -23,7 +23,7 @@ def generate_answer(context, question, model=None, system_prompt=None, user_prom
     }
     response = post(resolve_ollama_base_url() + "/api/generate", payload, "generation")
     if response.status_code != 200:
-        raise ProviderUnavailable("Generation is unavailable.")
+        raise provider_failure(response, "Generation is unavailable.", ollama=True)
 
     try:
         data = response.json()

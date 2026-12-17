@@ -117,6 +117,8 @@ Die automatische Ollama-Ermittlung in der RAG-API verwendet ein festes Socket-Ze
 
 Die RAG-API wiederholt Embedding, Retrieval und Reranking bei einem Verbindungsfehler oder Timeout höchstens einmal nach 100 Millisekunden plus bis zu 100 Millisekunden Zufallsanteil. Für HTTP-Fehler und Generierung ist keine automatische Wiederholung vorgesehen. Ollama kann nach einem Timeout weiter generieren. Die CLI und die Importpipeline wiederholen ihre HTTP-Aufrufe nicht automatisch. Auch die Vector-API wiederholt Schreiboperationen nicht automatisch. Ein Timeout beim Schreiben lässt den Ausgang der Operation offen.
 
+Für den Status der RAG-API ist der letzte HTTP-Aufrufversuch maßgeblich. Läuft er in ein Timeout, antwortet die API mit HTTP 504 und `dependency-timeout`. Scheitert der Verbindungsaufbau, antwortet sie mit HTTP 503 und `dependency-unavailable`. Beim Generierungs-Timeout bleibt `retryable` auf `false`.
+
 Nach einer fehlgeschlagenen Poolinitialisierung der Vector-API kann eine spätere gültige Anfrage einen neuen Initialisierungsversuch auslösen. Parallele Anfragen warten dabei nicht auf einen laufenden Initialisierungsversuch.
 
 Automatische Wiederholungen liegen beim zuständigen Adapter und sind auf vorübergehende Ursachen sowie sicher wiederholbare Operationen begrenzt. Schreibwiederholungen setzen gesicherte Idempotenz voraus. Ungültige Requests, Verstöße gegen Schnittstellenvorgaben und Programmfehler werden nicht automatisch wiederholt. Ein begründetes `Retry-After` kann bei HTTP 503 mitgegeben werden.

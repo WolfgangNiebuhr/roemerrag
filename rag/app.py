@@ -33,7 +33,8 @@ install_actuator(app, info=lambda: {"configuredModels": {
 
 @app.errorhandler(transport.ProviderUnavailable)
 def provider_unavailable(error):
-    return problem_response("dependency-unavailable", str(error))
+    return problem_response(error.kind, str(error), log_fields=getattr(error, "log_fields", None),
+                            retryable=isinstance(error, transport.ProviderTimeout) and g.stage != "generation")
 
 
 @app.errorhandler(OllamaResolutionError)
@@ -47,7 +48,8 @@ def ollama_resolution_failed(error):
 @app.errorhandler(InvalidResults)
 @app.errorhandler(transport.InvalidProviderResponse)
 def invalid_upstream_response(error):
-    return problem_response("upstream-invalid-response", str(error))
+    return problem_response("upstream-invalid-response", str(error),
+                            log_fields=getattr(error, "log_fields", None))
 
 
 def upstream_post(url, payload, stage):
