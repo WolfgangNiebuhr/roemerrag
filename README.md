@@ -355,6 +355,8 @@ python -m pytest -c tests/pytest.ini tests/podman/test_import_pipeline_integrati
 
 ## CLI verwenden: Fehlerbehandlung und Validierung
 
+Bei technischen Fehlern zeigt `interact.py` den von der RAG-API gemeldeten Verarbeitungsschritt in verständlicher Form an, etwa „Quellensuche fehlgeschlagen“ oder „Antworterstellung fehlgeschlagen“. Eine erfolgreich verarbeitete Frage mit fehlendem Quellenbeleg erscheint im normalen Antwortbereich.
+
 Für `interact.py` und `analyze.py` konfiguriert `RAG_API_BASE_URL` die RAG-Basisadresse. Der Standard ist `http://127.0.0.1:5600`. Gib die Adresse ohne Endpunktpfad an. Bei `--query` ergänzt `interact.py` den Pfad `/process`. Die RAG-API orchestriert Ollama, Vector-API und Reranker. Die CLI prüft die Argumente, zeigt die Ergebnisse an und exportiert sie nach `search_results.json`. Exitcode 0 steht für Erfolg einschließlich `no_context`, 1 für Verarbeitungs- oder Exportfehler und 2 für Argumentfehler.
 
 `interact.py` sendet standardmäßig `metric=cosine`, `num_results=5` und `top_k=6`. `--top_k 0` deaktiviert Reranking. `--embedding-set-id`, `--answer-model` und `--reranker` überschreiben die Standards des RAG-Dienstes. Der Export enthält die ursprünglichen nichtleeren Retrievalpassagen. Ein neuer Export ersetzt `search_results.json` erst nach vollständigem Schreiben. Die Ausgabe zeigt ausgewählte Chunks in Kontextreihenfolge. Bei `no_context` erfolgt kein Export.

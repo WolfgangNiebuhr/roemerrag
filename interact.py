@@ -1,6 +1,6 @@
 import sys
 from rag_common.rag_results import validate_results
-from rag_common.cli_http import REQUEST_TIMEOUT, get_json, post_json, rag_api_base_url
+from rag_common.cli_http import ApiRequestError, REQUEST_TIMEOUT, get_json, post_json, rag_api_base_url
 import argparse
 import json
 import os
@@ -183,6 +183,16 @@ def main():
         rate = metrics.get("answer_rate")
         print("Antwort-Rate:", f"{rate:.2f} Token/s" if rate is not None else "nicht verfuegbar")
         return 0
+    except ApiRequestError as exc:
+        step = {
+            "embedding": "Aufbereitung der Frage",
+            "retrieval": "Quellensuche",
+            "reranking": "Sortierung der Suchtreffer",
+            "generation": "Antworterstellung",
+        }.get(exc.stage)
+        prefix = f"{step} fehlgeschlagen. " if step else ""
+        print(f"Fehler: {prefix}{exc}", file=sys.stderr)
+        return 1
     except Exception as exc:
         print(f"Fehler: {exc}", file=sys.stderr)
         return 1

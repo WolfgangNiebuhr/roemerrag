@@ -7,6 +7,12 @@ CONNECT_TIMEOUT = float(os.getenv("RAG_CONNECT_TIMEOUT", "5"))
 REQUEST_TIMEOUT = float(os.getenv("RAG_CLI_TIMEOUT", "1800"))
 
 
+class ApiRequestError(RuntimeError):
+    def __init__(self, message, stage):
+        super().__init__(message)
+        self.stage = stage
+
+
 def rag_api_base_url():
     return os.getenv("RAG_API_BASE_URL", "http://127.0.0.1:5600").rstrip("/")
 
@@ -43,7 +49,8 @@ def _request_json(request, url, operation, timeout, **kwargs):
             for key in ("type", "request_id"):
                 if isinstance(problem.get(key), str):
                     message += f" [{key}: {problem[key]}]"
-        raise RuntimeError(message)
+        stage = problem.get("stage") if isinstance(problem, dict) else None
+        raise ApiRequestError(message, stage if isinstance(stage, str) else None)
     try:
         return response.json()
     except ValueError as error:

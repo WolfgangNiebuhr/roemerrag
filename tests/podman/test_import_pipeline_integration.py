@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -6,6 +7,56 @@ import pytest
 
 from Ingest import chunk, enrich, pipeline
 from common import request
+
+
+@pytest.mark.podman
+@pytest.mark.ollama
+@pytest.mark.parametrize("interrupt", [False, True], ids=["complete", "embedding-failure"])
+def test_document_import_outcome_and_searchable_chunks(
+    vector_url, test_id, monkeypatch, tmp_path, capsys, interrupt,
+):
+    set_id = f"imp01-{test_id}-{'partial' if interrupt else 'complete'}"
+    monkeypatch.setenv("IMPORT_VECTOR_URL", vector_url + "/vectors")
+    source = tmp_path / "hannibal.txt"
+    source.write_text("HannibalAlpenzugKarthago", encoding="utf-8")
+    config = tmp_path / "config.json"
+    pipeline.write_json(config, {
+        "format_version": 1, "name": "imp01", "embedding_set_id": set_id,
+        "chunking": {"strategy": "recursive", "parameters": {"size": 8, "overlap": 0}},
+        "embedding": {"model": "snowflake-arctic-embed2"},
+    })
+    output = tmp_path / "import"
+    if interrupt:
+        real_embed = pipeline.embed
+
+        def embed_with_missing_model(text, settings, ollama, timeout):
+            if text == "Karthago":
+                settings = {**settings, "model": f"missing-imp01-{test_id}"}
+            return real_embed(text, settings, ollama, timeout)
+
+        monkeypatch.setattr("Ingest.pipeline.embed", embed_with_missing_model)
+
+    exit_code = pipeline.main([
+        "--file", str(source), "--config", str(config), "--output-dir", str(output),
+    ])
+    assert exit_code == (1 if interrupt else 0)
+    if interrupt:
+        assert "Import failed in embedding at chunk 3" in capsys.readouterr().err
+
+    artifact = pipeline.read_json(output / "chunks.json")
+    assert artifact["source"] == str(source.resolve())
+    assert artifact["source_version"] == hashlib.sha256(source.read_bytes()).hexdigest()
+    expected_ids = ["hannibal-1", "hannibal-2", "hannibal-3"]
+    assert [row["chunk_id"] for row in artifact["chunks"]] == expected_ids
+    expected_count = 2 if interrupt else 3
+    assert request(vector_url, f"/chunks?embedding_set_id={set_id}")["chunks"] == expected_count
+    hits = request(vector_url, "/search", "POST", {
+        "vector": [1.0] + [0.0] * 1023, "embedding_set_id": set_id,
+        "metric": "euclidean", "num_results": 3,
+    })
+    assert {hit["chunk_id"]: hit["chunktext"] for hit in hits} == dict(
+        zip(expected_ids[:expected_count], ["Hannibal", "Alpenzug", "Karthago"][:expected_count])
+    )
 
 
 @pytest.mark.podman

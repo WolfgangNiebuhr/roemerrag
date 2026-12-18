@@ -18,6 +18,30 @@ Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge fo
 
 ## 2026-12-18
 
+### Diagnose und Vergleich auf Chunk-IDs eingegrenzt
+
+EVAL-02 und EVAL-06 verwenden die IDs der Retrieval-Treffer und der für die Generierung ausgewählten Chunks. Der isolierte Podman-Vergleich mit zwei und drei Treffern bestätigte die bestehenden Ausgabefelder, die Übergabe-IDs und die vier Zeitwerte. Der Wortlaut eventuell gekürzter Passagen ist kein Abnahmekriterium.
+
+### Verarbeitungsschritt bei technischen Chatfehlern sichtbar gemacht
+
+`interact.py` benennt den von der RAG-API gemeldeten Verarbeitungsschritt bei technischen Fehlern verständlich. Der isolierte Podman-Test prüfte den regulären CLI-Einstieg mit gestoppter Test-Vector-API, fehlendem Antwortmodell und einer erfolgreich verarbeiteten Hannibal-Frage ohne Quellenbeleg zur Truppenstärke. Alle 420 Unit-Tests waren erfolgreich.
+
+### IMP-02 mit zwei Embedding-Modellen geprüft
+
+Ein isolierter Podman-Lauf importierte denselben Hannibal-Text mit `snowflake-arctic-embed2` und `bge-m3`. Für beide Varianten bestätigte `/evaluate/retrieve` den passenden übergebenen Fragevektor mit 1.024 Dimensionen und lieferte den erwarteten Chunk aus dem jeweils gewählten Bestand. Die Testdaten lagen ausschließlich im eigenen Podman-Testbestand.
+
+### Parallele Importvarianten und gezielte Suche für IMP-02 geprüft
+
+Zwei isolierte Podman-Integrationstests mit echter Keyword-Anreicherung und echten Embeddings waren erfolgreich. Dieselbe Quelldatei wurde in drei Varianten importiert und im jeweils gewählten Bestand durchsucht. Der Quellcodeabgleich bestätigte die Auflösung wirksamer Standardparameter sowie die Ablage von Chunking und Anreicherung in Importartefakten. Die Zuordnung von Embedding-Konfiguration und Bestand erfolgt manuell. Ein Vergleich zweier Embedding-Modelle wurde nicht ausgeführt.
+
+### Einzelimport und Importabbruch für IMP-01 geprüft
+
+Zwei isolierte Podman-Prüfungen mit Ollama und der Vector-API bestätigten den vollständigen Dokumentimport mit drei durchsuchbaren Chunks sowie einen Embedding-Abbruch bei Chunk 3 mit zwei weiterhin durchsuchbaren Chunks. Die Fehlerphase und die Quellversion waren nachvollziehbar. Im ersten Prüflauf wich der tatsächliche Chunk-Zuschnitt von den erwarteten Testdaten ab. Der Wiederholungslauf verwendete drei eindeutig zugeschnittene Testchunks und bestand in beiden Fällen.
+
+### IMP-01 auf den einzelnen Dokumentimport eingegrenzt
+
+IMP-01 beschreibt das Importergebnis, die Fehlerphase und die bei einem Abbruch weiterhin abfragbaren Chunks eines Dokuments. Die experimentierende Person verantwortet die Dokumentbasis ihres Vergleichs.
+
 ### Versuchsläufe im Grafana-Dashboard API-Logs ergänzt
 
 Das provisionierte Panel zeigt die Treffergrenze und den Ergebnisstatus. Bei Fehlern gibt es zusätzlich Verarbeitungsschritt und Problemtyp aus. Die aus dem Grafana-Container gelesene Panel-Abfrage lieferte über Loki die drei erwarteten formatierten Zeilen des EVAL-08-Live-Tests.

@@ -16,6 +16,95 @@ from Ingest import pipeline
 
 @pytest.mark.podman
 @pytest.mark.rag
+@pytest.mark.reranker
+@pytest.mark.ollama
+def test_full_pipeline_exposes_retrieved_and_forwarded_chunk_ids(
+    vector_url, rag_url, test_id, e2e_ollama_url,
+):
+    set_id = f"eval06-{test_id}"
+    query = "Wer überquerte mit seinem Heer die Alpen?"
+    vector = request(rag_url, "/evaluate/retrieve", "POST", {
+        "query": query, "embedding_set_id": set_id, "include_query_vector": True,
+    })["vector"]
+    texts = (
+        "Die Römer bauten Straßen in Italien.",
+        "Karthago lag am Mittelmeer.",
+        "Hannibal überquerte mit seinem Heer die Alpen.",
+    )
+    ids = [f"{set_id}-{index}" for index in range(1, 4)]
+    for index, (chunk_id, text) in enumerate(zip(ids, texts)):
+        request(vector_url, "/vectors", "POST", {
+            "embedding_set_id": set_id, "chunk_id": chunk_id, "chunktext": text,
+            "vector": [value * (index + 1) for value in vector],
+        }, expected=201)
+
+    for count in (2, 3):
+        result = request(rag_url, "/process", "POST", {
+            "query": query, "embedding_set_id": set_id, "metric": "euclidean",
+            "num_results": count, "top_k": 2, "answer_model": "phi3:mini",
+        }, timeout=180)
+        assert [hit["chunk_id"] for hit in result["retrieved_results"]] == ids[:count]
+        selected_ids = [hit["chunk_id"] for hit in result["selected_results"]]
+        assert result["chunks"] == selected_ids
+        assert len(selected_ids) == 2 and set(selected_ids) <= set(ids[:count])
+        assert result["status"] == "ok" and result["response"].strip()
+        timings = result["timings"]
+        assert timings["pipeline_duration"] >= sum(
+            timings[key] for key in ("retrieval_duration", "reranking_duration", "generation_duration")
+        )
+
+
+@pytest.mark.podman
+@pytest.mark.rag
+@pytest.mark.ollama
+def test_interact_distinguishes_provider_failures_from_source_gap(
+    vector_url, rag_url, test_id, e2e_ollama_url, tmp_path,
+):
+    root = Path(__file__).resolve().parents[2]
+    set_id = f"chat03-{test_id}"
+    chunk_id = f"{set_id}-1"
+    query = "Wie viele Soldaten hatte Hannibal bei der Alpenüberquerung dabei?"
+    source = "Hannibal überquerte mit seinem Heer die Alpen."
+    request(vector_url, "/vectors", "POST", {
+        "embedding_set_id": set_id, "chunk_id": chunk_id, "chunktext": source,
+        "vector": [1.0] + [0.0] * 1023,
+    }, expected=201)
+    env = {**os.environ, "RAG_API_BASE_URL": rag_url, "PYTHONIOENCODING": "utf-8"}
+
+    def ask(model):
+        return subprocess.run(
+            [sys.executable, str(root / "interact.py"), "--query", query,
+             "--embedding-set-id", set_id, "--top_k", "0", "--answer-model", model],
+            cwd=tmp_path, env=env, encoding="utf-8", capture_output=True, timeout=180,
+        )
+
+    gap = ask("phi3:mini")
+    assert gap.returncode == 0 and not gap.stderr, gap
+    assert chunk_id in gap.stdout
+    answer = gap.stdout.split("\nAntwort:\n", 1)[1].split("\n\nRAG-Pipeline", 1)[0].casefold()
+    assert not any(character.isdigit() for character in answer), answer
+    assert "nicht" in answer or "keine" in answer, answer
+
+    generation = ask(f"missing-chat03-{test_id}")
+    assert generation.returncode == 1, generation
+    assert "Antworterstellung fehlgeschlagen" in generation.stderr
+    assert "model-unavailable" in generation.stderr
+    assert source not in generation.stderr and not generation.stdout
+
+    vector_container = f"rag-test-vector-{test_id}"
+    subprocess.run(["podman", "stop", vector_container], check=True)
+    try:
+        retrieval = ask("phi3:mini")
+        assert retrieval.returncode == 1, retrieval
+        assert "Quellensuche fehlgeschlagen" in retrieval.stderr
+        assert "dependency-unavailable" in retrieval.stderr
+        assert source not in retrieval.stderr and not retrieval.stdout
+    finally:
+        subprocess.run(["podman", "start", vector_container], check=True)
+
+
+@pytest.mark.podman
+@pytest.mark.rag
 @pytest.mark.ollama
 def test_process_completion_log_distinguishes_trial_variants(
     podman_stack, vector_url, rag_url, test_id, e2e_ollama_url,
