@@ -18,6 +18,10 @@ Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge fo
 
 ## 2026-12-18
 
+### Fachliche Anforderungen in Einzeldateien aufgeteilt
+
+Jede Anforderungs-ID hat eine eigene Markdown-Datei im Verzeichnis `requirements`. Die bisherige Datei enthält die Übersicht, die Vorlage und die übergreifenden Regeln.
+
 ### Diagnose und Vergleich auf Chunk-IDs eingegrenzt
 
 EVAL-02 und EVAL-06 verwenden die IDs der Retrieval-Treffer und der für die Generierung ausgewählten Chunks. Der isolierte Podman-Vergleich mit zwei und drei Treffern bestätigte die bestehenden Ausgabefelder, die Übergabe-IDs und die vier Zeitwerte. Der Wortlaut eventuell gekürzter Passagen ist kein Abnahmekriterium.
