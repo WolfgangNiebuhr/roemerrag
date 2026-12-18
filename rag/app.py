@@ -152,6 +152,12 @@ def evaluate_retrieve():
             except VectorInputError as error:
                 invalid_request(str(error), error.field)
         embedding_set, metric, count = parse_retrieval_options(data)
+    g.trial_variant = {
+        "embedding_set_id": embedding_set, "metric": metric, "num_results": count,
+        "embedding_model": embedding.EMBEDDING_MODEL_NAME if supplied_vector is None else None,
+        "include_distances": include_distances, "include_query_vector": include_query_vector,
+        "compare_reference": reference_text is not None,
+    }
     results, query_vector, embedding_metrics, timings = run_retrieval(
         data["query"], embedding_set, metric, count, supplied_vector=supplied_vector,
         include_vector=include_distances, with_metrics=True,
@@ -164,6 +170,7 @@ def evaluate_retrieve():
         g.stage = "embedding"
         reference_vector, _ = embedding.embed_query(reference_text, post=upstream_post)
         diagnostics["reference"] = embedding.compare_embeddings(query_vector, reference_vector)
+    g.trial_outcome = "ok" if results else "no_context"
     return jsonify(results=results,
                    embedding_model=embedding.EMBEDDING_MODEL_NAME if supplied_vector is None else None,
                    embedding_set_id=embedding_set, metric=metric,
@@ -179,12 +186,14 @@ def evaluate_rerank():
         data = read_rag_request()
         validate_evaluation_results(data)
         model, top_k = parse_reranking_options(data, default_top_k=5)
+    g.trial_variant = {"reranker": model, "top_k": top_k}
     g.stage = "reranking"
     selected, reranking_info, duration = reranking.select_hits(
         data["query"], data["results"], model, top_k, with_scores=True, post=upstream_post,
     )
+    g.trial_outcome = "ok" if selected else "no_context"
     return jsonify(results=selected, reranker=reranking_info["model"] if reranking_info else model,
-                   status="ok" if selected else "no_context",
+                   status=g.trial_outcome,
                    metrics={"input_count": len(data["results"]), "selected_count": len(selected)},
                    timings={"reranking_duration": duration})
 
@@ -195,7 +204,13 @@ def evaluate_generate():
         data = read_rag_request()
         validate_evaluation_results(data)
         answer_model, prompts = parse_generation_options(data)
+    g.trial_variant = {
+        "answer_model": answer_model,
+        "custom_system_prompt": "system_prompt" in prompts,
+        "custom_user_prompt": "user_prompt" in prompts,
+    }
     generated, duration = run_generation(data["query"], data["results"], answer_model, **prompts)
+    g.trial_outcome = generated["status"]
     return jsonify(response=generated["response"], context=generated["context"], chunks=generated["chunks"],
                    status=generated["status"], metrics=token_metrics(generated["metrics"]),
                    answer_model=generated["answer_model"] or answer_model,
@@ -209,6 +224,11 @@ def process_request():
         embedding_set, metric, count = parse_retrieval_options(data)
         model, top_k = parse_reranking_options(data, default_top_k=0)
         answer_model, _ = parse_generation_options(data, allow_custom_prompts=False)
+    g.trial_variant = {
+        "embedding_set_id": embedding_set, "metric": metric, "num_results": count,
+        "embedding_model": embedding.EMBEDDING_MODEL_NAME,
+        "reranker": model, "top_k": top_k, "answer_model": answer_model,
+    }
     pipeline_started = time.monotonic()
     query = data["query"]
     retrieved, _, _, timings = run_retrieval(query, embedding_set, metric, count)
@@ -218,6 +238,7 @@ def process_request():
     )
     generated, timings["generation_duration"] = run_generation(query, selected, answer_model)
     timings["pipeline_duration"] = time.monotonic() - pipeline_started
+    g.trial_outcome = generated["status"]
     return jsonify(retrieved_results=process_hit_fields(retrieved),
                    selected_results=process_hit_fields(generated["results"]),
                    reranking=reranking_info, timings=timings, chunks=generated["chunks"],

@@ -18,6 +18,22 @@ Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge fo
 
 ## 2026-12-18
 
+### EVAL-08 in der laufenden RAG-API geprüft
+
+Im Pod `vectorpod` verwendet die RAG-API Image `823654e78082`. Die Live-Abschlusslogs zeigten für Treffergrenzen 2 und 3 jeweils HTTP 200 und `ok`. Ein fehlendes Antwortmodell lieferte HTTP 503 mit `error`, `generation` und `model-unavailable`. Die drei Einträge enthielten die wirksame Variante. Die Prüfung fand in den zugeordneten RAG-Logs weder Frage, Quelltext, Chunk-ID noch Antwort. Die provisionierte Abfrage des Grafana-Panels API-Logs lieferte über Loki alle drei Abschlusseinträge mit `variant` und `outcome`. Der angemeldete Browserzugriff wurde wegen HTTP 401 nicht geprüft. Der temporäre Testbestand wurde entfernt. Die Container-IDs und Startzeiten von PostgreSQL, Vector-API und Reranker stimmten vor und nach dem Wechsel überein.
+
+### Einfaches Laufprotokoll für EVAL-08 umgesetzt
+
+Die RAG-API ergänzt nach erfolgreicher Eingabevalidierung ihr bestehendes Abschlussereignis um die wirksame Versuchsvariante und den fachlichen Ergebnisstatus. Der isolierte Podman-Test prüfte zwei erfolgreiche Läufe mit Treffergrenzen 2 und 3 sowie einen Generierungsfehler durch ein fehlendes Modell. In den geprüften Logs erschienen weder Frage noch Quelltext oder Chunk-ID. Alle 420 Unit-Tests waren erfolgreich. Der Testnachweis basiert auf den Containerlogs.
+
+### Vorhandenes Laufprotokoll für EVAL-08 geprüft
+
+Zwei Live-Aufrufe von `/process` mit Treffergrenzen zwei und drei lieferten für einen leeren Bestand jeweils HTTP 200 mit `no_context`. Die Abschlusslogs ließen sich den Anfragen zuordnen, enthielten aber keine Treffergrenze und keinen fachlichen Antwortstatus. Ein Aufruf mit ungültiger Treffergrenze lieferte HTTP 400. Das Abschlusslog zeigte die Phase `validation` und den Problemtyp `invalid-request`.
+
+### Live-Nachweise zu CHAT-01 und CHAT-02 zugeordnet
+
+Die fachlichen Anforderungen verweisen auf die erfolgreichen Live-Aufrufe beim Prompt-Rollout, einschließlich der beiden geprüften Quellenreihenfolgen für CHAT-02.
+
 ### Standardprompt für CHAT-01 und CHAT-02 ausgerollt
 
 Die laufende RAG-API in `vectorpod` verwendet Image `d78045031ed4`. Der Health-Endpunkt meldete `UP`. Sechs Live-Aufrufe über `/process` mit dem Standardmodell `gemma4:e4b` und temporären Hannibal-Beständen erfüllten die fachlichen Kriterien. CHAT-01 wurde für vollständige, teilweise und fehlende Beantwortbarkeit mit Reranking geprüft. CHAT-02 wurde mit kontrollierter Retrieval-Reihenfolge in beiden Richtungen bei deaktiviertem Reranking und zusätzlich mit aktiviertem Reranking geprüft. Der Test verwendete gezielt platzierte Vektoren für die erwartete Trefferreihenfolge. Alle Testbestände wurden anschließend gelöscht und auf Leerstand geprüft. Container-IDs und Startzeiten von PostgreSQL, Vector-API und Reranker stimmten vor und nach dem Wechsel überein.

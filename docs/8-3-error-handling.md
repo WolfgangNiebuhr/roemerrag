@@ -155,6 +155,8 @@ Der HTTP-Eingang übernimmt eine gültige `X-Request-ID` oder erzeugt eine neue 
 
 Strukturierte Logs enthalten Dienst, Request-/Lauf-ID, Fehlerereignis, Verarbeitungsschritt, Problemtyp, Laufzeit und Retryversuch. Stacktraces und Ursachen werden an der verantwortlichen Grenze einmal protokolliert. Zugangsdaten, rohe Upstreamantworten, vollständige Fragen und Dokumenttexte gehören nicht in öffentliche Problemantworten und werden standardmäßig auch nicht geloggt.
 
+Für validierte Aufrufe von `/process` und den drei Evaluationsendpunkten der RAG-API enthält das bestehende Abschlussereignis `http_request` zusätzlich `variant` mit den je Endpunkt wirksamen Versuchseinstellungen und `outcome` mit `ok`, `no_context` oder `error`. Bei einem Abbruch nach der Validierung bleibt die Variante dem Fehlerschritt und dem Problemtyp zugeordnet. Prompts, Treffer, Kontext und Antworten werden für dieses Protokoll nicht gespeichert. Für Validierungsfehler genügt das Abschlussereignis mit dem Fehlerstatus und dem Problemtyp.
+
 Die drei API-Container schreiben ihre Anwendungslogs als JSON-Zeilen auf stderr. Das gemeinsame Format verwendet UTC-Zeitstempel sowie die Dienstnamen `rag-api`, `vector-api` und `reranker`. HTTP-Abschlussereignisse enthalten Methode, Routenvorlage, Status und Dauer. Requestbezogene Ereignisse tragen die Request-ID, Hintergrundereignisse eine ID des Prozesslaufs. Problemtyp und Versuchsnummer werden bei den jeweils relevanten Ereignissen erfasst. Stacktraces enthalten Exception-Klassen und Stackframes ohne freie Exception-Texte. Bei fehlgeschlagener Ollama-Suche enthält `ollama_discovery_failed` die Kandidaten, Versuchsdauern und Probeursachen als Fehlerklasse, Fehlercode oder HTTP-Status.
 
 ### Gemeinsame Health- und Info-Endpunkte

@@ -17,6 +17,55 @@ from Ingest import pipeline
 @pytest.mark.podman
 @pytest.mark.rag
 @pytest.mark.ollama
+def test_process_completion_log_distinguishes_trial_variants(
+    podman_stack, vector_url, rag_url, test_id, e2e_ollama_url,
+):
+    variant = f"trial-log-{test_id}"
+    chunk_id = f"{variant}-1"
+    query = "Welcher Ort ist im Test beschrieben?"
+    text = "Die Quelle beschreibt Rom."
+    missing_model = f"missing-trial-model-{test_id}"
+    payload = {"query": query, "embedding_set_id": variant, "answer_model": "phi3:mini"}
+    try:
+        request(vector_url, "/vectors", "POST", {
+            "embedding_set_id": variant, "chunk_id": chunk_id, "chunktext": text,
+            "vector": [1.0] + [0.0] * 1023,
+        }, expected=201)
+        for count in (2, 3):
+            result = request(rag_url, "/process", "POST", {**payload, "num_results": count}, timeout=180)
+            assert result["status"] == "ok"
+
+        failure = request(rag_url, "/process", "POST", {
+            **payload, "num_results": 3, "answer_model": missing_model,
+        }, expected=503, timeout=180)
+        logs = subprocess.run(
+            ["podman", "logs", podman_stack["rag_container"]],
+            check=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+        ).stdout
+        entries = [json.loads(line) for line in logs.splitlines() if line.startswith("{") and variant in line]
+        completed = [entry for entry in entries if entry["event"] == "http_request"]
+        assert [(entry["variant"]["num_results"], entry["outcome"]) for entry in completed] == [
+            (2, "ok"), (3, "ok"), (3, "error"),
+        ]
+        assert completed[0]["variant"] == {
+            "embedding_set_id": variant, "num_results": 2, "metric": "euclidean",
+            "embedding_model": "snowflake-arctic-embed2", "top_k": 0,
+            "reranker": "cross-encoder/ms-marco-MiniLM-L6-v2", "answer_model": "phi3:mini",
+        }
+        assert completed[-1]["variant"]["answer_model"] == missing_model
+        assert completed[-1]["request_id"] == failure["request_id"]
+        assert completed[-1]["stage"] == "generation"
+        assert completed[-1]["problem_type"] == "model-unavailable"
+        assert all(value not in logs for value in (query, text, chunk_id))
+    finally:
+        request(vector_url, "/chunks", "DELETE", {
+            "document_id": variant, "embedding_set_id": variant, "from": 1,
+        })
+
+
+@pytest.mark.podman
+@pytest.mark.rag
+@pytest.mark.ollama
 def test_cli_entry_points_against_isolated_rag(
     vector_url, rag_url, test_id, e2e_ollama_url, tmp_path,
 ):

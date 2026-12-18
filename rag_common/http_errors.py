@@ -102,12 +102,18 @@ def install(app, *, default_stage):
     @app.after_request
     def correlate(response):
         response.headers['X-Request-ID'] = g.request_id
+        variant = g.get("trial_variant")
+        trial_fields = {} if variant is None else {
+            "variant": variant,
+            "outcome": "error" if response.status_code >= 400 else g.get("trial_outcome", "ok"),
+        }
         logger.info("HTTP request completed", extra={"api_fields": {
             "event": "http_request",
             "method": request.method,
             "route": request.url_rule.rule if request.url_rule else None,
             "status": response.status_code,
             "problem_type": g.get("problem_type"),
+            **trial_fields,
         }})
         return response
 
