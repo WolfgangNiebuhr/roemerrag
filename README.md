@@ -130,7 +130,7 @@ Für die JSON-Logs derselben Anfrage in **Explore** die Datenquelle **Loki** aus
 
 Für das Versuchsprotokoll der RAG-API in Loki nach `event="http_request"` filtern. Bei validierten RAG-Aufrufen zeigt `variant` die wirksamen Einstellungen, etwa `variant.num_results` für die Treffergrenze. `outcome` unterscheidet `ok`, `no_context` und `error`. Bei einem Fehler zeigen `stage` und `problem_type` den betroffenen Schritt und den bekannten Fehlergrund.
 
-Das Dashboard **RAG / API-Logs** zeigt die Anwendungslogs der drei APIs. Aufrufe von `/actuator` und seinen Unterpfaden sind standardmäßig ausgeblendet. Über **Actuator-Aufrufe → Anzeigen** blendest du sie ein. In Explore sind sie direkt abfragbar.
+Das Dashboard **RAG / API-Logs** zeigt die Anwendungslogs der drei APIs. Aufrufe von `/actuator` und seinen Unterpfaden sind standardmäßig ausgeblendet. Über **Actuator-Aufrufe → Anzeigen** blendest du sie ein. In Explore sind sie direkt abfragbar. Das Panel **Versuchsläufe** zeigt die Abschlusseinträge validierter RAG-Aufrufe mit Anfrage-ID, Treffergrenze bei Retrieval, Ergebnisstatus und bei Fehlern dem betroffenen Schritt und Problemtyp.
 
 Im Dashboard **RAG / API-Endpunktstatistik** wählst du unter **Endpunkt** einen Dienst und eine Route mit HTTP-Methode aus. Die vier Kennzahlen zeigen für den eingestellten Zeitraum die Anzahl erfasster Aufrufe sowie die mittlere, minimale und maximale serverseitige Laufzeit aus Tempo. Die Übersicht darunter zeigt die Aufrufzahlen aller Endpunkte, für die im Zeitraum Messdaten vorliegen. Die Auswahl umfasst auch die Actuator-Endpunkte. Die konfigurierte Tempo-Instanz erlaubt für diese Abfragen Zeiträume von bis zu drei Stunden.
 

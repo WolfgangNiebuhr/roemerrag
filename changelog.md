@@ -18,6 +18,10 @@ Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge fo
 
 ## 2026-12-18
 
+### Versuchsläufe im Grafana-Dashboard API-Logs ergänzt
+
+Das provisionierte Panel zeigt die Treffergrenze und den Ergebnisstatus. Bei Fehlern gibt es zusätzlich Verarbeitungsschritt und Problemtyp aus. Die aus dem Grafana-Container gelesene Panel-Abfrage lieferte über Loki die drei erwarteten formatierten Zeilen des EVAL-08-Live-Tests.
+
 ### EVAL-08 in der laufenden RAG-API geprüft
 
 Im Pod `vectorpod` verwendet die RAG-API Image `823654e78082`. Die Live-Abschlusslogs zeigten für Treffergrenzen 2 und 3 jeweils HTTP 200 und `ok`. Ein fehlendes Antwortmodell lieferte HTTP 503 mit `error`, `generation` und `model-unavailable`. Die drei Einträge enthielten die wirksame Variante. Die Prüfung fand in den zugeordneten RAG-Logs weder Frage, Quelltext, Chunk-ID noch Antwort. Die provisionierte Abfrage des Grafana-Panels API-Logs lieferte über Loki alle drei Abschlusseinträge mit `variant` und `outcome`. Der angemeldete Browserzugriff wurde wegen HTTP 401 nicht geprüft. Der temporäre Testbestand wurde entfernt. Die Container-IDs und Startzeiten von PostgreSQL, Vector-API und Reranker stimmten vor und nach dem Wechsel überein.

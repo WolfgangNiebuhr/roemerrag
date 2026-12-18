@@ -51,6 +51,33 @@
           "expr": "{service=~\"rag-api|vector-api|reranker\"} | json route=\"route\" | route !~ \"${actuator:raw}\""
         }
       ]
+    },
+    {
+      "id": 6,
+      "type": "logs",
+      "title": "Versuchsläufe",
+      "datasource": {
+        "type": "loki",
+        "uid": "rag-loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 24,
+        "h": 12
+      },
+      "options": {
+        "showTime": true,
+        "enableLogDetails": true,
+        "sortOrder": "Descending"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "range",
+          "expr": "{service=\"rag-api\"} | json event=\"event\", route=\"route\", request_id=\"request_id\", treffergrenze=\"variant.num_results\", ergebnis=\"outcome\", schritt=\"stage\", fehlergrund=\"problem_type\" | __error__=\"\" | event=\"http_request\" | ergebnis=~\"ok|no_context|error\" | line_format `{{.route}} | {{.request_id}}{{if .treffergrenze}} | Treffergrenze: {{.treffergrenze}}{{end}} | Ergebnis: {{.ergebnis}}{{if eq .ergebnis \"error\"}} | Schritt: {{.schritt}} | Fehlergrund: {{.fehlergrund}}{{end}}`"
+        }
+      ]
     }
   ]
 }
