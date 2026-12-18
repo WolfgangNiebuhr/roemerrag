@@ -18,6 +18,22 @@ Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge fo
 
 ## 2026-12-18
 
+### Standardprompt für CHAT-01 und CHAT-02 ausgerollt
+
+Die laufende RAG-API in `vectorpod` verwendet Image `d78045031ed4`. Der Health-Endpunkt meldete `UP`. Sechs Live-Aufrufe über `/process` mit dem Standardmodell `gemma4:e4b` und temporären Hannibal-Beständen erfüllten die fachlichen Kriterien. CHAT-01 wurde für vollständige, teilweise und fehlende Beantwortbarkeit mit Reranking geprüft. CHAT-02 wurde mit kontrollierter Retrieval-Reihenfolge in beiden Richtungen bei deaktiviertem Reranking und zusätzlich mit aktiviertem Reranking geprüft. Der Test verwendete gezielt platzierte Vektoren für die erwartete Trefferreihenfolge. Alle Testbestände wurden anschließend gelöscht und auf Leerstand geprüft. Container-IDs und Startzeiten von PostgreSQL, Vector-API und Reranker stimmten vor und nach dem Wechsel überein.
+
+### Standardprompt für Teilantworten und Quellenwidersprüche präzisiert
+
+Der Standardprompt fordert belegbare Teilantworten und eine ausdrückliche Kennzeichnung von Quellenlücken und unauflösbaren Widersprüchen. Alle 420 Unit-Tests waren erfolgreich. Über den lokalen Generierungsendpunkt ohne Prompt-Override und mit echtem Ollama-Modell `gemma4:e4b` erfüllten fünf Hannibal-Aufrufe die inhaltlichen Kriterien für vollständige, teilweise und fehlende Beantwortbarkeit sowie widersprüchliche Quellen in beiden Reihenfolgen. Der Kontext war vorgegeben. Retrieval und Reranking waren nicht Teil dieser Prüfung.
+
+### Antwortverhalten für CHAT-01 und CHAT-02 mit Hannibal-Beispielen geprüft
+
+Die laufende RAG-API mit `gemma4:e4b` erhielt über `/evaluate/generate` die fest vorgegebenen Teststellen. Der Standardprompt beantwortete die vollständig belegbare Frage und meldete die reine Quellenlücke korrekt. Er verwarf jedoch die belegbare Teilantwort und gab widersprüchliche Zahlen nur als Alternativen aus. Ein pro Anfrage übergebener Prompt-Entwurf beantwortete die Teilfrage korrekt und kennzeichnete die beiden Zahlen in beiden Quellenreihenfolgen als Widerspruch. Bei umgekehrter Reihenfolge fehlte die ausdrückliche Aussage, dass sich nicht entscheiden lässt, welche Zahl zutrifft. Die Prüfung deckte die gemeinsame Generierung mit kontrolliertem Kontext ab. Eine Abnahme über die vollständige RAG-Kette steht aus.
+
+### RAG-API mit vereinheitlichten Zeitfeldern ausgerollt
+
+Im laufenden Pod `vectorpod` verwendet die RAG-API das Image `570e559b486b`. Fünf isolierte Ende-zu-Ende-Tests prüften vor dem Wechsel genau dieses Image. Die Live-Prüfung bestätigte den Health-Endpunkt und eine vollständige Antwort mit Reranking und allen fünf erwarteten Zeitfeldern. Container-IDs und Startzeiten von PostgreSQL, Vector-API und Reranker stimmten vor und nach dem Wechsel überein.
+
 ### Zeitfelder für Einzelevaluation und Pipeline vereinheitlicht
 
 Die RAG-Endpunkte geben je Verarbeitungsschritt ein einheitliches Zeitfeld aus. Die Pipeline ergänzt die Gesamtdauer. Die separat ausgewiesene Embedding-Dauer ist in der Retrieval-Dauer enthalten. Eingabevalidierung und optionale Diagnostik liegen außerhalb der fachlichen Messung. Ein deterministischer Unit-Test gleicht die Zeiten der Einzelaufrufe und der Pipeline ab. Alle 420 Unit-Tests und fünf isolierten Podman-Ende-zu-Ende-Tests mit Ollama und Reranker waren erfolgreich.

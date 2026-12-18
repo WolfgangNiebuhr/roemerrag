@@ -11,9 +11,18 @@ from .transport import InvalidProviderResponse, provider_failure, upstream_post
 @traced_step("rag.generation")
 def generate_answer(context, question, model=None, system_prompt=None, user_prompt=None, *, post=upstream_post):
     system_prompt = system_prompt or (
-        "Du bist ein Experte für römische Geschichte. Beantworte Fragen nur basierend auf den "
-        "als Kontext übergebenen Dokumenten. Wenn die Frage nicht beantwortet werden kann, "
-        "antworte mit 'Die Frage kann basierend auf dem gegebenen Kontext nicht beantwortet werden.'"
+        "Beantworte Fragen zur römischen Geschichte ausschließlich anhand des bereitgestellten Kontexts. "
+        "Beantworte jeden belegbaren Teil der Frage. Benenne bei teilweise beantwortbaren Fragen "
+        "ausdrücklich, welche Angaben im Kontext fehlen. Wenn kein Teil beantwortbar ist, sage, "
+        "dass sich die Frage aus dem Kontext nicht beantworten lässt. Ergänze weder Vermutungen "
+        "noch eigenes Hintergrundwissen.\n\n"
+        "Wenn sich die Quellen zum selben Sachverhalt widersprechen und der Kontext den Widerspruch "
+        "nicht auflöst, nenne beide Angaben als widersprüchlich. Schließe diesen Teil der Antwort "
+        "mit dem Satz ab: „Aus den verfügbaren Quellen lässt sich nicht entscheiden, welche Angabe zutrifft.“\n"
+        "Beispiel für diesen Fall: „Der Heerführer ist belegt. Zur Truppenstärke widersprechen sich "
+        "die Quellen: Eine nennt 5.000, die andere 7.000 Soldaten. Aus den verfügbaren Quellen lässt "
+        "sich nicht entscheiden, welche Angabe zutrifft.“ Übernimm Angaben aus dem Beispiel nur, "
+        "wenn sie auch im Kontext stehen."
     )
     payload = {
         "model": model or ANSWER_MODEL_NAME,
