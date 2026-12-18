@@ -82,7 +82,7 @@ def test_retrieve_embed_metrics_and_legacy_vector_compatibility(
     assert result["results"][0]["distance"] < 1e-6
     metrics = result["metrics"]["embedding"]
     assert type(metrics["prompt_tokens"]) is int and metrics["prompt_tokens"] > 0
-    assert metrics["total_duration"] > 0
+    assert "total_duration" not in metrics
 
 
 @pytest.mark.podman
@@ -133,13 +133,13 @@ def test_early_rome_question_end_to_end(
         answer = result["response"]
         assert isinstance(answer, str) and answer.strip(), result
         assert any(name in answer.casefold() for name in ("karthag", "carthag")), answer
-        for key in ("embedding_duration", "retrieval_duration", "pipeline_duration"):
+        for key in ("embedding_duration", "retrieval_duration", "generation_duration", "pipeline_duration"):
             assert result["timings"][key] >= 0
-        assert result["timings"]["pipeline_duration"] >= sum(result["timings"][key] for key in ("embedding_duration", "retrieval_duration"))
+        assert result["timings"]["pipeline_duration"] >= sum(result["timings"][key] for key in ("generation_duration", "retrieval_duration"))
         metrics = result["metrics"]
-        assert metrics["generation_duration"] == metrics["total_duration"]
+        assert result["timings"]["retrieval_duration"] >= result["timings"]["embedding_duration"]
+        assert result["timings"]["reranking_duration"] is None
         for key in (
-            "total_duration", "load_duration", "prompt_eval_duration", "eval_duration",
             "prompt_tokens", "answer_tokens", "answer_rate",
         ):
             value = metrics[key]
@@ -170,7 +170,7 @@ def test_rag_reranking_through_api(vector_url, rag_url, test_id, e2e_ollama_url)
         assert result['chunks'] == [chunk["chunk_id"]]
         assert result['selected_results'] == result['retrieved_results']
         assert result['reranking']['model'] == 'cross-encoder/ms-marco-MiniLM-L6-v2'
-        assert result['reranking']['duration'] >= 0
+        assert result['timings']['reranking_duration'] >= 0
     finally:
         request(vector_url, '/chunks', 'DELETE', {
             'document_id': variant, 'embedding_set_id': variant, 'from': 1,
@@ -212,7 +212,7 @@ def test_evaluation_endpoints_chain(vector_url, rag_url, test_id, e2e_ollama_url
         assert generated['status'] == 'ok'
         assert generated['response'].strip()
         assert generated['chunks'] == [chunk["chunk_id"]]
-        assert generated['metrics']['generation_duration'] >= 0
+        assert generated['timings']['generation_duration'] >= 0
         assert generated['answer_model'] == generation_payload['answer_model']
         assert {'query', 'results', 'request'}.isdisjoint(generated)
     finally:

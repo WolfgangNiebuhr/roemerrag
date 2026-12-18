@@ -54,9 +54,9 @@ Die API arbeitet synchron. Fehlerantworten nennen den Verarbeitungsschritt und v
 
 ### Laufzeitmessung
 
-Die API muss mit `time.monotonic()` die Embeddingzeit einschließlich Adressauflösung, Normalisierung und Retries sowie die Retrievalzeit einschließlich Validierung und Textfilterung messen. `timings.pipeline_duration` umfasst die Verarbeitung nach der Eingangsvalidierung bis vor den Aufbau der JSON-Antwort, einschließlich Reranking, Kontextbildung und Generierung. Serialisierung, Übertragung und CLI-Export liegen außerhalb dieser Messung. `timings` steht auch bei `no_context` bereit. Fehlerantworten enthalten keine Teillaufzeiten.
+Die RAG-API misst fachliche Schritte in der Pipeline und in der Einzelevaluation mit denselben Grenzen. `retrieval_duration` umfasst Frage-Embedding, Suche und Aufbereitung der Trefferliste. `embedding_duration` weist das enthaltene Frage-Embedding separat aus. `reranking_duration` reicht bis zur geordneten Auswahl und ist bei übersprungenem Reranking null. `generation_duration` reicht von der Kontextbildung bis zur fertigen Antwort im Dienst. `pipeline_duration` umfasst die vollständige fachliche Verarbeitung der RAG-Anfrage.
 
-Die Werte stehen in ungerundeten Sekunden. `metrics.generation_duration` stammt aus Ollamas `total_duration` und kann von der serverseitigen Wartezeit abweichen. `metrics.total_duration` ist ein Alias. Fehlende oder ungültige Einzelmetriken werden als `null` ausgegeben.
+Eingabevalidierung, optionale Diagnostik, Antwortserialisierung, Übertragung und CLI-Export sind von der Messung ausgenommen. Die Zeiten stehen in ungerundeten Sekunden unter `timings`, auch bei `no_context`. Fehlerantworten enthalten keine Teillaufzeiten.
 
 ### Trace einer RAG-Anfrage
 

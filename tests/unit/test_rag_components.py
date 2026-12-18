@@ -54,7 +54,7 @@ def test_rag_api_success_with_mocked_dependencies():
     assert body["response"] == "Rom beherrschte große Teile des westlichen Mittelmeers."
     assert body["chunks"] == ["chunk-rome-1", "chunk-carthage-2"]
     assert all("vector" not in row for row in body["retrieved_results"])
-    assert body["metrics"]["total_duration"] == 2.0
+    assert "total_duration" not in body["metrics"]
     assert body["metrics"]["prompt_tokens"] == 20
     assert body["metrics"]["answer_tokens"] == 10
 
@@ -426,7 +426,7 @@ def test_cli_addresses_and_rag_defaults(monkeypatch, capsys, configured, explici
     monkeypatch.setattr("analyze.EMBEDDING_SET_ID", "client-set")
     rows = [{"chunk_id": "c", "chunktext": "text"}]
     retrieve = Mock(return_value=rows)
-    select = Mock(return_value=(rows, None))
+    select = Mock(return_value=(rows, None, None))
     generate = Mock(side_effect=lambda context, query, model=None, **kwargs: ("answer", {}, model or generation.ANSWER_MODEL_NAME))
     monkeypatch.setattr(embedding, "embed_query", Mock(return_value=([1], None)))
     monkeypatch.setattr(retrieval, "retrieve_hits", retrieve)
@@ -546,10 +546,9 @@ def test_pipeline_timings_include_all_steps_and_no_context(monkeypatch, mode):
     monkeypatch.setattr(generation, 'generate_answer', generate)
     enabled = mode in ('rerank', 'empty_rerank')
     body = rag_app.app.test_client().post('/process', json={'query':'q', 'top_k':1 if enabled else 0}).json
-    assert body['timings'] == {'embedding_duration':1, 'retrieval_duration':1,
-                               'pipeline_duration':7 if enabled else 5}
-    if enabled:
-        assert body['reranking']['duration'] == 1
+    assert body['timings'] == {'embedding_duration':1, 'retrieval_duration':2,
+                               'generation_duration':1, 'reranking_duration':1 if enabled else None,
+                               'pipeline_duration':8 if enabled else 6}
     if mode in ('empty', 'empty_rerank'):
         assert body['metrics'] is None
         generate.assert_not_called()
@@ -612,7 +611,7 @@ def test_evaluation_chain_is_reusable_and_isolated(monkeypatch):
     })
     assert result.status_code == 200
     assert result.json['context'] == 'second'
-    assert result.json['metrics']['generation_duration'] == 1
+    assert 'generation_duration' not in result.json['metrics']
     generate.assert_called_once_with('second','q','model', system_prompt='system', user_prompt='{question}: {context}',
                                      post=rag_app.upstream_post)
     post.assert_not_called()
@@ -823,16 +822,16 @@ def test_evaluate_chain_preserves_hit_contract_and_metrics(monkeypatch, reported
     assert body["results"] == [hit]
     assert "query" not in body
     assert body["diagnostics"]["hits"][0]["distance"] == 0.0
-    assert body["timings"] == {"embedding_duration": 2, "retrieval_duration": 3, "evaluation_duration": 5}
+    assert body["timings"] == {"embedding_duration": 2, "retrieval_duration": 5}
     assert body["metrics"]["embedding"]["prompt_tokens"] == reported_tokens
-    assert body["metrics"]["embedding"]["total_duration"] == 1
+    assert "total_duration" not in body["metrics"]["embedding"]
 
     ranked = client.post("/evaluate/rerank", json={"query": "q", "results": body["results"], "top_k": 1})
     assert ranked.status_code == 200
     selected = {**hit, "original_index": 0, "rerank_score": 0.9}
     assert ranked.json["results"] == [selected]
     assert {"query", "top_k"}.isdisjoint(ranked.json)
-    assert ranked.json["timings"] == {"reranking_duration": 5, "reranker_duration": 5}
+    assert ranked.json["timings"] == {"reranking_duration": 5}
     assert ranked.json["metrics"] == {"input_count": 1, "selected_count": 1}
 
     for results, expected in [(body["results"], hit), (ranked.json["results"], selected)]:
@@ -843,11 +842,18 @@ def test_evaluate_chain_preserves_hit_contract_and_metrics(monkeypatch, reported
         assert {"query", "results"}.isdisjoint(generated.json)
         assert generated.json["answer_model"] == generation.ANSWER_MODEL_NAME
         assert "request" not in generated.json
-        assert generated.json["timings"] == {"generation_request_duration": 7}
+        assert generated.json["timings"] == {"generation_duration": 7}
         assert generated.json["metrics"]["prompt_tokens"] == reported_tokens
         assert generated.json["metrics"]["answer_tokens"] == 8
-        assert generated.json["metrics"]["eval_duration"] == 2
+        assert "eval_duration" not in generated.json["metrics"]
         assert generated.json["metrics"]["answer_rate"] == 4
+
+    pipeline = client.post("/process", json={"query": "q", "embedding_set_id": "set", "top_k": 1})
+    assert pipeline.status_code == 200
+    assert pipeline.json["timings"] == {
+        **body["timings"], **ranked.json["timings"], **generated.json["timings"],
+        "pipeline_duration": 17,
+    }
 
 
 @pytest.mark.parametrize("invalid_fields", [
@@ -942,11 +948,10 @@ def test_evaluate_reports_timings_when_model_calls_are_skipped(monkeypatch):
     assert retrieved.json["metrics"]["embedding"] is None
     ranked = client.post("/evaluate/rerank", json={"query": "q", "results": retrieved.json["results"], "top_k": 0})
     assert ranked.status_code == 200
-    assert ranked.json["timings"]["reranking_duration"] >= 0
-    assert ranked.json["timings"]["reranker_duration"] is None
+    assert ranked.json["timings"]["reranking_duration"] is None
     generated = client.post("/evaluate/generate", json={"query": "q", "results": ranked.json["results"]})
     assert generated.status_code == 200
-    assert generated.json["timings"]["generation_request_duration"] >= 0
+    assert generated.json["timings"]["generation_duration"] >= 0
     assert generated.json["metrics"] is None
     post.assert_called_once()
     assert post.call_args.args[2] == "retrieval"

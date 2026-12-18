@@ -16,6 +16,118 @@ agent_instructions:
 
 Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge folgen der umgekehrten Reihenfolge der dortigen Nachträge. Nicht datierbare Einträge stehen am Ende. Anleitungen: [README](README.md). Fachkonzepte: [Testkonzept](docs/8-1-testkonzept.md) und [Error-Handling](docs/8-3-error-handling.md).
 
+## 2026-12-18
+
+### Zeitfelder für Einzelevaluation und Pipeline vereinheitlicht
+
+Die RAG-Endpunkte geben je Verarbeitungsschritt ein einheitliches Zeitfeld aus. Die Pipeline ergänzt die Gesamtdauer. Die separat ausgewiesene Embedding-Dauer ist in der Retrieval-Dauer enthalten. Eingabevalidierung und optionale Diagnostik liegen außerhalb der fachlichen Messung. Ein deterministischer Unit-Test gleicht die Zeiten der Einzelaufrufe und der Pipeline ab. Alle 420 Unit-Tests und fünf isolierten Podman-Ende-zu-Ende-Tests mit Ollama und Reranker waren erfolgreich.
+
+### Retrieval- und Generierungsdauer im RAG-Dienst ergänzt
+
+Die RAG-API misst das Retrieval einschließlich Frage-Embedding bis zur vollständigen Trefferliste und im vollständigen Lauf die Generierungsverarbeitung bis zur fertigen Antwort. `interact` zeigt beide Zeiten zusätzlich zu den bisherigen Einzelmetriken. Die 420 Unit-Tests und fünf isolierte Podman-Ende-zu-Ende-Tests mit RAG, Reranker und Ollama waren erfolgreich. Die neuen Zeitfelder und die CLI-Ausgabe wurden mit Testdoubles gezielt geprüft.
+
+### Zeitmessung für Vergleiche im RAG-Dienst festgelegt
+
+EVAL-03 bis EVAL-06 beziehen die Vergleichszeiten auf die Verarbeitung im RAG-Dienst bis zum vollständigen Ergebnis. Übertragung zum Client und Verarbeitung dort liegen außerhalb des Messzeitraums.
+
+### Diagnose fehlgeschlagener Versuchsläufe vereinfacht
+
+EVAL-07 verlangt die Zuordnung des Fehlers zum Lauf und den betroffenen Schritt mit bekanntem Fehlergrund. Nach der Fehlerbehebung startet die experimentierende Person den Versuch mit einer neuen Anfrage. Zwischenergebnisse und Zeitwerte sind beim fehlgeschlagenen Lauf entbehrlich.
+
+## 2026-12-17
+
+### Nachweis für die Reranking-Auswahl vereinfacht
+
+EVAL-02, EVAL-05 und EVAL-06 verlangen die Reihenfolge der ausgewählten Chunks. Bei ausgeschiedenen Treffern genügt der Nachweis, dass sie gefunden wurden und außerhalb der Auswahl liegen.
+
+### Verantwortung für die Versuchskonfiguration festgehalten
+
+Die experimentierende Person verantwortet die Auswahl der Einstellungen und die fachliche Aussagekraft des Vergleichs.
+
+### Abgrenzungen bei Versuchsdiagnose und Wiederholung präzisiert
+
+EVAL-01 beschreibt den manuellen Neustart eines Vergleichs. EVAL-02 und EVAL-07 verweisen für den späteren Protokollabruf auf EVAL-08. EVAL-02 und EVAL-05 benennen die Rangfolge vor Anwendung der Auswahlgrenze ausdrücklich.
+
+### Umgang mit mehrdeutigen Einzelfragen festgehalten
+
+Für mehrdeutige Einzelfragen gelten die allgemeinen Antwortregeln aus CHAT-01. Die fragende Person beurteilt die Brauchbarkeit der angezeigten Antwort selbst.
+
+### Einfache Protokolle für frühere Versuchsläufe festgelegt
+
+EVAL-08 beschreibt den späteren Abruf von Laufstatus und Fehlern über ein einfaches Protokoll. Neue Versuche starten durch eine neu gestellte Anfrage.
+
+### Diagnose fehlgeschlagener Versuchsläufe festgelegt
+
+EVAL-07 verlangt, dass bei einem fehlgeschlagenen Lauf der betroffene Schritt, der bekannte Fehlergrund und die Ergebnisse und Dauern der erfolgreich abgeschlossenen Schritte nachvollziehbar sind.
+
+### Fachliche Anforderungen auf Lücken und Überschneidungen geprüft
+
+CHAT-01 enthält zusätzliche Abnahmekriterien für die vollständig beantwortbare Frage und präzisiert den Fall thematisch relevanter Texte ohne ausreichende Belege. Die Regeln zu gemeinsamer Kandidatenbasis, Laufbeobachtung und Importzuordnung verweisen auf die jeweils zuständige Anforderung.
+
+### Auswählbare Importvarianten fachlich festgelegt
+
+IMP-02 beschreibt die parallele Bereitstellung unterschiedlich aufbereiteter Dokumente, die Auswahl für das Retrieval und die eindeutige Zuordnung der entstandenen Daten zu den tatsächlich verwendeten Importparametern.
+
+### Vergleich über die vollständige RAG-Kette festgelegt
+
+EVAL-06 beschreibt den Vergleich zweier Retrieval-Trefferzahlen bis zur vollständigen Antwort. Je Lauf werden die drei Schrittdauern und die Gesamtdauer der RAG-Anfrage zugeordnet.
+
+### Vorbereitung der Versuchsbasis fachlich festgelegt
+
+IMP-01 verlangt für kontrollierte Vergleiche dieselbe vollständig importierte Dokumentmenge in beiden Varianten. Unvollständige Bestände werden deutlich gekennzeichnet und bleiben für Diagnoseläufe verwendbar.
+
+### Einfache Bedienung für den Geschichts-Chat festgehalten
+
+Die fachlichen Anforderungen dokumentieren eine einfache Oberfläche zur Frageeingabe und zur Anzeige der Antwort oder Fehlermeldung als Randbedingung.
+
+### Retrieval- und Reranking-Dauer als Vergleichskriterien dokumentiert
+
+EVAL-03 und EVAL-05 messen je Lauf vom Start der jeweiligen Anfrage bis zum Vorliegen der vollständigen Trefferliste beziehungsweise des vollständigen Reranking-Ergebnisses. Die Dauer wird der jeweils verwendeten Konfiguration zugeordnet.
+
+### Vergleich verschiedener Reranker entworfen
+
+EVAL-05 beschreibt den Vergleich zweier Reranker für eine einzelne Frage bei konstanter Kandidatenliste und Auswahlgrenze.
+
+### Messgrenze für die Antwortzeit in EVAL-04 bestätigt
+
+Die Messung beginnt mit dem Start der Generierungsanfrage und endet, sobald die vollständige Antwort vorliegt.
+
+### Vergleich von Antwortmodellen bei festem Kontext beschrieben
+
+EVAL-04 legt die manuelle Bewertung einzelner Antworten und die Antwortzeit pro Modelllauf als Vergleichskriterien fest. Der genaue Messzeitraum ist offen.
+
+### Technische Ausfälle im Geschichts-Chat fachlich abgegrenzt
+
+CHAT-03 beschreibt verständliche Meldungen bei Ausfällen der Quellensuche und der Antworterstellung. Die Abnahmebeispiele unterscheiden beide Fälle von einer Quellenlücke.
+
+### Kontrollierte Retrieval-Vergleiche dokumentiert
+
+EVAL-03 erfasst den Vergleich von Embedding-Modellen und einen eigenen Vergleich mit variabler Retrieval-Treffergrenze. In beiden Fällen wird der Rang eines vorab festgelegten relevanten Chunks anhand seiner ID nachvollzogen.
+
+### Vier Diagnosefälle für misslungene RAG-Antworten dokumentiert
+
+EVAL-02 beschreibt, wie der Weg eines erwarteten Belegs vom Retrieval über die Auswahl bis zum tatsächlich übergebenen Kontext anhand der Chunk-IDs nachvollziehbar sein soll. Eigene Abnahmebeispiele erfassen die vier möglichen Befunde.
+
+### Fachlichen Umgang mit widersprüchlichen Quellen dokumentiert
+
+CHAT-02 beschreibt den bestätigten Umgang mit einem unauflösbaren Quellenwiderspruch. Das Abnahmebeispiel verbindet einen belegten Heerführer mit zwei widersprüchlichen Angaben zur Truppenstärke.
+
+### Grundfall und Wiederholbarkeit für EVAL-01 bestätigt
+
+EVAL-01 beschreibt den Vergleich für eine einzelne Frage und die erneute Ausführung mit derselben gespeicherten Kandidatenliste und dokumentierter Reranker-Konfiguration. Der Ausbau um eine Evaluation mit Gold-Fragen, Gold-Antworten und Metriken ist als Vorhaben erfasst.
+
+### Quellenangaben für Chat und Experimente geklärt
+
+Für CHAT-01 genügt die quellengebundene Antwort ohne klassische Zitierstellen. EVAL-01 hält fest, dass die im Experiment verwendeten Chunks je Variante anhand ihrer IDs identifizierbar sein müssen.
+
+### Antwortverhalten des Geschichts-Chats fachlich bestätigt
+
+CHAT-01 legt fest, wie der Chat vollständig, teilweise oder gar nicht aus den verfügbaren Quellen beantwortbare Fragen behandelt. Zwei Abnahmebeispiele beschreiben die Fälle mit teilweiser und fehlender Antwort. Die Form der Quellenangabe ist offen.
+
+### Vorlage für fachliche Anforderungen entworfen
+
+Die Markdown-Vorlage enthält je einen Entwurf für den Geschichts-Chat bei lückenhafter Quellenlage und für einen kontrollierten Vergleich mit und ohne Reranking. Die vorgesehenen Abnahmeprüfungen stehen bei den Beispielen.
+
 ## 2026-12-16
 
 ### Korrigierten Fehlervertrag in vectorpod ausgerollt

@@ -104,6 +104,36 @@ def process_hit_fields(results):
     return [{"chunk_id": row["chunk_id"], "chunktext": row["chunktext"]} for row in results]
 
 
+def token_metrics(metrics):
+    if metrics is None:
+        return None
+    return {name: value for name, value in metrics.items() if not name.endswith("_duration")}
+
+
+def run_retrieval(query, embedding_set, metric, count, *, supplied_vector=None, include_vector=False, with_metrics=False):
+    started = time.monotonic()
+    g.stage = "embedding"
+    query_vector, embedding_metrics = embedding.embed_query(
+        query, supplied_vector=supplied_vector, with_metrics=with_metrics, post=upstream_post,
+    )
+    embedding_duration = time.monotonic() - started if supplied_vector is None else None
+    g.stage = "retrieval"
+    results = retrieval.retrieve_hits(
+        query_vector, embedding_set, metric, count, include_vector=include_vector, post=upstream_post,
+    )
+    return results, query_vector, embedding_metrics, {
+        "embedding_duration": embedding_duration,
+        "retrieval_duration": time.monotonic() - started,
+    }
+
+
+def run_generation(query, results, model, **prompts):
+    g.stage = "generation"
+    started = time.monotonic()
+    generated = generation.generate_from_hits(query, results, model, post=upstream_post, **prompts)
+    return generated, time.monotonic() - started
+
+
 @app.post("/evaluate/retrieve")
 def evaluate_retrieve():
     with validating_request():
@@ -122,19 +152,10 @@ def evaluate_retrieve():
             except VectorInputError as error:
                 invalid_request(str(error), error.field)
         embedding_set, metric, count = parse_retrieval_options(data)
-    started = time.monotonic()
-    g.stage = "embedding"
-    embedding_started = time.monotonic()
-    query_vector, embedding_metrics = embedding.embed_query(
-        data["query"], supplied_vector=supplied_vector, with_metrics=True, post=upstream_post,
+    results, query_vector, embedding_metrics, timings = run_retrieval(
+        data["query"], embedding_set, metric, count, supplied_vector=supplied_vector,
+        include_vector=include_distances, with_metrics=True,
     )
-    embedding_duration = time.monotonic() - embedding_started if supplied_vector is None else None
-    g.stage = "retrieval"
-    retrieval_started = time.monotonic()
-    results = retrieval.retrieve_hits(
-        query_vector, embedding_set, metric, count, include_vector=include_distances, post=upstream_post,
-    )
-    retrieval_duration = time.monotonic() - retrieval_started
     diagnostics = {}
     if include_distances:
         diagnostics["hits"] = retrieval.retrieval_distances(query_vector, results)
@@ -146,10 +167,8 @@ def evaluate_retrieve():
     return jsonify(results=results,
                    embedding_model=embedding.EMBEDDING_MODEL_NAME if supplied_vector is None else None,
                    embedding_set_id=embedding_set, metric=metric,
-                   metrics={"retrieved_count": len(results), "embedding": embedding_metrics},
-                   timings={"embedding_duration": embedding_duration,
-                            "retrieval_duration": retrieval_duration,
-                            "evaluation_duration": time.monotonic() - started},
+                   metrics={"retrieved_count": len(results), "embedding": token_metrics(embedding_metrics)},
+                   timings=timings,
                    **({"vector": query_vector.tolist()} if include_query_vector else {}),
                    **({"diagnostics": diagnostics} if diagnostics else {}))
 
@@ -160,16 +179,14 @@ def evaluate_rerank():
         data = read_rag_request()
         validate_evaluation_results(data)
         model, top_k = parse_reranking_options(data, default_top_k=5)
-    started = time.monotonic()
     g.stage = "reranking"
-    selected, reranking_info = reranking.select_hits(
+    selected, reranking_info, duration = reranking.select_hits(
         data["query"], data["results"], model, top_k, with_scores=True, post=upstream_post,
     )
     return jsonify(results=selected, reranker=reranking_info["model"] if reranking_info else model,
                    status="ok" if selected else "no_context",
                    metrics={"input_count": len(data["results"]), "selected_count": len(selected)},
-                   timings={"reranking_duration": time.monotonic() - started,
-                            "reranker_duration": reranking_info["duration"] if reranking_info else None})
+                   timings={"reranking_duration": duration})
 
 
 @app.post("/evaluate/generate")
@@ -178,15 +195,11 @@ def evaluate_generate():
         data = read_rag_request()
         validate_evaluation_results(data)
         answer_model, prompts = parse_generation_options(data)
-    started = time.monotonic()
-    g.stage = "generation"
-    generated = generation.generate_from_hits(
-        data["query"], data["results"], answer_model, post=upstream_post, **prompts,
-    )
+    generated, duration = run_generation(data["query"], data["results"], answer_model, **prompts)
     return jsonify(response=generated["response"], context=generated["context"], chunks=generated["chunks"],
-                   status=generated["status"], metrics=generated["metrics"],
+                   status=generated["status"], metrics=token_metrics(generated["metrics"]),
                    answer_model=generated["answer_model"] or answer_model,
-                   timings={"generation_request_duration": time.monotonic() - started})
+                   timings={"generation_duration": duration})
 
 
 @app.route('/process', methods=['POST'])
@@ -197,31 +210,18 @@ def process_request():
         model, top_k = parse_reranking_options(data, default_top_k=0)
         answer_model, _ = parse_generation_options(data, allow_custom_prompts=False)
     pipeline_started = time.monotonic()
-    timings = {}
     query = data["query"]
-    g.stage = "embedding"
-    started = time.monotonic()
-    query_vector, _ = embedding.embed_query(query, post=upstream_post)
-    timings["embedding_duration"] = time.monotonic() - started
-    g.stage = "retrieval"
-    started = time.monotonic()
-    retrieved = retrieval.retrieve_hits(
-        query_vector, embedding_set, metric, count, post=upstream_post,
-    )
-    timings["retrieval_duration"] = time.monotonic() - started
+    retrieved, _, _, timings = run_retrieval(query, embedding_set, metric, count)
     g.stage = "reranking"
-    selected, reranking_info = reranking.select_hits(
+    selected, reranking_info, timings["reranking_duration"] = reranking.select_hits(
         query, retrieved, model, top_k, with_scores=False, post=upstream_post,
     )
-    g.stage = "generation"
-    generated = generation.generate_from_hits(
-        query, selected, answer_model, post=upstream_post,
-    )
+    generated, timings["generation_duration"] = run_generation(query, selected, answer_model)
     timings["pipeline_duration"] = time.monotonic() - pipeline_started
     return jsonify(retrieved_results=process_hit_fields(retrieved),
                    selected_results=process_hit_fields(generated["results"]),
                    reranking=reranking_info, timings=timings, chunks=generated["chunks"],
-                   status=generated["status"], response=generated["response"], metrics=generated["metrics"],
+                   status=generated["status"], response=generated["response"], metrics=token_metrics(generated["metrics"]),
                    answer_model=generated["answer_model"])
 
 

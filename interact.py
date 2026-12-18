@@ -146,7 +146,7 @@ def main():
         timings = body.get("timings") or {}
         print("\nRetrieval")
         print("Embedding-Laufzeit:", seconds(timings.get("embedding_duration")))
-        print("Retrieval-Laufzeit:", seconds(timings.get("retrieval_duration")))
+        print("Retrieval inklusive Frage-Embedding:", seconds(timings.get("retrieval_duration")))
         print("Gefundene Chunks:")
         for index, row in enumerate(retrieved, 1):
             print(f"{index}. {row['chunk_id']}")
@@ -158,7 +158,7 @@ def main():
         reranking = body.get("reranking")
         if reranking:
             print("Modell:", reranking["model"])
-            print("Laufzeit:", seconds(reranking.get("duration")))
+            print("Laufzeit:", seconds(timings.get("reranking_duration")))
             print("Ausgewaehlte Chunks:")
             for index, row in enumerate(selected, 1):
                 print(f"{index}. {row['chunk_id']}")
@@ -171,15 +171,11 @@ def main():
         print("\nAntwort:")
         print(body["response"])
         print("\nRAG-Pipeline-Gesamtdauer:", seconds(timings.get("pipeline_duration")))
+        print("Generierungsverarbeitung im RAG-Dienst:", seconds(timings.get("generation_duration")))
         if body["status"] == "no_context":
             print("\nKeine Generierung (no_context).")
             return 0
         metrics = body.get("metrics") or {}
-        print("\nLaufzeiten:")
-        for key, label in (("generation_duration", "Generierungsdauer"), ("load_duration", "Modell-Ladezeit"),
-                           ("prompt_eval_duration", "Prompt-Verarbeitung"), ("eval_duration", "Antwortgenerierung")):
-            value = metrics.get(key, metrics.get("total_duration")) if key == "generation_duration" else metrics.get(key)
-            print(f"{label}: {seconds(value)}")
         print("\nToken:")
         for key, label in (("prompt_tokens", "Prompt"), ("answer_tokens", "Antwort")):
             value = metrics.get(key)

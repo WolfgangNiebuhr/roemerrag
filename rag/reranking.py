@@ -48,7 +48,7 @@ def rerank_results(query, results, model, top_k, with_scores=False, *, post=upst
 
 def select_hits(query, results, model, top_k, *, with_scores, post=upstream_post):
     if not results or top_k == 0:
-        return results, None
+        return results, None, None
     started = time.monotonic()
     selected, reported_model = rerank_results(query, results, model, top_k, with_scores=with_scores, post=post)
-    return selected, {"model": reported_model, "duration": time.monotonic() - started}
+    return selected, {"model": reported_model}, time.monotonic() - started
