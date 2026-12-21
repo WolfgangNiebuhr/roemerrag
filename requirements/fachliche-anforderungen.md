@@ -61,6 +61,8 @@ Die experimentierende Person wählt und verantwortet die Versuchskonfiguration. 
 - [EVAL-06 – Retrieval-Trefferzahlen über die gesamte RAG-Kette vergleichen](EVAL-06.md)
 - [EVAL-07 – Fehlgeschlagene Versuchsläufe untersuchen](EVAL-07.md)
 - [EVAL-08 – Frühere Versuchsläufe und Fehler im Protokoll nachsehen](EVAL-08.md)
+- [EVAL-09 – RAG-Experimente anhand eines Referenzdatensatzes bewerten](EVAL-09.md)
+- [EVAL-10 – Versuchsergebnisse langfristig abrufen und grafisch vergleichen](EVAL-10.md)
 
 ### Import
 

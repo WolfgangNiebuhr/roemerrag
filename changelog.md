@@ -16,6 +16,16 @@ agent_instructions:
 
 Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge folgen der umgekehrten Reihenfolge der dortigen Nachträge. Nicht datierbare Einträge stehen am Ende. Anleitungen: [README](README.md). Fachkonzepte: [Testkonzept](docs/8-1-testkonzept.md) und [Error-Handling](docs/8-3-error-handling.md).
 
+## 2026-12-21
+
+### Fachliche Anforderungen für EVAL-10 bestätigt
+
+Im grafischen Experimentvergleich bleiben Recall-Werte mit unterschiedlichem k als eigenständige Kennzahlen erkennbar. Die Abnahmebeispiele unterscheiden „nicht erhoben“, „nicht bewertbar“ und einen gemessenen Nullwert.
+
+### Fachliche Anforderungen für EVAL-09 bestätigt
+
+Die Regeln und Abnahmebeispiele für Gold-Chunks, Belegabdeckung, Retrieval-Metriken und Answer Correctness wurden gegen die fachlichen Entscheidungen geprüft. Die Abnahmebeispiele beschreiben die erwartete Rangfolge der Answer-Correctness-Werte bei unterschiedlicher Übereinstimmung oder fehlender Belegstützung.
+
 ## 2026-12-18
 
 ### Fachliche Anforderungen in Einzeldateien aufgeteilt
