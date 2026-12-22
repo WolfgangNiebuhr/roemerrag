@@ -61,6 +61,9 @@ flowchart TB
             rag -->|"OTLP/HTTP"| tempo
             vector -->|"OTLP/HTTP"| tempo
             rerank -->|"OTLP/HTTP"| tempo
+            mlflow["mlflow · Tracking-API und Weboberfläche"]
+            mlflowvolume[("Named Volume mlflow-data")]
+            mlflow ---|"/var/lib/mlflow"| mlflowvolume
             volume[("Named Volume pgvector-data")]
             tempovolume[("Named Volume tempo-data")]
             grafanavolume[("Named Volume grafana-data")]
@@ -72,6 +75,8 @@ flowchart TB
         end
         cli -->|"Podman-Befehle"| engine
         browser -->|"Windows-Loopback"| moninfra
+        browser -->|"127.0.0.1:5001"| mlflow
+        cli -->|"evaluate · 127.0.0.1:5001"| mlflow
         tempoconfig -->|"schreibgeschützt eingebunden"| tempo
         grafanaconfig -->|"schreibgeschützt eingebunden"| grafana
         cli -->|"127.0.0.1:5600 / 5500"| infra
@@ -101,6 +106,7 @@ Der Standardaufbau benötigt keine GPU. Der optionale Reranker läuft im selben 
 | `loki` | `docker.io/grafana/loki:3.7.0` | Im [Monitoring-Pod](#76-monitoring-pod). |
 | `alloy` | `docker.io/grafana/alloy:v1.22.1` | Im [Monitoring-Pod](#76-monitoring-pod). |
 | `grafana` | `docker.io/grafana/grafana`, [offizielles Grafana-OSS-Image](https://grafana.com/docs/grafana/latest/setup-grafana/installation/docker/) | Im [Monitoring-Pod](#76-monitoring-pod). |
+| `mlflow` | MLflow Tracking Server | Eigenständiger [Tracking-Container](#77-mlflow-tracking) in der Podman-Machine. |
 | Ollama | Installierte Windows-App | Außerhalb von WSL/Containern; persistente Benutzervariable `OLLAMA_HOST=0.0.0.0:11434`. |
 | Dokumentimport | Python-Dateien im Repository | Auf Windows, mit HTTP-Zugriff auf Ollama und die veröffentlichte Vector-API. |
 | Abfrage- und Analysewerkzeuge | Python-Dateien im Repository | Auf Windows, mit HTTP-Zugriff auf die veröffentlichte RAG-API. |
@@ -123,6 +129,7 @@ Die Tabelle legt die internen Dienstports und die veröffentlichten Windows-Host
 | Vector-API | 5500/TCP | 5500, am Pod veröffentlicht | Dokumentimport vom Host. RAG im selben Pod nutzt intern Port 5500. |
 | RAG-API | 5600/TCP | 5600, am Pod veröffentlicht | Abfrage- und Analysewerkzeuge auf dem Host verwenden `http://127.0.0.1:5600`. |
 | Reranker | 5000/TCP | 5000, am Pod veröffentlicht | Optionaler Dienst mit `/actuator/health`, `/actuator/info` und `/rerank`. |
+| MLflow | 5000/TCP | `127.0.0.1:5001` am Windows-Host | Tracking-API und Weboberfläche des separaten Containers `mlflow`. |
 | Grafana-Weboberfläche | 3000/TCP | 3000, am Monitoring-Pod an `127.0.0.1` gebunden | Browserzugriff vom Windows-Host. [Grafana-Containerdokumentation](https://grafana.com/docs/grafana/latest/setup-grafana/installation/docker/) |
 | Tempo-Abfrage | 3200/TCP | Kein Hostport | Grafana fragt Tempo innerhalb des Monitoring-Pods über `http://127.0.0.1:3200` ab. [Tempo-Containerdokumentation](https://grafana.com/docs/tempo/latest/docker-example/) |
 | Tempo-Trace-Empfang | 4318/TCP | Kein Hostport | Die instrumentierten APIs in `vectorpod` exportieren Traces per OTLP/HTTP über das gemeinsame interne Podman-Netz zum Monitoring-Pod. [Tempo-Containerdokumentation](https://grafana.com/docs/tempo/latest/docker-example/) |
@@ -146,6 +153,7 @@ Für Ollama kann die RAG-API einen erreichbaren Endpunkt ermitteln oder eine exp
 | Tempo-Traces | Named Volume `tempo-data`, siehe [Kapitel 7.6](#76-monitoring-pod). | Persistierte Traces bleiben innerhalb der Aufbewahrungsdauer bei erneuter Einbindung des Volumes verfügbar. |
 | API-Logs und Lesepositionen | Named Volumes `loki-data` und `alloy-data`, siehe [Kapitel 7.6](#76-monitoring-pod). | Logs und Journal-Lesepositionen bleiben bei erneutem Einbinden der Volumes erhalten. |
 | Grafana-Daten | Named Volume `grafana-data`, siehe [Kapitel 7.6](#76-monitoring-pod). | Die gespeicherten Daten bleiben bei erneuter Einbindung des Volumes erhalten. |
+| MLflow-Laufdaten und Artefakte | Named Volume `mlflow-data`, eingebunden auf `/var/lib/mlflow`. | SQLite und Artefaktdateien bleiben bei erneuter Einbindung des Volumes erhalten. [MLflow-Tracking](#77-mlflow-tracking) |
 | Monitoring-Konfiguration und Dashboard-Dateien | Projekt-Arbeitsverzeichnis, siehe [Kapitel 7.6](#76-monitoring-pod). | Die Dateien bleiben im Arbeitsverzeichnis erhalten und werden erneut eingebunden. |
 
 `init.sql` darf nur bei der Initialisierung eines leeren PostgreSQL-Datenverzeichnisses ausgeführt werden. Bestehende Datenvolumes sind bei Pod-Neuaufbau und Containerwechsel zu erhalten und wieder einzubinden. Schemaänderungen an Bestandsdaten benötigen einen eigenen Migrationsweg mit Datensicherung. [Such- und Speicherregeln](5-bausteinsicht.md#regeln-für-speicherung-und-suche) · [Datenbankschema und Wiederherstellung](../README.md#datenbankschema-und-wiederherstellung)
@@ -187,3 +195,11 @@ Beide Pods sind für den Trace-Export an ein gemeinsames internes Podman-Netz an
 Podman prüft im Monitoring-Pod alle 30 Sekunden Grafanas `/api/health` über Port 3000 und Tempos `/ready` über Port 3200. Grafana verwendet das im Image enthaltene `curl`. Das abgeleitete Tempo-Image enthält BusyBox für die HTTP-Abfrage innerhalb des Tempo-Containers.
 
 Zuständigkeiten und Datenhaltung beschreibt [Kapitel 5.3.5](5-bausteinsicht.md#535-monitoring).
+
+## 7.7 MLflow-Tracking
+
+Der Container `mlflow` läuft separat vom fachlichen Pod und vom Monitoring-Pod. `evaluate` und der Browser verwenden auf dem Windows-Host `http://127.0.0.1:5001`. Der Tracking-Server nimmt Metadaten und Artefaktdateien über dieselbe HTTP-Schnittstelle entgegen und stellt sie für den späteren Abruf bereit.
+
+Das Named Volume `mlflow-data` liegt in der Podman-Machine. Es enthält unter `/var/lib/mlflow/mlflow.db` die SQLite-Datenbank für Experimente, Laufstatus, Parameter und Messwerte. Unter `/var/lib/mlflow/artifacts` liegen die vom Tracking-Dienst gespeicherten Laufartefakte. Beim Ersatz des Containers wird dasselbe Volume mit denselben Pfaden erneut eingebunden. Für die Wiederherstellung werden SQLite-Datenbank und Artefaktverzeichnis gemeinsam gesichert.
+
+Der Abruf gespeicherter Ergebnisse bleibt bei gestopptem `vectorpod` verfügbar. [ADR 9.12](9-architekturentscheidungen.md#912-mlflow-für-experiment-tracking-einsetzen) · [FUE-07](10-qualitaetsanforderungen.md#fue-07-mlflow-nach-containerwechsel-wiederanlaufen-lassen)

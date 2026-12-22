@@ -451,6 +451,38 @@ Eigene `user_prompt`-Vorlagen erlauben ausschließlich `{context}` und `{questio
 
 Die Importpipeline bildet Chunk-IDs aus dem Dateistamm und der Chunknummer ab 1. Aus `rom.band1.txt` entsteht `rom.band1-1`, aus `rom` entsteht `rom-1`. Der Stamm muss innerhalb eines Embedding-Sets eindeutig sein; etwa `rom.txt` und `rom.md` kollidieren weiterhin (akzeptiertes Risiko R-02). Gegenueber alten Imports mehrteiliger Dateinamen entstehen andere IDs. Vor deren Wiederholungsimport den Altbestand pruefen und Bereinigung planen; alte Schluessel werden nicht automatisch entfernt oder migriert.
 
+## Referenzdatensatz mit evaluate auswerten
+
+Das Beispiel zeigt die vorgesehene Bedienung des geplanten CLI und setzt einen eingerichteten MLflow-Dienst voraus.
+
+Nach Abschluss des Imports bereitet der Experimentator zwei Fragenlisten für `rom-chunks-1000` vor. Er speichert die [JSON-Beispielkonfiguration](docs/5-bausteinsicht.md#json-versuchskonfiguration) als `evaluation/configs/rom-mit-reranking.json` und eine Kopie als `evaluation/configs/rom-ohne-reranking.json`. In der Kopie setzt er `name` auf `rom-ohne-reranking` und `reranking.enabled` auf `false`. MLflow zeigt den jeweiligen Konfigurationsnamen als `experiment_config_name`. Beide Läufe verwenden dieselbe Gold-Chunk-Datei, `num_results = 20`, `top_k = 5`, dieselben Modellkennungen und dieselben Generierungsprompts.
+
+```powershell
+python -m evaluate prepare-gold `
+  --reference references/kapitel-01.json `
+  --reference references/kapitel-02.json `
+  --embedding-set-id rom-chunks-1000 `
+  --document-version mommsen-2026-12-22-a `
+  --output artifacts/evaluation/rom-chunks-1000-a.gold.json
+
+$env:MLFLOW_TRACKING_URI = 'http://127.0.0.1:5001'
+$gold = 'artifacts/evaluation/rom-chunks-1000-a.gold.json'
+
+python -m evaluate run `
+  --gold $gold `
+  --config evaluation/configs/rom-ohne-reranking.json `
+  --experiment rom-retrieval `
+  --run-name ohne-reranking
+
+python -m evaluate run `
+  --gold $gold `
+  --config evaluation/configs/rom-mit-reranking.json `
+  --experiment rom-retrieval `
+  --run-name mit-reranking
+```
+
+Der Experimentator wählt beide Läufe in MLflow zum Vergleich aus. Der Lauf ohne Reranking bewertet die ersten fünf Retrieval-Treffer. Der andere Lauf bewertet die sortierte Reranking-Ausgabe bis zur selben Grenze. Beide Läufe zeigen MRR und Recall@5 sowie ihre wirksame Konfiguration. Das Reranking-Modell ist beim Lauf mit aktiviertem Reranking wirksam.
+
 ## Dokumentimport
 
 Aufrufe, Versuchskonfigurationen und Zwischenartefakte beschreibt die [Anleitung zum Dokumentimport](Ingest/README.md).

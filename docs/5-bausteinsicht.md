@@ -30,6 +30,7 @@ Das System erschließt Texte zur römischen Geschichte und beantwortet Fragen an
 | Fragesteller über HTTP | Frage, Set, Metrik, Trefferanzahl und optionale Reranking-Parameter | Antwort, Treffer und Laufzeitmetriken |
 | Importierender | UTF-8-Dateien, optional Start-Chunk | gespeicherte Chunks und Embeddings, Zwischenartefakte und Startnummer bei Fehlern |
 | Experimentierender | Fragen, Texte und Trefferlisten | Retrievaldiagnose, Modell- und Reranking-Ergebnisse |
+| Experimentierender mit Referenzdatensatz | JSON-Fragenlisten, Embedding-Set und Versuchskonfiguration | Gold-Chunk-Zuordnung, fachliche Bewertung und Vergleich gespeicherter Läufe in MLflow |
 | Beobachter | Anfrage-ID, Zeitbereich und Filter | Anwendungslogs, Trace-Zeitachse und Statistiken in Grafana |
 | Image-, Modell- und Paketquellen | Downloads beim Build bzw. Modellbereitstellen | Basisimages, Python-Pakete und Modellgewichte |
 
@@ -48,6 +49,10 @@ flowchart LR
     rag --> rerank[Reranker]
     vector --> db[(PostgreSQL mit pgvector)]
     tools[Lokale Abfrage- und Analysewerkzeuge] --> rag
+    references[Referenzfragen als JSON] --> experiment[evaluate]
+    experiment -->|Gold-Chunk-Zuordnung vorbereiten| vector
+    experiment -->|Evaluationsschritte ausführen| rag
+    experiment -->|Laufdaten und Ergebnisse speichern| mlflow[MLflow]
     rag -. Traces .-> tempo[Tempo]
     vector -. Traces .-> tempo
     rerank -. Traces .-> tempo
@@ -70,6 +75,8 @@ flowchart LR
 | Ollama | Embedding-, Antwort- und Keyword-Modelle ausführen | Externer Modelldienst, siehe [Verteilungssicht](7-verteilungssicht.md) |
 | Reranker | Frage-Dokument-Paare bewerten und sortieren | [app.py](../reranker/app.py), [Dockerfile](../reranker/Dockerfile) |
 | Lokale Werkzeuge | Abfragen und Analysen über die RAG-API, Textsuche über die Vector-API | [interact.py](../interact.py), [analyze.py](../analyze.py) |
+| evaluate | Referenzfragen einlesen, Gold-Chunk-Zuordnung vorbereiten und wiederverwenden, Bewertungsdurchläufe steuern und Ergebnisse veröffentlichen | [Neues CLI als Soll-Baustein](#536-evaluate-und-experiment-tracking) |
+| MLflow | Versuchsläufe dauerhaft speichern und in der Standardoberfläche vergleichen | [MLflow](#537-mlflow) |
 | Tempo | Traces der instrumentierten APIs entgegennehmen, speichern und zur Abfrage bereitstellen | [Monitoring](#535-monitoring) |
 | Alloy | JSON-Anwendungslogs der API-Container aus dem Podman-Journal lesen und an Loki weiterleiten | [Alloy-Konfiguration](../monitoring/api-logs.alloy) |
 | Loki | Anwendungslogs speichern und für LogQL-Abfragen bereitstellen | [Loki-Konfiguration](../monitoring/loki.yaml) |
@@ -182,7 +189,7 @@ Alle drei APIs verwenden die [gemeinsamen Health- und Info-Endpunkte](8-3-error-
 | Tempo | Empfängt die OpenTelemetry-Traces der drei APIs und stellt sie über seine Abfrageschnittstelle für Suche und Aggregation bereit. |
 | Alloy | Liest die Journaleinträge der drei API-Container anhand ihrer Containernamen. Leitet JSON-Zeilen mit dem Label `service` an Loki weiter und speichert seine Lesepositionen. |
 | Loki | Empfängt die Logs von Alloy über die Push-Schnittstelle und stellt sie über LogQL zur Suche bereit. Die Request-ID bleibt ein Feld der JSON-Zeile. |
-| Grafana | Fragt Tempo und Loki über eigene Datenquellen ab. Beobachter suchen Logs und Traces anhand der Request-ID, untersuchen die Trace-Zeitachse und vergleichen Versuchsreihen in Dashboards. |
+| Grafana | Fragt Tempo und Loki über eigene Datenquellen ab. Beobachter untersuchen Logs und Traces einzelner Aufrufe anhand der Request-ID und vergleichen Betriebskennzahlen in Dashboards. |
 
 Die APIs exportieren Traces an Tempo und schreiben Anwendungslogs auf stderr. Podman übernimmt die Anwendungslogs ins Journal. Alloy und Loki arbeiten außerhalb der fachlichen API-Aufrufe. [ADR 9.10](9-architekturentscheidungen.md#910-monitoring-über-strukturierte-ereignisse) · [Podman-Verteilung des Monitorings](7-verteilungssicht.md#76-monitoring-pod)
 
@@ -196,3 +203,127 @@ Die APIs exportieren Traces an Tempo und schreiben Anwendungslogs auf stderr. Po
 | Konfigurations- und Dashboard-Dateien | Tempo, Loki und Alloy lesen ihre jeweilige Konfiguration aus Dateien. Grafana liest die Provisionierungsdateien für beide Datenquellen und die Dashboard-Definitionen. |
 
 Die Zuordnung dieser Datenbestände zu Volumes und Dateieinbindungen beschreibt die [Verteilungssicht](7-verteilungssicht.md#74-persistente-daten-und-lebensdauer).
+
+### 5.3.6 evaluate und Experiment-Tracking
+
+Das eigenständige CLI `python -m evaluate` stellt zwei getrennte Module über die Unterbefehle `prepare-gold` und `run` bereit. `analyze.py` dient weiterhin der Diagnose einzelner Fragen.
+
+| Modul | Eingaben und Zuständigkeit | Ergebnis |
+|---|---|---|
+| `prepare-gold` | Liest eine oder mehrere JSON-Fragenlisten mit `kapitel`, `frage`, `antwort` und `beleg`. Ermittelt die Zuordnung für das angegebene Set und den angegebenen Dokumentstand anhand der vollständigen, über die Vector-API verfügbaren Chunktexte einschließlich eventueller Anreicherung. | Selbstständiges JSON-Artefakt mit Referenzinhalten und Gold-Chunk-Zuordnung. |
+| `run` | Liest das explizit gewählte Artefakt und die Versuchskonfiguration. Steuert die RAG-Evaluationsendpunkte, berechnet Kennzahlen und übergibt den Lauf an MLflow. | MLflow-Lauf mit Bewertungsgrundlagen, Metriken und Statusparametern. |
+
+`prepare-gold` liest die vorhandenen JSON-Fragenlisten in ihrem bestehenden Format ein. Die Quelldateien bleiben unverändert. Bei einem JSON-Syntaxfehler meldet das CLI die betroffene Datei sowie Zeile und Spalte und bricht die Vorbereitung ab.
+
+Schema v1 und eindeutige Frage-IDs gelten ausschließlich für das erzeugte Gold-Chunk-Artefakt. `prepare-gold` und `run` verwenden dafür dasselbe Modell und dieselben Format- und Konsistenzprüfungen. Der Experimentator verantwortet die Übereinstimmung des gewählten Artefakts mit dem aktuellen Chunkbestand. [ADR 9.13](9-architekturentscheidungen.md#913-gold-chunk-zuordnung-als-versioniertes-json-artefakt-speichern)
+
+#### Schema v1 des Gold-Chunk-Artefakts
+
+Das Beispiel zeigt die Mittelmeerfrage mit ihren vollständigen Referenzinhalten. Digest, Dokumentstand und Chunk-Zuordnung sind Beispielwerte.
+
+```json
+{
+  "format_version": 1,
+  "created_at": "2026-12-22T10:30:00Z",
+  "embedding_set_id": "rom-chunks-1000",
+  "document_version": "mommsen-2026-12-22-a",
+  "references": [
+    {
+      "file": "mommsen_rag_gold_pg3060.json",
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    }
+  ],
+  "questions": [
+    {
+      "question_id": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef:0",
+      "reference_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "question_index": 0,
+      "kapitel": "Kapitel I. Einleitung",
+      "frage": "Wie beeinflusste die geographische Beschaffenheit des Mittelmeerraums die Herausbildung der frühen Hochkulturen der Alten Welt?",
+      "antwort": "Das Mittelmeer verband als großes Binnenmeer Afrika, Asien und Europa und schuf durch Küstenformen und Inseln einen gemeinsamen Kulturraum. So konnten verschiedene Völker trotz unterschiedlicher Herkunft historisch ein Ganzes bilden.",
+      "belege": [
+        {
+          "text": "Rings um das mannigfaltig gegliederte Binnenmeer ... siedelten ... Voelkerstaemme sich an",
+          "chunk_ids": []
+        },
+        {
+          "text": "die drei Teile der Alten Welt scheidet und verbindet",
+          "chunk_ids": ["pg3060-12"]
+        }
+      ],
+      "gold_chunk_ids": ["pg3060-12"]
+    }
+  ]
+}
+```
+
+| Ebene | Pflichtfelder und Typen |
+|---|---|
+| Artefakt | `format_version` ist die Ganzzahl `1`. `created_at` ist ein UTC-Zeitstempel. `embedding_set_id` und `document_version` sind nichtleere Zeichenketten. `references` und `questions` sind nichtleere Listen. |
+| Referenz | `file` ist der nichtleere Dateiname zur Herkunftsangabe. `sha256` enthält den SHA-256-Digest der ursprünglichen Dateibytes als 64 kleingeschriebene Hexzeichen. |
+| Frage | `reference_sha256` verweist auf einen Eintrag in `references`. `question_index` ist eine nichtnegative Ganzzahl. `question_id`, `kapitel`, `frage` und `antwort` sind nichtleere Zeichenketten. `belege` ist eine nichtleere Liste. `gold_chunk_ids` ist eine Liste eindeutiger, nichtleerer Chunk-IDs. |
+| Beleg | `text` ist der nichtleere Belegtext. `chunk_ids` ist eine Liste eindeutiger, nichtleerer Chunk-IDs. Eine leere Liste steht für einen geprüften Beleg ohne vollständigen Treffer. |
+
+`prepare-gold` bildet die Frage-ID als `<reference_sha256>:<question_index>`. Der Index ist die nullbasierte Position in der ursprünglichen Fragenliste. Dieselben Dateibytes und dieselbe Position ergeben dieselbe ID über mehrere Vorbereitungen hinweg, unabhängig vom Dateipfad, der Reihenfolge der ausgewählten Dateien oder der Embedding-Set-ID. Nach einer Änderung der Dateibytes bezeichnet der neue Digest einen neuen Referenzstand.
+
+- Doppelt ausgewählte Referenzdateien mit demselben Digest, doppelte Frage-IDs und identische Frageeinträge aus Kapitel, Frage, Antwort und Belegliste führen zu einem Eingabefehler. Gleicher Fragetext mit abweichender Antwort oder Belegliste bleibt zulässig.
+- Doppelte Belege innerhalb derselben Frage führen zu einem Eingabefehler. Für diesen Vergleich gelten die Normalisierung von Großschreibung und Leerraum sowie die Gleichwertigkeit von `...` und `…`. Derselbe Beleg darf bei unterschiedlichen Fragen vorkommen.
+- Dieselbe Chunk-ID darf in den Trefferlisten mehrerer Belege stehen. In jeder einzelnen ID-Liste steht sie höchstens einmal. `gold_chunk_ids` muss der eindeutigen Vereinigung aller Trefferlisten der Frage entsprechen. Belegabdeckung und Bewertbarkeit werden daraus und aus den Belegtreffern abgeleitet.
+
+`prepare-gold` prüft das Artefakt vor dem Schreiben. `run` weist eine fehlende oder unbekannte Formatversion sowie fehlende, unbekannte, typfalsche oder widersprüchliche Felder vor RAG-Aufrufen und vor der MLflow-Laufanlage zurück. Die Meldung nennt Artefaktdatei und betroffenes Feld. [EVAL-09](../requirements/EVAL-09.md)
+
+`evaluate` verwendet die Evaluationsendpunkte der RAG-API und berechnet die fachlichen Kennzahlen. Für Answer Correctness muss er den tatsächlich an das Antwortmodell übergebenen Quellenkontext kennen. Ein zusammengestellter Kontext aus der API-Antwort genügt dafür nur, wenn der verwendete Prompt ihn auch übergibt. Der Client hält die wirksame Konfiguration fest, einschließlich der Eingabeparameter und der Bewertungsmethode.
+
+Für MRR und Recall@k begrenzt `top_k` die bewertete Rangliste und bestimmt zugleich das `k` der Recall-Metrik. Bei aktivem Reranking übergibt `evaluate` denselben Wert an den Reranking-Schritt und bewertet dessen sortierte Ausgabe. Ohne Reranking bewertet er die Retrieval-Liste in ihrer ursprünglichen Reihenfolge bis `top_k`. Kürzere Listen bleiben gültig und werden mit allen vorhandenen Treffern unter dem konfigurierten `k` bewertet. In beiden Laufmodi übergibt `evaluate` dieselbe begrenzte Rangliste in dieser Reihenfolge an den Generierungsschritt. `num_results` bestimmt die Zahl der angeforderten Retrieval-Kandidaten.
+
+#### JSON-Versuchskonfiguration
+
+`run --config` liest eine JSON-Datei je Versuch. Das folgende Beispiel aktiviert Reranking.
+
+```json
+{
+  "name": "rom-mit-reranking",
+  "embedding_set_id": "rom-chunks-1000",
+  "embedding_model": "snowflake-arctic-embed2",
+  "metric": "cosine",
+  "num_results": 20,
+  "top_k": 5,
+  "reranking": {
+    "enabled": true,
+    "model": "cross-encoder/ms-marco-MiniLM-L6-v2"
+  },
+  "generation": {
+    "model": "gemma4:e4b",
+    "system_prompt": "Beantworte die Frage anhand des Quellenkontexts. Benenne fehlende Angaben.",
+    "user_prompt": "Quellenkontext:\n{context}\n\nFrage: {question}"
+  }
+}
+```
+
+| Feld | Bedeutung und Übergabe |
+|---|---|
+| `name` | Frei vergebener, nichtleerer Name der Versuchskonfiguration. `evaluate` speichert ihn in MLflow als `experiment_config_name`. Bei fachlichen Änderungen vergibt der Experimentator für neue Läufe einen neuen Namen und verantwortet die Zuordnung. |
+| `embedding_set_id` | Set für die Vektorsuche. Die ID muss derjenigen im Gold-Chunk-Artefakt entsprechen. |
+| `embedding_model` | Erwartetes Modell für das Set und das Frageembedding. Der Experimentator übernimmt es aus der dokumentierten Set-Zuordnung. Der Client gleicht es vor dem Lauf mit dem von der RAG-API unter `/actuator/info` gemeldeten Embedding-Modell ab. Das Feld schaltet das Dienstmodell nicht um. Bei Abweichung startet die Bewertung nicht. |
+| `metric`, `num_results` | Suchmetrik und angeforderte Kandidatenzahl für `/evaluate/retrieve`. |
+| `top_k` | Positive ganzzahlige Grenze der bewerteten Rangliste und zugleich Recall-Grenze. Bei aktivem Reranking geht derselbe Wert an `/evaluate/rerank`. |
+| `reranking.enabled`, `reranking.model` | Der boolesche Schalter entscheidet über den Reranking-Aufruf. Bei `true` ist die Modellkennung erforderlich und wird als `reranker` übergeben. Bei `false` bleibt eine vorhandene Modellkennung inaktiv. |
+| `generation.model`, `generation.system_prompt`, `generation.user_prompt` | Antwortmodell und Promptvorlagen für `/evaluate/generate`. Der Client übergibt das Modell als `answer_model` sowie beide Promptfelder unter ihren Namen. Die Benutzervorlage bindet den Quellenkontext und die Frage ein. |
+
+Die MLflow-Anbindung von `evaluate` speichert pro ausgeführter Konfiguration einen Lauf mit `experiment_config_name`, Referenz- und Dokumentstand, Embedding-Set, Bezug zur Gold-Chunk-Zuordnung, wirksamer Konfiguration, Belegabdeckung und Zahl bewertbarer Fragen. Die Konfiguration weist insbesondere `top_k`, `num_results` und den Reranking-Modus aus. Sie übergibt je Kennzahl den Status als Parameter und bei einer Messung den ursprünglichen Wert als numerische Metrik. Recall-Grenzen erhalten eigene Metrikschlüssel. Die Zahl der Fragen mit `no_context` wird je Lauf als numerische Kennzahl `no_context_count` gespeichert und in MLflow angezeigt. MLflow verwaltet und vergleicht die Läufe. [Laufzeitsicht](6-laufzeitsicht.md#64-referenzdatensatz-auswerten) · [ADR 9.12](9-architekturentscheidungen.md#912-mlflow-für-experiment-tracking-einsetzen)
+
+#### Technische Fehler und Neustart
+
+Scheitert ein Verarbeitungsschritt für eine einzelne Frage technisch, bricht `evaluate run` die Bewertung ab und meldet die betroffene Frage und den Schritt. Aus den bis dahin bewerteten Fragen werden keine Versuchsergebnisse an MLflow veröffentlicht. Ein erfolgreicher Retrieval-Aufruf ohne Treffer und `no_context` mit Ersatzantwort sind reguläre Ergebnisse. Der Client führt die Bewertung nach den fachlichen Regeln fort.
+
+Scheitert die Übergabe an MLflow, meldet der Client den fehlgeschlagenen Lauf und gibt die MLflow-Lauf-ID aus, sofern sie bekannt ist. Hat MLflow bereits Teilergebnisse gespeichert, löscht der Experimentator den unvollständigen Lauf manuell in MLflow. Bei einer Wiederholung startet er `evaluate run` erneut mit der gewählten Konfiguration und demselben Artefakt. Der Client wertet alle Fragen neu aus und legt für die Veröffentlichung einen neuen MLflow-Lauf an.
+
+### 5.3.7 MLflow
+
+MLflow speichert die Versuchsläufe samt Bewertungsgrundlagen und stellt die Standard-Vergleichsseite bereit. Statusparameter erscheinen unter **Parameters**, gemessene Werte einschließlich `0` unter **Metrics**. [ADR 9.12](9-architekturentscheidungen.md#912-mlflow-für-experiment-tracking-einsetzen) · [Verteilungssicht](7-verteilungssicht.md#77-mlflow-tracking)
+
+#### Status für frühere MLflow-Läufe nachtragen
+
+1. Bei Einführung einer Metrik stößt der Experimentator den einmaligen Nachtrag ausdrücklich an. Er legt den Metrikschlüssel und die betroffenen abgeschlossenen Läufe fest, für die die Kennzahl bisher nicht erhoben wurde. Der Nachtrag erfolgt als eigener Vorgang außerhalb des regulären Bewertungsdurchlaufs.
+2. Der Vorgang liest pro ausgewählter Lauf-ID den zugehörigen Statusparameter und den Metrikwert. Fehlen beide und ist die fehlende Erhebung für den Lauf geklärt, ergänzt er über die MLflow-Tracking-Schnittstelle den Status „nicht erhoben“. Ein bestehender Status oder Messwert bleibt erhalten. Bei einem vorhandenen Messwert ohne Status wird die Abweichung gemeldet. Eine Wiederholung lässt bereits ergänzte Statusparameter bestehen.
+3. Der Experimentator kann frühere und aktuelle Läufe auf der Standard-Vergleichsseite auswählen. Beispielsweise zeigt `Additional_status` unter **Parameters** für einen früheren Lauf „nicht erhoben“. Die Spalte der Zusatzmetrik kann dort unter **Metrics** als `NaN` erscheinen. Für den aktuellen Lauf zeigt die Seite den tatsächlich gespeicherten Wert, sofern die Metrik gemessen wurde. [ADR 9.12](9-architekturentscheidungen.md#912-mlflow-für-experiment-tracking-einsetzen)

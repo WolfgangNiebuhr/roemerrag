@@ -305,3 +305,108 @@ Unter WSL-NAT kann der Windows-Gateway eine aus dem Container erreichbare Adress
 Die automatische Ermittlung beginnt bei `http://host.containers.internal:11434`. Unter WSL stammen weitere Kandidaten aus `/proc/net/route`. Embedding und Antwortgenerierung verwenden dieselbe Basisadresse. Der Cache gilt für die Lebensdauer des Python-Prozesses.
 
 Die Automatik funktioniert nur mit den im Container sichtbaren Routen. Bei einer eigenen Container-Bridge kann deren Gateway statt des Windows-Gateways sichtbar sein. Für solche Netze oder einen entfernten Ollama-Server lässt sich das Ziel über `OLLAMA_BASE_URL` vorgeben. Der Resolver ändert weder Firewallregeln noch Ollamas Netzwerkbindung.
+
+## 6.4 Referenzdatensatz auswerten
+
+### Gold-Chunk-Zuordnung auf Anforderung vorbereiten
+
+```mermaid
+sequenceDiagram
+    actor Operator as Experimentator
+    participant Client as evaluate (prepare-gold)
+    participant References as Referenzfragen als JSON
+    participant Vector as Vector-API
+    participant Artifact as Gold-Chunk-Artefakt
+
+    Operator->>Client: Vorbereitung für Set und Dokumentstand anstoßen
+    Client->>References: Ausgewählte Fragenlisten lesen
+    References-->>Client: Referenzfragen und Belege
+    Client->>Client: Referenzdaten prüfen
+    loop Je Beleg
+        Client->>Vector: GET /find mit Set-ID und Suchmuster
+        Vector-->>Client: Kandidaten-IDs oder technischer Fehler
+        Client->>Vector: GET /chunks/<chunk_id> je Kandidat im gewählten Set
+        Vector-->>Client: Gespeicherte Chunktexte
+        Client->>Client: Vollständige Belegtreffer prüfen
+    end
+    alt Alle Belegsuchen vollständig
+        Client->>Client: Gold-Chunk-IDs je Frage und Belegabdeckung ermitteln
+        Client->>Artifact: Referenzinhalte und Zuordnung als versioniertes JSON speichern
+        Client-->>Operator: Artefakt zur expliziten Auswahl melden
+    else Suchfehler
+        Client-->>Operator: Vorbereitung als fehlgeschlagen melden
+    end
+```
+
+Der Experimentator verwendet einen vollständig importierten Chunkbestand. Änderungen am Referenz- oder Dokumentstand erfordern eine neue Vorbereitung. Die Suche erfasst den gesamten gespeicherten Chunktext einschließlich Anreicherung. Groß- und Kleinschreibung wird ignoriert, zusammenhängender Leerraum zu einem Leerzeichen zusammengefasst. Umlautschreibweisen bleiben erhalten. Wörtliche SQL-Musterzeichen im Beleg behandelt der Client als Text.
+
+Die Belegabdeckung ist der Anteil der Belege mit mindestens einem vollständigen Treffer. Bei einem technischen Suchfehler steht kein Artefakt zur Bewertung bereit. [ADR 9.13](9-architekturentscheidungen.md#913-gold-chunk-zuordnung-als-versioniertes-json-artefakt-speichern)
+
+#### Suchablauf am Mittelmeer-Beleg
+
+Für den Beleg „Rings um das mannigfaltig gegliederte Binnenmeer … siedelten … Voelkerstaemme sich an“ verwendet `prepare-gold` den bestehenden Endpunkt `GET /find` mit der gewählten `embedding_set_id` und folgendem dekodierten Wert für `query`. Mit `...` an denselben Stellen entsteht dasselbe Muster.
+
+```text
+%Rings%um%das%mannigfaltig%gegliederte%Binnenmeer%siedelten%Voelkerstaemme%sich%an%
+```
+
+Der HTTP-Client kodiert den Parameter für die URL. Das Muster setzt bei Wildcards und Leerraum jeweils `%` und erlaubt so auch Zeilenumbrüche innerhalb einer festen Passage. Es erfasst zusätzlich Chunks mit eingefügten Wörtern. Die Vector-API liefert die zugehörigen Kandidaten-IDs per `ILIKE`.
+
+Ein Zeilenumbruch zwischen „das“ und „mannigfaltig“ wird zu einem Leerzeichen und erhält den Treffer. Ein eingefügtes „sehr“ an derselben Stelle unterbricht die feste Passage und verwirft den Kandidaten. Zwischen „Binnenmeer“ und „siedelten“ sowie zwischen „siedelten“ und „Voelkerstaemme“ sind durch die Wildcards auch längere Einschübe oder leere Übergänge zulässig. Alle festen Passagen müssen in der vorgegebenen Reihenfolge im selben Chunk vorkommen.
+
+### Bewertung ausführen und Lauf veröffentlichen
+
+```mermaid
+sequenceDiagram
+    actor Operator as Experimentator
+    participant Client as evaluate (run)
+    participant Artifact as Gold-Chunk-Artefakt
+    participant RAG as RAG-API
+    participant MLflow
+
+    Operator->>Client: Bewertung mit Konfiguration und gewähltem Artefakt starten
+    Client->>Artifact: Zuordnung lesen
+    Artifact-->>Client: Referenzinhalte, Herkunft, Set-ID und Gold-Chunk-IDs
+    Client->>Client: Format, interne Konsistenz und Set-ID prüfen
+    alt Eingaben passen
+        loop Je Referenzfrage
+            Client->>RAG: POST /evaluate/retrieve
+            RAG-->>Client: Geordnete Treffer
+            opt Reranking gewählt
+                Client->>RAG: POST /evaluate/rerank mit Treffern und top_k
+                RAG-->>Client: Neu geordnete Trefferauswahl
+            end
+            Client->>RAG: POST /evaluate/generate mit derselben Rangliste bis top_k
+            RAG-->>Client: Antwort, Kontext und verwendete Chunk-IDs
+            Client->>Client: MRR und Recall aus Rangliste bis top_k und Gold-Chunk-IDs ermitteln
+            alt Generierte Antwort vorhanden
+                Client->>Client: Antwort anhand Soll-Antwort und Quellenkontext mit G-Eval bewerten
+            else no_context
+                Client->>Client: Frage mit 0 bewerten und no_context mitzählen
+            end
+            break Technischer Fehler bei einer Frage
+                Client-->>Operator: Lauf abbrechen und betroffene Frage melden
+            end
+        end
+        Client->>Client: Kennzahlen und Bewertungsstatus je Lauf ermitteln
+        Client->>MLflow: Konfigurationsname, Bewertungsgrundlagen, Messwerte und Statusparameter speichern
+        alt Übergabe vollständig bestätigt
+            MLflow-->>Client: Bestätigung
+            Client-->>Operator: Erfolgreichen Lauf melden
+        else Übergabefehler
+            Client-->>Operator: Lauf abbrechen und bekannte MLflow-Lauf-ID melden
+        end
+    else Artefakt ungültig oder unpassend
+        Client-->>Operator: Eingabefehler melden
+    end
+```
+
+Der Experimentator prüft die Übereinstimmung des gewählten Artefakts mit dem aktuellen Chunkbestand. Die Referenzinhalte stammen aus dem Artefakt. Vor der Bewertung gleicht der Client das erwartete Embedding-Modell mit der RAG-API ab. [JSON-Versuchskonfiguration](5-bausteinsicht.md#json-versuchskonfiguration)
+
+Für MRR und Recall@k zählt bei Reranking dessen sortierte Ausgabe, sonst die Retrieval-Reihenfolge. Der Client begrenzt die Liste auf `top_k` und verwendet sie in derselben Reihenfolge auch für die Generierung. `top_k` bestimmt die Recall-Grenze. Kürzere Listen gehen mit allen vorhandenen Treffern ein. Der Nenner für Recall ist die Gesamtzahl der Gold-Chunk-IDs der Frage. Eine bewertbare Frage ohne Gold-Treffer trägt null zu beiden Mittelwerten bei. Fragen ohne Gold-Chunk bleiben aus beiden Mittelungen ausgeschlossen. Sind keine Fragen bewertbar, erhalten beide Kennzahlen den Status „nicht bewertbar“. [EVAL-09](../requirements/EVAL-09.md)
+
+Für generierte Antworten übergibt `evaluate` Frage, Soll-Antwort, Ist-Antwort und den tatsächlich verwendeten Quellenkontext an G-Eval. Der Laufwert mittelt die Fragewerte einschließlich der gemessenen Nullen bei `no_context` über alle Referenzfragen. Die Anzahl dieser Fälle ist in MLflow als `no_context_count` sichtbar. G-Eval bewertet mit einer festen Rubrik und `gemma4:e4b` über den lokalen Ollama-Dienst. [ADR 9.14](9-architekturentscheidungen.md#914-answer-correctness-mit-g-eval-bewerten)
+
+[CLI-Beispiel](../README.md#referenzdatensatz-mit-evaluate-auswerten) · [Fehler und Neustart](5-bausteinsicht.md#technische-fehler-und-neustart)
+
+Die Qualitätsszenarien prüfen die [Wiederverwendung der Zuordnung](10-qualitaetsanforderungen.md#fue-04-gold-chunk-zuordnung-wiederverwenden) und die [Neuzuordnung nach Wiederholungsimport](10-qualitaetsanforderungen.md#fue-05-gold-chunks-neu-zuordnen).

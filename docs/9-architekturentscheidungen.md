@@ -169,7 +169,7 @@ Retrieval, Reranking und Generierung sind über eigene zustandslose Evaluationse
 
 ### Konsequenzen
 
-Aufrufer steuern die Abfolge und verwalten die Eingaben und Zwischenergebnisse für Wiederholungen. Einheitliche Chunkobjekte erhalten dabei die Chunk-ID, Distanzen und vorhandene Scores. Neue Optionen eines Schritts können im Experimentclient und am betreffenden Endpunkt eingeführt werden.
+Aufrufer steuern die Abfolge und verwalten die Eingaben und Zwischenergebnisse für Wiederholungen. Einheitliche Chunkobjekte erhalten dabei die Chunk-ID, Distanzen und vorhandene Scores. Neue Optionen eines Schritts können in `evaluate` und am betreffenden Endpunkt eingeführt werden.
 
 ## 9.7 Lokale Referenzumgebung
 
@@ -320,7 +320,7 @@ Einzelne RAG-Anfragen sollen interaktiv nachvollziehbar sein. Für den Vergleich
 
 ### Entscheidung
 
-OpenTelemetry erfasst die Laufzeiten und die Hierarchie der Aufrufe als Spans. Tempo speichert die Traces und stellt sie für Suche und Aggregation bereit. Grafana ermöglicht die interaktive Suche nach der ID, die Analyse auf der Trace-Zeitachse und den Vergleich von Versuchsreihen in vorbereiteten Dashboards. Diese Kombination deckt Einzelanalysen und wiederkehrende Statistiken über dieselbe Oberfläche ab. [Grafana-Tempo-Datenquelle](https://grafana.com/docs/grafana/latest/datasources/tempo/)
+OpenTelemetry erfasst die Laufzeiten und die Hierarchie der Aufrufe als Spans. Tempo speichert die Traces und stellt sie für Suche und Aggregation bereit. Grafana ermöglicht die interaktive Suche nach der ID, die Analyse auf der Trace-Zeitachse und den Vergleich von Betriebskennzahlen über mehrere Aufrufe hinweg. Die fachliche Laufverwaltung und der Vergleich gespeicherter Qualitätsbewertungen liegen beim [Experiment-Tracking](#912-mlflow-für-experiment-tracking-einsetzen). [Grafana-Tempo-Datenquelle](https://grafana.com/docs/grafana/latest/datasources/tempo/)
 
 Decorators kapseln das Starten und Beenden der Spans für fachliche Verarbeitungsschritte wie Retrieval und Reranking. Dadurch bleibt die Span-Verwaltung von der fachlichen Anwendungslogik getrennt. Zwischenergebnisse wie Trefferzahlen und fachlich erkannte Fehler werden am jeweiligen Verarbeitungsschritt als Attribute oder Ereignisse erfasst. [OpenTelemetry-Instrumentierung für Python](https://opentelemetry.io/docs/languages/python/instrumentation/)
 
@@ -339,3 +339,96 @@ Für die Suche in Anwendungslogs liest Grafana Alloy die strukturierten API-Logs
 **Status** · akzeptiert
 
 `POST /rerank` bewertet auch leere und ausschließlich aus Leerraum bestehende Strings. Die direkte Evaluation kann damit die vorgegebene Treffermenge einschließlich ihrer ursprünglichen Indizes untersuchen. Der reguläre Retrievalpfad und die Kontextbildung schließen leere Treffertexte weiterhin aus. Eine leere Dokumentliste löst keinen Modellaufruf aus. [Bausteinsicht](5-bausteinsicht.md#534-ollama-und-reranker)
+
+## 9.12 MLflow für Experiment-Tracking einsetzen
+
+### Status
+
+Angenommen am 22.12.2026.
+
+### Kontext
+
+Der Experimentator soll abgeschlossene RAG-Bewertungen lokal dauerhaft speichern, ihre Bewertungsgrundlagen später abrufen und ausgewählte Läufe grafisch vergleichen können. Die Unterscheidung zwischen „nicht erhoben“, „nicht bewertbar“ und einer gemessenen Null gehört zur fachlichen Auswertung. `evaluate` verantwortet die fachliche Bewertung. Grafana dient der Diagnose einzelner Aufrufe und der Auswertung von Betriebskennzahlen. [EVAL-09](../requirements/EVAL-09.md) · [EVAL-10](../requirements/EVAL-10.md)
+
+### Optionen
+
+- **MLflow** übernimmt Laufverwaltung, persistente Ablage von Metriken und Parametern sowie deren Vergleich. Ein lokaler Einzelplatzbetrieb mit SQLite ist möglich. Die Standard-Metriktabelle benötigt ergänzende Statusparameter zur fachlichen Einordnung fehlender Werte. [MLflow Tracking](https://mlflow.org/docs/latest/tracking/index.html)
+- **ClearML** bietet einen Vergleich ausgewählter Tasks mit Konfigurationen und skalaren Metriken. Sein selbst gehosteter Server bringt zusätzliche Speicherdienste mit. [ClearML-Vergleich](https://clear.ml/docs/latest/docs/webapp/webapp_exp_comparing/) · [ClearML-Server](https://clear.ml/docs/latest/docs/deploying_clearml/clearml_server_config/)
+- **Aim** bietet ein lokales Repository und einen grafischen Explorer mit Schwerpunkt auf Metrikreihen. Die Darstellung einzelner Endwerte mit ihren Bewertungsgrundlagen hätte eine eigene Eignungsprüfung erfordert. [Aim Metrics Explorer](https://github.com/aimhubio/aim/blob/main/docs/source/ui/pages/explorers.md)
+- **Opik** bringt Datensatzversionierung und den Vergleich von LLM-Evaluationen mit. Der lokale Compose-Stack und das Modell aus Datensatz, Einzelfällen und Scores gehen über die hier benötigte Verwaltung bereits berechneter Laufaggregate hinaus. [Opik-Evaluation](https://www.comet.com/docs/opik/evaluation/concepts) · [Lokaler Betrieb](https://www.comet.com/docs/opik/self-host/local_deployment/)
+
+### Entscheidung
+
+MLflow wird lokal für Laufverwaltung, dauerhafte Ablage und grafischen Vergleich eingesetzt. `evaluate` übergibt die ursprünglich ermittelten Werte, die wirksame Konfiguration und die Bewertungsgrundlagen einschließlich Datenständen, Belegabdeckung und Zahl bewertbarer Fragen. Recall-Werte mit unterschiedlichem k erhalten eigene Metrikschlüssel. Der frei vergebene Name der Versuchskonfiguration wird als `experiment_config_name` gespeichert. Der Experimentator verantwortet die Zuordnung zum Inhalt der Konfiguration und vergibt für fachliche Änderungen einen neuen Namen.
+
+Der Tracking-Dienst läuft im separaten Podman-Container `mlflow`. Für den Einzelplatzbetrieb speichert er Laufdaten in SQLite und Artefakte im lokalen Dateisystem. Beide liegen in einem persistenten Named Volume. Die ebenfalls betrachtete Nutzung des vorhandenen PostgreSQL würde den historischen Abruf an die Verfügbarkeit von `vectordb` in `vectorpod` binden. SQLite hält den Tracking-Dienst davon unabhängig. [Verteilungssicht](7-verteilungssicht.md#77-mlflow-tracking)
+
+Zu jeder Kennzahl wird je Lauf ein expliziter Statusparameter geführt. Er unterscheidet „nicht erhoben“, „nicht bewertbar“ und „gemessen“. Ein numerischer Metrikwert wird bei einer Messung gespeichert, einschließlich des Werts `0`. Bei später eingeführten Kennzahlen muss der Zustand „nicht erhoben“ für ältere Läufe im Vergleich sichtbar sein. Die MLflow-Standardseite genügt mit der getrennten Anzeige des Status unter **Parameters** und des Messwerts unter **Metrics**. Dadurch kann der Vergleich mit der Standardoberfläche erfolgen. [Eignungstest](../changelog.md#mlflow-für-eval-10-lokal-erprobt)
+
+Bei Einführung einer Metrik stößt der Experimentator einmalig einen expliziten Statusnachtrag für die betroffenen abgeschlossenen Läufe an. Er berücksichtigt nur Läufe, bei denen feststeht, dass die Metrik damals nicht erhoben wurde. Der Nachtrag ergänzt den bisher fehlenden Statusparameter mit „nicht erhoben“ an der bestehenden Lauf-ID. Vorhandene Statusparameter, Metrikwerte und Abschlussdaten bleiben erhalten. Ein fehlender numerischer Wert allein belegt keine fehlende Erhebung. [MLflow-Baustein](5-bausteinsicht.md#status-für-frühere-mlflow-läufe-nachtragen)
+
+### Konsequenzen
+
+- `evaluate` benötigt eine MLflow-Anbindung und eine Zuordnung von Metriken zu Statusparametern. Die fachliche Berechnung bleibt bei `evaluate`.
+- Die Metrikschlüssel müssen die MLflow-Namensregeln erfüllen. Für unterschiedliche Recall-Grenzen eignen sich etwa `Recall k5` und `Recall k10`.
+- Fehlende numerische Werte können in der Metriktabelle als `NaN` erscheinen. Für deren Bedeutung ist der Statusparameter derselben Kennzahl maßgeblich.
+- Der Langzeitabruf setzt persistente MLflow-Speicherung voraus und ist unabhängig von der Aufbewahrung der Betriebslogs und Traces.
+
+## 9.13 Gold-Chunk-Zuordnung als versioniertes JSON-Artefakt speichern
+
+### Status
+
+Angenommen am 22.12.2026.
+
+### Kontext
+
+Die Zuordnung von Referenzbelegen zu Chunk-IDs wird für mehrere Bewertungsdurchläufe wiederverwendet. Der Import kennt bereits versionierte, explizit ausgewählte Zwischenartefakte pro Dokument. Ein Wiederholungsimport kann unter derselben Embedding-Set-ID Chunktexte aktualisieren und überzählige Chunks löschen. Die Gold-Chunk-Zuordnung kann mehrere Dokumente und Referenzdateien umfassen. [Importkonzept](8-4-importkonzept.md) · [EVAL-09](../requirements/EVAL-09.md)
+
+### Optionen
+
+- **Selbstständiges JSON-Artefakt** folgt der expliziten Wiederverwendung des Imports und fasst Referenzinhalte und Zuordnung für mehrere Dateien zusammen. Der Experimentator wählt eine Datei für die Bewertung aus.
+- **JSON-Artefakt nur mit Chunk-Zuordnung** hält den Referenzdatensatz getrennt. Jeder Bewertungsdurchlauf müsste die ursprünglichen Referenzdateien erneut einlesen und mit der Zuordnung abgleichen.
+- **Einträge in Importartefakten** halten die Zuordnung nahe am jeweiligen Dokument. Die Auswertung müsste Zuordnungen über mehrere Artefakte zusammenführen und Änderungen am Referenzdatensatz in diesen Artefakten nachziehen.
+- **Tabelle im Vektorspeicher** erlaubt zentrale Abfragen. Sie erfordert ein Schema, eine API und Regeln für die Lebensdauer der Zuordnungen bei Importen.
+- **MLflow-Artefakt als primärer Speicher** hält die Zuordnung bei den Versuchsläufen. Die Vorbereitung und Auswahl wären dadurch bereits vor der fachlichen Bewertung an MLflow gebunden.
+
+### Entscheidung
+
+Das Modul `prepare-gold` erstellt auf ausdrückliche Anforderung ein separates lokales JSON-Artefakt aus den Referenzdateien und dem vollständig importierten Bestand der Vector-API. Es übernimmt die vollständigen Fragen, Soll-Antworten und Belege zusammen mit den Treffern je Beleg und den eindeutigen Gold-Chunk-IDs je Frage. Formatversion, Erstellungszeitpunkt, Identität des Referenzstands, Embedding-Set-ID und der angegebene Dokumentstand halten die Herkunft fest.
+
+Das Artefakt bildet die Schnittstelle zum getrennten Modul `run`. Der Experimentator wählt es zusammen mit der Versuchskonfiguration explizit aus. `run` entnimmt die Referenzinhalte und Gold-Chunk-IDs derselben Datei. Das Gold-Chunk-Artefakt verbleibt lokal. Der MLflow-Lauf hält die verwendeten Bewertungsgrundlagen und den Bezug zur Zuordnung fest. [Bausteinsicht](5-bausteinsicht.md#536-evaluate-und-experiment-tracking) · [Laufzeitsicht](6-laufzeitsicht.md#64-referenzdatensatz-auswerten)
+
+### Konsequenzen
+
+- Beide Module prüfen Format und interne Konsistenz über dasselbe Artefaktmodell. `run` prüft die Embedding-Set-ID gegen die Versuchskonfiguration. Die Übereinstimmung mit dem aktuellen Chunkbestand desselben Sets liegt in der Verantwortung des Experimentators.
+- Nach Änderungen der Referenzdateien oder nach einem abgeschlossenen Import mit geändertem Chunkbestand stößt der Experimentator eine neue Vorbereitung an und wählt das neue Artefakt für weitere Bewertungen. Frühere MLflow-Läufe behalten den Bezug zur damals verwendeten lokalen Zuordnung.
+- Die Belegsuche fällt bei der Vorbereitung an. Bewertungsdurchläufe verwenden die gespeicherten IDs.
+
+## 9.14 Answer Correctness mit G-Eval bewerten
+
+### Status
+
+Angenommen am 22.12.2026.
+
+### Kontext
+
+EVAL-09 verlangt eine Antwortbewertung, die sowohl die Übereinstimmung mit der Soll-Antwort als auch die Stützung der Tatsachenbehauptungen durch den tatsächlich übergebenen Quellenkontext berücksichtigt. Für den lokalen Betrieb soll dafür ein vorhandenes Bewertungsframework mit einem lokalen Ollama-Modell eingesetzt werden können. [EVAL-09](../requirements/EVAL-09.md)
+
+### Optionen
+
+- **DeepEval G-Eval mit fester Rubrik** liefert einen Gesamtwert und eine Begründung. Das Modell nimmt die Einstufung auf der Skala vor. Die Höhe des Abzugs kann zwischen Wiederholungen schwanken.
+- **Aussagenbasierte Bewertung mit fester Formel** macht Soll-Abdeckung und Belegstützung getrennt nachvollziehbar. Die Berechnung hängt von vollständigen und korrekt zugeordneten Aussagenlisten ab.
+
+### Entscheidung
+
+`evaluate` bewertet Answer Correctness mit DeepEval G-Eval und dem lokal über Ollama betriebenen Bewertermodell `gemma4:e4b`. Für jede generierte Antwort erhält G-Eval Frage, Soll-Antwort, Ist-Antwort und den Quellenkontext, der dem Antwortmodell tatsächlich übergeben wurde. Die versionierte Rubrik verwendet feste Bewertungsschritte für Soll-Abdeckung und Quellenstützung und gewichtet beide gleich. Sie berücksichtigt unbelegte Zusatzbehauptungen auch dann, wenn der Kontext ihnen nicht widerspricht.
+
+Der Laufwert von Answer Correctness ist das arithmetische Mittel über alle Referenzfragen. Bei `no_context` setzt `evaluate` den Fragewert auf 0 und überspringt G-Eval. Auch ein Lauf, bei dem alle Fragen `no_context` ergeben, hat den Status „gemessen“ mit dem Wert 0. Die Gold-Chunk-Zuordnung begrenzt nur die Mittelungen der Retrieval-Metriken.
+
+Die Auswahl stützt sich auf die fachlich richtige Rangfolge und Begründung in beiden Abnahmefällen. Der Prüfnachweis hält die verwendete Rubrik und die Vergleichsergebnisse fest. [Eignungstest](eignungstest-answer-correctness.md)
+
+### Konsequenzen
+
+- `evaluate` hält Bewertermodell, Bewertungsrubrik und DeepEval-Version als Bewertungsgrundlagen des Laufs fest.
+- Die feste Rubrik macht die Kriterien vergleichbar. Die numerische Einstufung bleibt modellabhängig und kann bei gleicher Eingabe schwanken.
+- Änderungen am Bewertermodell oder an den Bewertungsschritten erfordern einen erneuten Nachweis der Rangfolge und Begründung für S4 und S5.

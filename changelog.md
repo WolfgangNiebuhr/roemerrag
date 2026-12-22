@@ -16,6 +16,118 @@ agent_instructions:
 
 Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge folgen der umgekehrten Reihenfolge der dortigen Nachträge. Nicht datierbare Einträge stehen am Ende. Anleitungen: [README](README.md). Fachkonzepte: [Testkonzept](docs/8-1-testkonzept.md) und [Error-Handling](docs/8-3-error-handling.md).
 
+## 2026-12-22
+
+### Versuchskonfigurationen in MLflow benannt
+
+Die Versuchskonfiguration erhält einen frei vergebenen Namen, den MLflow als `experiment_config_name` speichert. Das Gold-Chunk-Artefakt bleibt lokal. FUE-07 und das Testkonzept prüfen beim Wiederanlauf die gespeicherten Laufdaten einschließlich Konfigurationsname.
+
+### Schema v1 für das Gold-Chunk-Artefakt präzisiert
+
+Kapitel 5 zeigt die Mittelmeerfrage im erzeugten Artefakt und legt Pflichtfelder, Frage-ID-Bildung sowie die Regeln für Duplikate und unbekannte Formatversionen fest.
+
+### Vorhandene Fragenlisten als direkte Eingabe für prepare-gold festgehalten
+
+Kapitel 5 beschreibt das unveränderte Einlesen der Referenzdateien und die Meldung von JSON-Syntaxfehlern mit Datei, Zeile und Spalte. Schema v1 und Frage-IDs gelten für das erzeugte Artefakt.
+
+### Answer Correctness über alle Referenzfragen gemittelt
+
+Die Dokumentation legt für `no_context` den Fragewert 0 ohne G-Eval-Aufruf fest. MLflow weist die Zahl der betroffenen Fragen je Lauf aus. Das Testkonzept deckt gemischte Läufe und den Grenzfall ausschließlich leerer Quellenkontexte ab.
+
+### Gemeinsame Rangliste für Metriken und Generierung festgelegt
+
+EVAL-09-S1 berücksichtigt die Begrenzung von MRR auf `top_k`. Baustein- und Laufzeitsicht verwenden dieselbe begrenzte Rangliste für die Metriken und die Generierung. Das Testkonzept prüft die Übergabe in beiden Laufmodi.
+
+### Diagramm zum technischen Kontext ergänzt
+
+Kapitel 3.2 zeigt die Außenschnittstellen des RAG-Experimentiersystems mit Protokollen und Zugriffskanälen.
+
+### Systemgrenze für evaluate und MLflow ergänzt
+
+Kapitel 3 zeigt den fachlichen und technischen Kontext der Referenzbewertung. Es ordnet den lokalen Tracking-Dienst der Systemgrenze zu und beschreibt die Datenflüsse des CLI zu RAG-API, Vector-API, Ollama und MLflow.
+
+### Abnahme von evaluate und MLflow im Testkonzept ergänzt
+
+Kapitel 8.1 ordnet FUE-01 bis FUE-07 den Teststufen zu. Die Vorgaben umfassen die regulären CLI-Einstiege, isolierte Fehlerfälle, G-Eval mit lokalen Modellen, den Vergleich im Browser und den Wiederanlauf aus einem Testvolume.
+
+### Evaluationsdokumentation den zuständigen Kapiteln zugeordnet
+
+Kapitel 5 beschreibt Fehlerbehandlung und Neustart von `evaluate` sowie den Statusnachtrag für frühere MLflow-Läufe. Das CLI-Beispiel steht in der Projekt-README. Kapitel 6.4 zeigt die Laufzeitdiagramme und erläutert ergänzende Details zur Belegsuche und Bewertung.
+
+### Lokalen MLflow-Betrieb mit SQLite und persistentem Volume festgelegt
+
+ADR 9.12 und Kapitel 7 beschreiben den separaten Container `mlflow` und die gemeinsame persistente Ablage von Laufdaten und Artefakten. FUE-07 beschreibt den Wiederanlauf nach einem Containerwechsel bei gestopptem `vectorpod`. Das CLI-Beispiel verwendet den vorgesehenen Hostport 5001.
+
+### Vollständigen Neustart bei technischen Evaluationsfehlern festgelegt
+
+Kapitel 6.4 beschreibt den Abbruch bei Frage- oder Übergabefehlern, das manuelle Löschen unvollständiger MLflow-Läufe und die erneute Bewertung aller Fragen. Leere Trefferlisten und `no_context` bleiben fachliche Ergebnisse.
+
+### Expliziten Statusnachtrag für frühere MLflow-Läufe festgelegt
+
+ADR 9.12 und Kapitel 6.4 beschreiben den einmaligen Nachtrag bei Einführung einer Metrik. Ein isolierter SQLite-Test mit MLflow 3.19.0 ergänzte einen neuen Statusparameter an einem abgeschlossenen Lauf. Laufstatus, Abschlusszeit und gespeicherter MRR blieben erhalten. Die Vergleichsseite wurde für diesen Nachtrag nicht erneut geöffnet.
+
+### Mittelmeer-Beleg als Beispiel für die Belegsuche ergänzt
+
+Kapitel 6.4 zeigt das konkrete Muster für die Kandidatensuche über `GET /find` und die anschließende Prüfung der gespeicherten Chunktexte. Beide Auslassungszeichen sind als Wildcard festgelegt.
+
+### Belegsuche auf vollständigem Chunktext festgelegt
+
+`evaluate prepare-gold` bewertet den gespeicherten Chunktext einschließlich eventuell vorhandener Anreicherung. Die Laufzeitsicht beschreibt Groß- und Kleinschreibung, Leerraum, Wildcards und die Prüfung der Suchkandidaten.
+
+### Evaluations-CLI als evaluate benannt
+
+Lösungsstrategie, Baustein- und Laufzeitsicht sowie Architekturentscheidungen verwenden den Namen `evaluate`. Die CLI-Beispiele verwenden `python -m evaluate`.
+
+### JSON-Versuchskonfiguration beschrieben
+
+Kapitel 5 beschreibt Such- und Ranglistengrenzen, den Reranking-Schalter, Modellkennungen und Generierungsprompts. Kapitel 6 zeigt zwei CLI-Läufe mit demselben Artefakt und unterschiedlichem Reranking-Schalter.
+
+### Bewertete Rangliste und Recall-Grenze festgelegt
+
+Kapitel 5 und 6 beschreiben `top_k` als gemeinsame Grenze für die bewertete Rangliste und Recall@k. FUE-06 konkretisiert den Vergleich mit und ohne Reranking bei einer kürzeren Reranking-Ausgabe.
+
+### Gemma-3-Ergebnisse im Eignungstest ergänzt
+
+Der Prüfnachweis enthält die Einzelwerte des bereits ausgeführten Vergleichs mit `gemma3:4b` und stellt Rangfolgen, Begründungen und Aussagenzuordnungen denen von `gemma4:e4b` gegenüber. Die Werte wurden mit den lokalen Rohdaten abgeglichen.
+
+### G-Eval für Answer Correctness festgelegt
+
+Der lokale Eignungstest mit `gemma4:e4b` zeigte in S4 und S5 bei drei Wiederholungen die richtige Rangfolge und Begründung. ADR 9.14 legt G-Eval mit fester Bewertungsrubrik fest. Der [separate Prüfnachweis](docs/eignungstest-answer-correctness.md) enthält Eingaben, Einzelwerte und Prüfumfang. Die Projektintegration bleibt offen.
+
+### CLI-Module und selbstständiges Gold-Chunk-Artefakt beschrieben
+
+Kapitel 5 und ADR 9.13 legen die Modulgrenze zwischen Vorbereitung und Bewertung fest. Kapitel 6 zeigt die Übergabe der Referenzinhalte und der Gold-Chunk-Zuordnung in einer Datei sowie einen beispielhaften CLI-Ablauf bis zum MLflow-Lauf. Dokumentdiff und Verweise geprüft.
+
+### Abnahme der Gold-Chunk-Zuordnung Kapitel 10 zugeordnet
+
+FUE-04 und FUE-05 beschreiben die prüfbaren Kriterien für Wiederverwendung und Neuzuordnung. Kapitel 6.4 verweist aus den Laufzeitabläufen auf beide Qualitätsszenarien. Dokumentdiff und Verweise geprüft.
+
+### Laufzeitdiagramme für Referenzbewertungen ergänzt
+
+Kapitel 6.4 zeigt die Vorbereitung des Gold-Chunk-Artefakts und den Bewertungsdurchlauf bis zur Übergabe an MLflow in zwei Mermaid-Sequenzdiagrammen. Die Diagramme wurden gegen den beschriebenen Ablauf geprüft.
+
+### Versioniertes JSON-Artefakt für Gold-Chunk-Zuordnung festgelegt
+
+ADR 9.13 hält das separate Artefakt und die Verantwortung des Experimentators für seine Übereinstimmung mit dem Chunkbestand fest. Kapitel 5 und 6 beschreiben die explizite Auswahl. Das Abnahmebeispiel sieht nach einem Wiederholungsimport im selben Set eine angestoßene Neuzuordnung und die Auswahl des neuen Artefakts vor. Dokumentdiff und Verweise geprüft.
+
+### Experimentclient und Gold-Chunk-Vorbereitung beschrieben
+
+Kapitel 5 und 6 beschreiben ein eigenes CLI für Referenzbewertungen, die auf Anforderung erstellte Zuordnung je Referenzstand und Chunkbestand sowie die Übergabe von Messwerten, Bewertungsgrundlagen und Statusparametern an MLflow. Das Abnahmebeispiel deckt Wiederverwendung, geänderten Chunkbestand und die Unterscheidung zwischen gemessener Null und fehlender Bewertbarkeit ab. Dokumentdiff und Verweise geprüft.
+
+### MLflow für EVAL-10 lokal erprobt
+
+MLflow 3.19.0 wurde mit vorbereiteten Läufen in einer separaten SQLite-Datenbank geprüft. Nach dem Anlegen der Läufe wurde der lokale Server gestartet und die Standard-Vergleichsseite in Chrome über die Laufauswahl geöffnet.
+
+- **S1** Die Seite zeigte die ausgewählten früheren und aktuellen Läufe mit ihren gespeicherten Werten und Suchkonfigurationen. Für die spätere Zusatzmetrik erschien beim früheren Lauf ohne Statusparameter `NaN`. Mit Statusparameter war „nicht erhoben“ sichtbar.
+- **S2** MRR war gemeinsam grafisch sichtbar. Die Seite führte `Recall k5` und `Recall k10` als eigene Kennzahlen und zeigte je Lauf Chunk-Größe, Belegabdeckung und die Zahl der bewertbaren Fragen. Die Schreibweise mit `@` wurde beim Speichern als Metrikschlüssel abgelehnt.
+- **S3** Die Metrikzeile unterschied gemessene `0` von `NaN`. Im Dreiervergleich zeigten die zusätzlichen Parameter „nicht erhoben“, „nicht bewertbar“ und „gemessen“ vollständig auf derselben Seite. Die zugehörigen Metrikzellen zeigten `NaN`, `NaN` und `0`.
+
+Die getrennte Anzeige unter **Parameters** und **Metrics** wurde für die Soll-Architektur akzeptiert. Der Test belegt den Abruf und die Darstellung vorbereiteter Ergebnisse. Die Berechnung nach EVAL-09 und die Projektintegration waren außerhalb des Prüfumfangs. [ADR 9.12](docs/9-architekturentscheidungen.md#912-mlflow-für-experiment-tracking-einsetzen)
+
+### Vergleichbarkeit als Qualitätsziel verankert
+
+Kapitel 1 priorisiert Vergleichbarkeit von Experimenten als funktionale Eignung. Kapitel 4 ordnet fachliche Bewertung, Experiment-Tracking mit Standardkomponenten und Grafana-Diagnose ihren jeweiligen Aufgaben zu. Kapitel 10 konkretisiert die Abnahme für Referenzbewertungen und den späteren Vergleich gespeicherter Läufe. Geprüft wurden Dokumentdiff und Verweise. Laufzeittests waren für die Dokumentationsänderung nicht erforderlich.
+
 ## 2026-12-21
 
 ### Fachliche Anforderungen für EVAL-10 bestätigt
