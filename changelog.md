@@ -18,6 +18,46 @@ Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge fo
 
 ## 2026-12-22
 
+### Kontextplatzhalter für eigene Evaluationsprompts festgelegt
+
+Kapitel 5 und 8.1 beschreiben die frühe Validierung eigener Promptvorlagen durch `evaluate run` und den Negativfall `{{context}}`.
+
+### Vollständigkeitsprüfung vor MLflow-Abschluss festgelegt
+
+Kapitel 5 und 8.1 beschreiben den Abgleich zurückgelesener Laufdaten und des Konfigurationsartefakts vor `FINISHED`. Bei verlorener Abschlussantwort wird der Status derselben Lauf-ID geprüft.
+
+### Bedienung des MLflow-Statusnachtrags dokumentiert
+
+Kapitel 5 beschreibt `evaluate backfill-metric-status` mit Metrikschlüssel und expliziter Laufauswahl. Die README zeigt den Aufruf mit wiederholtem `--run-id`.
+
+### MLflow-Datenvertrag präzisiert
+
+Kapitel 5 legt die im Vergleich sichtbaren Kennungen für Referenzstand, Gold-Zuordnung und wirksame Konfiguration fest. Die vollständige Konfiguration ist als Laufartefakt vorgesehen. Das Gold-Chunk-Artefakt bleibt lokal.
+
+### Nicht bewertbare Fragen in der CLI-Ausgabe spezifiziert
+
+Kapitel 5 und 8.1 beschreiben den Ausweis einzelner Fragen ohne Gold-Chunk mit Fragetext und Frage-ID für MRR und Recall@k. Der Nachweis erfolgt über die CLI-Abschlussübersicht.
+
+### Kontextbildung für evaluate aus der Generierungsanfrage festgelegt
+
+`evaluate` bildet den Quellenblock für G-Eval aus der an Generate übergebenen Rangliste. Das Antwortfeld `context` bleibt vorerst Teil des bestehenden HTTP-Vertrags. Der neue Client und neue Tests arbeiten ohne dieses Feld.
+
+### Ollama-Ausgabegrenze mit gemma4:e4b lokal geprüft
+
+Bei Ollama 0.40.25 enthielt der Prompt 583 Tokens. Das aktive Kontextfenster betrug 2048 Tokens, angefordert waren bis zu 2300 Ausgabetokens. `/api/generate` lieferte mit `shift: false`, ohne `shift` und mit `shift: true` jeweils HTTP 200, 1462 Ausgabetokens und `done_reason: length`. Der direkte Aufruf von `/api/chat` ergab mit und ohne `shift: false` dieselben Werte. Die Antwort endete mitten in der Ausgabe. Im Runner-Log war keine Kontextverschiebung sichtbar. Kapitel 5 und 8.1 legen den technischen Laufabbruch bei diesem Abbruchgrund auch für HTTP 200 fest.
+
+### Ollama-Kontextgrenze für Antwortgenerierung und G-Eval lokal geprüft
+
+Mit Ollama 0.40.25, DeepEval 4.3.7 und `gemma4:e4b` waren kurze Eingaben erfolgreich. Bei einem Testfenster von 2048 Tokens wurden mit `truncate: false` und `shift: false` die überlangen Anfragen an `/api/generate` mit 10.252 Tokens und an `/api/chat` mit 10.532 Tokens jeweils per HTTP 400 abgewiesen. Auch der lange Generierungsprompt ohne die beiden Felder erhielt auf diesem Runner HTTP 400. DeepEvals Standardadapter sendete die Felder im Mitschnitt nicht. Ein temporärer Loopback-Proxy ergänzte sie für den Grenztest. Ohne `num_ctx` im Request meldete das Modell ein aktives Fenster von 4096 Tokens. Ein expliziter `OLLAMA_CONTEXT_LENGTH`-Override war nicht feststellbar. Kontextverschiebung an der Ausgabegrenze wurde nicht separat geprüft.
+
+### Auffindbarkeit unvollständiger MLflow-Läufe beschrieben
+
+Kapitel 5 legt einen vor der Laufanlage ausgegebenen UTC-Zeitstempel als `evaluate_attempt_id` fest. Das Testkonzept beschreibt den Nachweis bei verlorener Antwort und die manuelle Bereinigung des isolierten Testlaufs.
+
+### Direkte Einbindung von Zusatzmetriken in evaluate festgelegt
+
+Kapitel 5 legt direkte Aufrufe im Code, die gemeinsame Veröffentlichung in MLflow und den expliziten Statusnachtrag für frühere Läufe fest. Die Versuchskonfiguration enthält kein Feld `additional_metrics`.
+
 ### Versuchskonfigurationen in MLflow benannt
 
 Die Versuchskonfiguration erhält einen frei vergebenen Namen, den MLflow als `experiment_config_name` speichert. Das Gold-Chunk-Artefakt bleibt lokal. FUE-07 und das Testkonzept prüfen beim Wiederanlauf die gespeicherten Laufdaten einschließlich Konfigurationsname.

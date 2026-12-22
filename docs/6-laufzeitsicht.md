@@ -377,10 +377,10 @@ sequenceDiagram
                 RAG-->>Client: Neu geordnete Trefferauswahl
             end
             Client->>RAG: POST /evaluate/generate mit derselben Rangliste bis top_k
-            RAG-->>Client: Antwort, Kontext und verwendete Chunk-IDs
+            RAG-->>Client: Antwortstatus, Antwort und verwendete Chunk-IDs
             Client->>Client: MRR und Recall aus Rangliste bis top_k und Gold-Chunk-IDs ermitteln
             alt Generierte Antwort vorhanden
-                Client->>Client: Antwort anhand Soll-Antwort und Quellenkontext mit G-Eval bewerten
+                Client->>Client: Quellenblock aus der Generierungsanfrage bilden und mit G-Eval bewerten
             else no_context
                 Client->>Client: Frage mit 0 bewerten und no_context mitzählen
             end
