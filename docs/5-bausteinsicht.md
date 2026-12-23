@@ -276,7 +276,7 @@ Das Beispiel zeigt die Mittelmeerfrage mit ihren vollständigen Referenzinhalten
 
 `evaluate run` lehnt eine eigene Vorlage in `generation.user_prompt` ohne wirksamen Formatplatzhalter `{context}` als Konfigurationsfehler vor dem ersten Modellaufruf ab. `{{context}}` wird beim Formatieren zu wörtlichem Text und erfüllt die Vorgabe nicht.
 
-Das Antwortfeld `context` von `/evaluate/generate` bleibt Bestandteil des bestehenden HTTP-Vertrags. Seine Entfernung ist perspektivisch vorgesehen. `evaluate` und neue Tests dürfen das Feld weder auswerten noch voraussetzen.
+Der Quellenblock geht in den Generierungsprompt ein. Die HTTP-Antwort von `/evaluate/generate` liefert die verwendeten Chunk-IDs in `chunks`.
 
 Für MRR und Recall@k begrenzt `top_k` die bewertete Rangliste und bestimmt zugleich das `k` der Recall-Metrik. Bei aktivem Reranking übergibt `evaluate` denselben Wert an den Reranking-Schritt und bewertet dessen sortierte Ausgabe. Ohne Reranking bewertet er die Retrieval-Liste in ihrer ursprünglichen Reihenfolge bis `top_k`. Kürzere Listen bleiben gültig und werden mit allen vorhandenen Treffern unter dem konfigurierten `k` bewertet. In beiden Laufmodi übergibt `evaluate` dieselbe begrenzte Rangliste in dieser Reihenfolge an den Generierungsschritt. `num_results` bestimmt die Zahl der angeforderten Retrieval-Kandidaten.
 

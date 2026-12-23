@@ -22,7 +22,6 @@ def problem(response, status, kind):
     body = response.json
     assert body['status'] == status
     assert body['type'] == kind
-    assert 'error' not in body
     assert isinstance(body['title'], str) and body['title']
     assert isinstance(body['detail'], str)
     UUID(body['instance'].removeprefix('urn:uuid:'))

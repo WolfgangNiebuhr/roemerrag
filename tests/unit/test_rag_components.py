@@ -54,7 +54,6 @@ def test_rag_api_success_with_mocked_dependencies():
     assert body["response"] == "Rom beherrschte große Teile des westlichen Mittelmeers."
     assert body["chunks"] == ["chunk-rome-1", "chunk-carthage-2"]
     assert all("vector" not in row for row in body["retrieved_results"])
-    assert "total_duration" not in body["metrics"]
     assert body["metrics"]["prompt_tokens"] == 20
     assert body["metrics"]["answer_tokens"] == 10
 
@@ -610,8 +609,6 @@ def test_evaluation_chain_is_reusable_and_isolated(monkeypatch):
         'system_prompt':'system', 'user_prompt':'{question}: {context}',
     })
     assert result.status_code == 200
-    assert result.json['context'] == 'second'
-    assert 'generation_duration' not in result.json['metrics']
     generate.assert_called_once_with('second','q','model', system_prompt='system', user_prompt='{question}: {context}',
                                      post=rag_app.upstream_post)
     post.assert_not_called()
@@ -701,7 +698,6 @@ def test_process_and_evaluation_share_business_steps(
     for field in ("status", "response", "metrics", "chunks"):
         assert process.json[field] == generated.json[field]
     assert process.json["chunks"] == expected_chunks
-    assert generated.json["context"] == expected_context
     assert set(process.json) == {
         "retrieved_results", "selected_results", "reranking", "timings", "chunks", "status", "response", "metrics",
         "answer_model",
@@ -784,7 +780,6 @@ def test_retrieval_timing_includes_text_filter(monkeypatch, endpoint, only_blank
     else:
         assert [row["chunk_id"] for row in body["diagnostics"]["hits"]] == ([] if only_blank else ["text"])
         assert body["results"] == ([] if only_blank else [usable])
-        assert "next_request" not in body
 
 
 @pytest.mark.parametrize("reported_tokens", [0, 12, None])
@@ -820,17 +815,14 @@ def test_evaluate_chain_preserves_hit_contract_and_metrics(monkeypatch, reported
     assert retrieved.status_code == 200
     body = retrieved.json
     assert body["results"] == [hit]
-    assert "query" not in body
     assert body["diagnostics"]["hits"][0]["distance"] == 0.0
     assert body["timings"] == {"embedding_duration": 2, "retrieval_duration": 5}
     assert body["metrics"]["embedding"]["prompt_tokens"] == reported_tokens
-    assert "total_duration" not in body["metrics"]["embedding"]
 
     ranked = client.post("/evaluate/rerank", json={"query": "q", "results": body["results"], "top_k": 1})
     assert ranked.status_code == 200
     selected = {**hit, "original_index": 0, "rerank_score": 0.9}
     assert ranked.json["results"] == [selected]
-    assert {"query", "top_k"}.isdisjoint(ranked.json)
     assert ranked.json["timings"] == {"reranking_duration": 5}
     assert ranked.json["metrics"] == {"input_count": 1, "selected_count": 1}
 
@@ -838,10 +830,7 @@ def test_evaluate_chain_preserves_hit_contract_and_metrics(monkeypatch, reported
         generated = client.post("/evaluate/generate", json={"query": "q", "results": results})
         assert generated.status_code == 200
         assert generated.json["chunks"] == [expected["chunk_id"]]
-        assert generated.json["context"] == expected["chunktext"]
-        assert {"query", "results"}.isdisjoint(generated.json)
         assert generated.json["answer_model"] == generation.ANSWER_MODEL_NAME
-        assert "request" not in generated.json
         assert generated.json["timings"] == {"generation_duration": 7}
         assert generated.json["metrics"]["prompt_tokens"] == reported_tokens
         assert generated.json["metrics"]["answer_tokens"] == 8
@@ -886,14 +875,12 @@ def test_evaluate_validates_only_its_own_options(monkeypatch):
     }
     retrieved = client.post("/evaluate/retrieve", json=retrieve_request)
     assert retrieved.status_code == 200
-    assert "next_request" not in retrieved.json
 
     unrelated_search = {"metric": "invalid", "num_results": -1, "embedding_set_id": False}
     ranked = client.post("/evaluate/rerank", json={
         "query": "q", "results": retrieved.json["results"], "top_k": 0, **unrelated_search, **unrelated_generation,
     })
     assert ranked.status_code == 200
-    assert "next_request" not in ranked.json
 
     generation_request = {
         "query": "q", "results": retrieved.json["results"], "answer_model": "answer",
@@ -902,13 +889,11 @@ def test_evaluate_validates_only_its_own_options(monkeypatch):
     direct = client.post("/evaluate/generate", json=generation_request)
     assert direct.status_code == 200
     assert direct.json["answer_model"] == "answer"
-    assert "request" not in direct.json
     generated = client.post("/evaluate/generate", json={
         **generation_request, "results": ranked.json["results"], **unrelated_search, "top_k": -1, "reranker": False,
     })
     assert generated.status_code == 200
     assert generated.json["answer_model"] == "answer"
-    assert "request" not in generated.json
     repeated = client.post("/evaluate/generate", json=generation_request)
     assert repeated.status_code == 200
     assert repeated.json["response"] == generated.json["response"]
@@ -990,7 +975,6 @@ def test_retrieve_accepts_cached_vector(monkeypatch):
     })
     assert response.status_code == 200
     assert response.json['vector'] == vector
-    assert 'next_request' not in response.json
     assert not search.call_args.kwargs['include_vector']
     assert response.json['embedding_model'] is None
     assert response.json['timings']['embedding_duration'] is None

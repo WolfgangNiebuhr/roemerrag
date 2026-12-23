@@ -220,7 +220,6 @@ def test_retrieve_embed_metrics_and_legacy_vector_compatibility(
     assert result["results"][0]["distance"] < 1e-6
     metrics = result["metrics"]["embedding"]
     assert type(metrics["prompt_tokens"]) is int and metrics["prompt_tokens"] > 0
-    assert "total_duration" not in metrics
 
 
 @pytest.mark.podman
@@ -333,7 +332,6 @@ def test_evaluation_endpoints_chain(vector_url, rag_url, test_id, e2e_ollama_url
         assert retrieved['results'][0]['chunk_id'] == chunk['chunk_id']
         assert len(retrieved['vector']) == 1024
         assert 'vector' not in retrieved['results'][0]
-        assert {'query', 'next_request'}.isdisjoint(retrieved)
         assert 'distance' in retrieved['results'][0]
         assert retrieved['diagnostics']['hits'][0]['chunk_id'] == chunk['chunk_id']
         assert -1 <= retrieved['diagnostics']['reference']['cosine_similarity'] <= 1
@@ -344,7 +342,6 @@ def test_evaluation_endpoints_chain(vector_url, rag_url, test_id, e2e_ollama_url
         }, timeout=600)
         assert ranked['results'][0]['chunk_id'] == chunk['chunk_id']
         assert isinstance(ranked['results'][0]['rerank_score'], (int,float))
-        assert {'query', 'top_k', 'next_request'}.isdisjoint(ranked)
         generation_payload = {'query': query, 'results': ranked['results'], 'answer_model': 'phi3:mini'}
         generated = request(rag_url, '/evaluate/generate', 'POST', generation_payload, timeout=1000)
         assert generated['status'] == 'ok'
@@ -352,7 +349,6 @@ def test_evaluation_endpoints_chain(vector_url, rag_url, test_id, e2e_ollama_url
         assert generated['chunks'] == [chunk["chunk_id"]]
         assert generated['timings']['generation_duration'] >= 0
         assert generated['answer_model'] == generation_payload['answer_model']
-        assert {'query', 'results', 'request'}.isdisjoint(generated)
     finally:
         request(vector_url, '/chunks', 'DELETE', {
             'document_id': variant, 'embedding_set_id': variant, 'from': 1,

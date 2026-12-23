@@ -16,6 +16,42 @@ agent_instructions:
 
 Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge folgen der umgekehrten Reihenfolge der dortigen Nachträge. Nicht datierbare Einträge stehen am Ende. Anleitungen: [README](README.md). Fachkonzepte: [Testkonzept](docs/8-1-testkonzept.md) und [Error-Handling](docs/8-3-error-handling.md).
 
+## 2026-12-23
+
+### Vollständige RAG-Kette live geprüft
+
+Eine reguläre Anfrage an `POST /process` zur Rolle von Augustus im laufenden System lieferte `ok` und eine nichtleere Antwort von `gemma4:e4b`. Von fünf Retrievaltreffern aus `snowflake-arctic-embed2-v2` wählte der Reranker drei aus. Die ausgegebenen Chunk-IDs entsprachen den ausgewählten Treffern. Die serverseitige Pipeline dauerte 21,31 Sekunden. Request-ID `rollout-process-20261223`.
+
+
+### RAG-API im laufenden Pod ausgerollt
+
+Im Pod `vectorpod` läuft `rag-api` mit `localhost/rag-api:generate-2026-12-23` (Image-ID `f8d7a87fb9f6`). Der Health-Endpunkt meldete `UP`. Die Live-Anfrage an `POST /evaluate/generate` mit einem vorgegebenen Chunk und `gemma4:e4b` lieferte `ok`, eine Antwort und die erwartete Chunk-ID ohne das Feld `context`. Container-IDs und Startzeiten von PostgreSQL, Vector-API und Reranker blieben gleich. Der Vorgängercontainer `rag-api-before-update-20261223-145810` bleibt gestoppt für einen Rückwechsel erhalten.
+
+
+### Podman-Nachprüfung nach der Testbereinigung
+
+Die vier betroffenen Podman-Integrationstests bestanden im isolierten Teststack mit `--include-rag --include-reranker --include-ollama` (4 bestanden in 77,99 s). Geprüft wurden der Problem-Details-Vertrag, Retrievaldiagnostik mit gespeichertem Vektor, Embedding-Metriken und Vektorkompatibilität sowie die Evaluationskette bis zur Generierung.
+
+
+### Assertions zu frueheren Antwortfeldern entfernt
+
+Die Tests zu RAG-Antworten und Problem Details verzichten auf reine Ausschlussprüfungen für frühere Felder. Die Prüfungen für optionale Felder, Filterung und den Schutz interner Daten gelten weiter. Alle 420 Unit-Tests bestanden. Die Podman-Integration wurde nach dieser Testbereinigung nicht erneut ausgeführt.
+
+
+### Assertions zum entfernten Kontextfeld gestrichen
+
+Die ausdrücklichen Assertions auf das fehlende Generate-Antwortfeld `context` wurden aus Unit- und Podman-Tests entfernt. Alle 420 Unit-Tests bestanden. Der Podman-Test wurde nach dem Streichen der Assertion nicht erneut ausgeführt.
+
+### Podman-Prüfung der Generate-Antwort
+
+Der End-to-End-Test `test_evaluation_endpoints_chain` bestand mit isolierten Podman-Testressourcen und den Optionen `--include-rag --include-reranker --include-ollama` (1 bestanden in 127,14 s). Er prüft, dass die erfolgreiche Antwort von `POST /evaluate/generate` kein Feld `context` enthält.
+
+### Kontextfeld aus der Generate-Antwort entfernt
+
+`POST /evaluate/generate` liefert den Quellenblock nicht mehr als JSON-Feld `context`. Die Chunk-IDs stehen weiterhin in `chunks`. Die Kontextbildung und die Verwendung im Prompt bleiben unverändert.
+
+Alle 420 Unit-Tests bestanden. Die HTTP-Tests prüfen das entfernte Feld bei erfolgreicher Generierung und bei `no_context`. Testdoubles belegen den an die Generierung übergebenen Kontext. Die Podman-Integration wurde für diese reine Antwortanpassung nicht ausgeführt.
+
 ## 2026-12-22
 
 ### Kontextplatzhalter für eigene Evaluationsprompts festgelegt

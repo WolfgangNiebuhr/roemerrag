@@ -51,7 +51,6 @@ def test_retrieval_diagnostics_for_stored_vector(rag_url, vector_url, test_id):
         assert result["results"] == [{
             "chunk_id": chunk_id, "embedding_set_id": variant, "chunktext": "Kontext", "distance": 1.0,
         }]
-        assert "next_request" not in result
     finally:
         request(vector_url, "/chunks", "DELETE", {"document_id": variant, "embedding_set_id": variant, "from": 1})
 

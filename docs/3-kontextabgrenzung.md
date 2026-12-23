@@ -76,7 +76,7 @@ PostgreSQL/pgvector liegt innerhalb der Systemgrenze und wird von der Vector-API
 | Verbindung | Daten und Schnittstelle |
 |---|---|
 | `evaluate prepare-gold` ↔ Vector-API | `GET /find` erhält Set-ID und Suchmuster und liefert Kandidaten-IDs. `GET /chunks/<chunk_id>` liefert den gespeicherten Chunktext desselben Sets für die abschließende Belegprüfung. |
-| `evaluate run` ↔ RAG-API | `/actuator/info` liefert die konfigurierte Modellkennung für den Abgleich. `/evaluate/retrieve` tauscht Frage, Set und Suchparameter gegen geordnete Treffer mit IDs und Texten. Optional erhält `/evaluate/rerank` Treffer, Modell und `top_k` und liefert die sortierte Auswahl. `/evaluate/generate` erhält Frage, ausgewählte Treffer, Antwortmodell und Promptvorlagen und liefert Antwort, Kontext und verwendete Chunk-IDs. |
+| `evaluate run` ↔ RAG-API | `/actuator/info` liefert die konfigurierte Modellkennung für den Abgleich. `/evaluate/retrieve` tauscht Frage, Set und Suchparameter gegen geordnete Treffer mit IDs und Texten. Optional erhält `/evaluate/rerank` Treffer, Modell und `top_k` und liefert die sortierte Auswahl. `/evaluate/generate` erhält Frage, ausgewählte Treffer, Antwortmodell und Promptvorlagen und liefert die Antwort und die verwendeten Chunk-IDs. |
 | RAG-API ↔ Vector-API | `POST /search` erhält Fragevektor, Set-ID und Suchparameter. Die Vector-API liefert die Treffer mit Chunk-IDs, Texten und Distanzen. |
 | `evaluate run` ↔ MLflow | Die Tracking-API erhält Konfigurationsname, wirksame Laufparameter, Bewertungsgrundlagen, Metrikwerte und Statusparameter. MLflow liefert die Lauf-ID und bestätigt die Speicherung. |
 

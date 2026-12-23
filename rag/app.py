@@ -211,7 +211,7 @@ def evaluate_generate():
     }
     generated, duration = run_generation(data["query"], data["results"], answer_model, **prompts)
     g.trial_outcome = generated["status"]
-    return jsonify(response=generated["response"], context=generated["context"], chunks=generated["chunks"],
+    return jsonify(response=generated["response"], chunks=generated["chunks"],
                    status=generated["status"], metrics=token_metrics(generated["metrics"]),
                    answer_model=generated["answer_model"] or answer_model,
                    timings={"generation_duration": duration})

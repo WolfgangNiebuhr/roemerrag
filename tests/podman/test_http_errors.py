@@ -37,7 +37,6 @@ def test_problem_contract_across_services(vector_url, rag_url, reranker_url):
             assert body['request_id'] == response.headers['X-Request-ID'] == 'ts03-integration'
             assert body['instance'].startswith('urn:uuid:')
             assert body['type'] == ('urn:rag:problem:invalid-request' if expected == 400 else 'about:blank')
-            assert 'error' not in body
             if expected == 405:
                 assert 'POST' in response.headers['Allow']
 
