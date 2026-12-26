@@ -33,11 +33,11 @@ Das Experiment-Tracking nutzt lokal betriebenes MLflow für die Laufverwaltung, 
 
 ## Betrieb auf weiteren Plattformen
 
-Plattformabhängige Einrichtung und Anbindung werden in der Bereitstellung und Betriebskonfiguration gebündelt. Adressen und Pfade werden für die jeweilige Umgebung konfiguriert. So kann derselbe fachliche Ablauf für Import und Fragebeantwortung auf weiteren Plattformen mit angepasster Einrichtung und angepassten Startschritten ausgeführt werden. [Verteilungssicht](7-verteilungssicht.md) · [Architekturentscheidung zur Referenzumgebung](9-architekturentscheidungen.md#97-lokale-referenzumgebung) · [Qualitätsszenario KOM-01](10-qualitaetsanforderungen.md#kom-01-zusätzliche-zielplattform-betreiben)
+Plattformabhängige Einrichtung und Anbindung werden in der Bereitstellung und Betriebskonfiguration gebündelt. Adressen und Pfade werden für die jeweilige Umgebung konfiguriert. So kann derselbe fachliche Ablauf für Import und Fragebeantwortung auf weiteren Plattformen mit angepasster Einrichtung und angepassten Startschritten ausgeführt werden. [Verteilungssicht](7-verteilungssicht.md) · [Architekturentscheidung zur Referenzumgebung](9-architekturentscheidungen.md#97-lokale-referenzumgebung) · [Qualitätsszenario KOM-01](10-qualitaetsanforderungen.md#kompatibilität)
 
 ## Kosteneffizienz
 
-Für typische Versuche bevorzugt das Projekt frei verfügbare, lokal ausführbare Modelle und Open-Source-Bibliotheken, deren Lizenzen die vorgesehene Nutzung erlauben. Die Modellauswahl berücksichtigt die für den Versuch benötigte Qualität und den Rechenbedarf auf der vorhandenen Hardware. Lokale Ausführung vermeidet nutzungsabhängige Dienstgebühren. Gespeicherte Zwischenergebnisse lassen sich für Variantenvergleiche wiederverwenden. Dadurch müssen unveränderte Schritte seltener erneut ausgeführt werden. [Qualitätsszenario KOS-01](10-qualitaetsanforderungen.md#kos-01-varianten-lokal-vergleichen)
+Für typische Versuche bevorzugt das Projekt frei verfügbare, lokal ausführbare Modelle und Open-Source-Bibliotheken, deren Lizenzen die vorgesehene Nutzung erlauben. Die Modellauswahl berücksichtigt die für den Versuch benötigte Qualität und den Rechenbedarf auf der vorhandenen Hardware. Lokale Ausführung vermeidet nutzungsabhängige Dienstgebühren. Gespeicherte Zwischenergebnisse lassen sich für Variantenvergleiche wiederverwenden. Dadurch müssen unveränderte Schritte seltener erneut ausgeführt werden. [Qualitätsszenario KOS-01](10-qualitaetsanforderungen.md#kosteneffizienz)
 
 ## Beobachtbarkeit
 

@@ -202,4 +202,4 @@ Der Container `mlflow` läuft separat vom fachlichen Pod und vom Monitoring-Pod.
 
 Das Named Volume `mlflow-data` liegt in der Podman-Machine. Es enthält unter `/var/lib/mlflow/mlflow.db` die SQLite-Datenbank für Experimente, Laufstatus, Parameter und Messwerte. Unter `/var/lib/mlflow/artifacts` liegen die vom Tracking-Dienst gespeicherten Laufartefakte. Beim Ersatz des Containers wird dasselbe Volume mit denselben Pfaden erneut eingebunden. Für die Wiederherstellung werden SQLite-Datenbank und Artefaktverzeichnis gemeinsam gesichert.
 
-Der Abruf gespeicherter Ergebnisse bleibt bei gestopptem `vectorpod` verfügbar. [ADR 9.12](9-architekturentscheidungen.md#912-mlflow-für-experiment-tracking-einsetzen) · [FUE-07](10-qualitaetsanforderungen.md#fue-07-mlflow-nach-containerwechsel-wiederanlaufen-lassen)
+Der Abruf gespeicherter Ergebnisse bleibt bei gestopptem `vectorpod` verfügbar. [ADR 9.12](9-architekturentscheidungen.md#912-mlflow-für-experiment-tracking-einsetzen) · [FUE-07](10-qualitaetsanforderungen.md#funktionale-eignung)

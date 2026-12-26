@@ -181,7 +181,7 @@ Angenommen.
 
 Einrichtung, Betrieb und isolierte Integrationstests brauchen einen einheitlichen lokalen Referenzaufbau. Dazu gehören die Ausführung der Projektcontainer und ein erreichbarer Modelldienst für Embedding und Textgenerierung. Windows ist als Host vorgegeben. [Technische Randbedingungen in Kapitel 2](2-randbedingungen.md#21-technische-randbedingungen)
 
-Die Referenzumgebung bündelt plattformabhängige Einrichtung und Dienstanbindung in der Bereitstellung. [Lösungsstrategie Kompatibilität](4-loesungsstrategie.md#kompatibilität)
+Die Referenzumgebung bündelt plattformabhängige Einrichtung und Dienstanbindung in der Bereitstellung. [Betrieb auf weiteren Plattformen](4-loesungsstrategie.md#betrieb-auf-weiteren-plattformen)
 
 ### Optionen
 
@@ -281,7 +281,7 @@ Angenommen. Die Zusammenführung des vollständigen lokalen Stacks ist für den 
 
 Der Windows-/WSL-Einzelplatzbetrieb soll sich mit wenig Netzwerk- und Startkonfiguration einrichten und wieder aufnehmen lassen. Die Vector-API benötigt PostgreSQL. Die RAG-API greift auf die Vector-API und bei aktiviertem Reranking auf den Reranker zu. Import- und Abfragewerkzeuge laufen auf dem Windows-Host. [Verteilungssicht](7-verteilungssicht.md#71-infrastruktur-und-gemeinsamer-pod)
 
-Die Pod-Topologie legt Dienstadressen und Portbindungen für die lokale Referenzumgebung auf Bereitstellungsebene fest. [Lösungsstrategie Kompatibilität](4-loesungsstrategie.md#kompatibilität)
+Die Pod-Topologie legt Dienstadressen und Portbindungen für die lokale Referenzumgebung auf Bereitstellungsebene fest. [Betrieb auf weiteren Plattformen](4-loesungsstrategie.md#betrieb-auf-weiteren-plattformen)
 
 ### Optionen
 

@@ -79,7 +79,7 @@ Die RAG-API übergibt den Trace-Kontext des aktiven Verarbeitungsschritts und ei
 
 #### Erfolgreiche Anfrage mit Reranking
 
-Das Sequenzdiagramm zeigt den Ablauf aus BEO-01 mit festgelegter Ollama-Adresse und aktiviertem Reranking. [BEO-01](10-qualitaetsanforderungen.md#beo-01-erfolgreiche-anfrage-verfolgen)
+Das Sequenzdiagramm zeigt den Ablauf aus BEO-01 mit festgelegter Ollama-Adresse und aktiviertem Reranking. [BEO-01](10-qualitaetsanforderungen.md#beobachtbarkeit)
 
 ```mermaid
 sequenceDiagram
@@ -168,7 +168,7 @@ sequenceDiagram
 
 Die Timeout-Ereignisse liegen am Retrieval-Span. Ihre Dauer wird aus Aufrufersicht gemessen. Der HTTP-Server-Span der RAG-API umfasst beide Versuche und die Wartezeit dazwischen. Die Vector-API exportiert ihren Server-Span beim Abschluss des jeweiligen Aufrufs, unabhängig vom Timeout und vom Abschluss der RAG-Anfrage.
 
-Falls ein Versuch die Vector-API erreicht, kann ihr Server-Span auch nach dem Timeout aus Aufrufersicht noch erfolgreich enden. Die RAG-API zeichnet für diesen fehlgeschlagenen Transportversuch einen Fehlerspan mit Dauer aus Aufrufersicht auf. Die Versuchskennung verbindet ihn mit einem gegebenenfalls eintreffenden Server-Span. In der Trace-Ansicht bleiben beide Messperspektiven sichtbar. Die Dashboard-Tabelle zeigt pro Versuchskennung eine Zeile und verwendet bei einem Timeout den Fehlerspan der RAG-API. [Zeitlimits und Wiederholungsregeln](8-3-error-handling.md#834-timeouts-und-wiederholungen) · [BEO-03](10-qualitaetsanforderungen.md#beo-03-fehler-und-wiederholungen-verfolgen)
+Falls ein Versuch die Vector-API erreicht, kann ihr Server-Span auch nach dem Timeout aus Aufrufersicht noch erfolgreich enden. Die RAG-API zeichnet für diesen fehlgeschlagenen Transportversuch einen Fehlerspan mit Dauer aus Aufrufersicht auf. Die Versuchskennung verbindet ihn mit einem gegebenenfalls eintreffenden Server-Span. In der Trace-Ansicht bleiben beide Messperspektiven sichtbar. Die Dashboard-Tabelle zeigt pro Versuchskennung eine Zeile und verwendet bei einem Timeout den Fehlerspan der RAG-API. [Zeitlimits und Wiederholungsregeln](8-3-error-handling.md#834-timeouts-und-wiederholungen) · [BEO-03](10-qualitaetsanforderungen.md#beobachtbarkeit)
 
 ### Schrittweise Evaluation
 
@@ -421,7 +421,7 @@ Für generierte Antworten übergibt `evaluate` Frage, Soll-Antwort, Ist-Antwort 
 
 [CLI-Beispiel](../README.md#referenzdatensatz-mit-evaluate-auswerten) · [Fehler und Neustart](5-bausteinsicht.md#technische-fehler-und-neustart)
 
-Die Qualitätsszenarien prüfen die [Wiederverwendung der Zuordnung](10-qualitaetsanforderungen.md#fue-04-gold-chunk-zuordnung-wiederverwenden) und die [Neuzuordnung nach Wiederholungsimport](10-qualitaetsanforderungen.md#fue-05-gold-chunks-neu-zuordnen).
+Die Qualitätsszenarien prüfen die Wiederverwendung der Zuordnung (FUE-04) und die Neuzuordnung nach Wiederholungsimport (FUE-05). [Funktionale Eignung](10-qualitaetsanforderungen.md#funktionale-eignung).
 
 ### Abgeschlossene Läufe vergleichen
 

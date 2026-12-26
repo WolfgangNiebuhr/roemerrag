@@ -18,6 +18,18 @@ Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge fo
 
 ## 2026-12-26
 
+### Weitere Dokumentationsanker korrigiert
+
+Die Verweise auf Qualitätsszenarien und Importabnahme führen zu Markdown-Überschriften. Drei Testverweise zeigen auf die Quelldateien. Die lokalen Anker unter docs und in der Projekt-README wurden statisch geprüft.
+
+### Anker in Architekturentscheidungen und Changelog korrigiert
+
+Zwei Verweise auf die Lösungsstrategie und der Verweis auf das Kostenszenario verwenden die aktuellen Abschnittsanker. Die lokalen Markdown-Linkziele beider Dateien wurden geprüft.
+
+### Verweise auf Qualitätsszenarien in der Laufzeitsicht korrigiert
+
+Die vier Verweise auf HTML-Anker in Tabellenzellen wurden durch Links auf die Markdown-Abschnitte Beobachtbarkeit und Funktionale Eignung ersetzt. Die Zielüberschriften wurden geprüft.
+
 ### Promptvorlagen für Referenzbewertungen festgelegt
 
 Die Bausteinsicht definiert System- und Benutzervorlage als Pflichtfelder und legt ihre unveränderte Ablage im MLflow-Konfigurationsartefakt fest. Das Testkonzept prüft die Übergabe an Ollama, den späteren Abruf und die Grenzfälle. Der Dokumentdiff wurde geprüft. Laufzeittests wurden nicht ausgeführt.
@@ -1032,7 +1044,7 @@ Der Ende-zu-Ende-Grundfall importierte den kleinen Rom-Korpus in einen isolierte
 
 ### Kosteneffizienz als Qualitätsziel ergänzt
 
-[Kapitel 1](docs/1-einfuehrung-und-ziele.md#12-qualitätsziele) nennt kosteneffiziente lokale Versuche als Qualitätsziel. [Kapitel 4](docs/4-loesungsstrategie.md#kosteneffizienz) beschreibt frei verfügbare Modelle, Open-Source-Bibliotheken und die Wiederverwendung von Zwischenergebnissen als Lösungsansatz. [QS-04](docs/10-qualitaetsanforderungen.md#kos-01-varianten-lokal-vergleichen) konkretisiert das Ziel anhand eines lokalen Variantenvergleichs. Querverweise und Diff wurden geprüft. Unit- und Podman-Integrationstests entfielen bei dieser Dokumentationsänderung.
+[Kapitel 1](docs/1-einfuehrung-und-ziele.md#12-qualitätsziele) nennt kosteneffiziente lokale Versuche als Qualitätsziel. [Kapitel 4](docs/4-loesungsstrategie.md#kosteneffizienz) beschreibt frei verfügbare Modelle, Open-Source-Bibliotheken und die Wiederverwendung von Zwischenergebnissen als Lösungsansatz. [QS-04 (heute KOS-01)](docs/10-qualitaetsanforderungen.md#kosteneffizienz) konkretisiert das Ziel anhand eines lokalen Variantenvergleichs. Querverweise und Diff wurden geprüft. Unit- und Podman-Integrationstests entfielen bei dieser Dokumentationsänderung.
 
 ### Lösungsstrategie nach Qualitätszielen gegliedert
 

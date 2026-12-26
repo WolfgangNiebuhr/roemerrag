@@ -189,7 +189,7 @@ In [analyze.py](../analyze.py) umfasst `GOLDCHUNK` nur die Keyword-Zeile; die fo
 
 [`analyze.py`](../analyze.py) ist die unterstützte Analyse-CLI und übergibt den vollständigen Gold-Chunk an die RAG-API. 
 
-[Import-CLI](8-4-importkonzept.md#846-cli) · [Ablösung alter Importeinstiege](8-4-importkonzept.md#849-einfuehrung-und-abnahme)
+[Import-CLI](8-4-importkonzept.md#846-cli) · [Ablösung alter Importeinstiege](8-4-importkonzept.md#849-abnahmekriterien)
 
 ### TS-15 – Nicht reproduzierbare Builds und Testumgebungen
 
@@ -229,9 +229,9 @@ Der [E2E-Test](../tests/podman/test_rag_e2e.py) importiert selbst und umgeht Imp
 
 #### Noch offen
 
-- Repräsentative Lastprofile für parallele Suchanfragen auf größeren Beständen festlegen und damit das Suchverhalten prüfen. Vorhanden sind der Suchplanvergleich für den damaligen Bestand und ein Integrationstest mit sechs parallelen Upserts auf denselben Schlüssel. [TS-16](#ts-16--indexstrategie-passt-nicht-zu-allen-suchmetriken) · [Vector-Integrationstests](../tests/podman/test_vector_api.py#L173)
-- Den Ende-zu-Ende-Fall zu einem versionierten, fachlich annotierten Referenzkorpus mit mehreren Dokumenten zur römischen Geschichte ausbauen. Der bestehende Test importiert ein Dokument mit Keyword-Anreicherung und prüft für eine beantwortbare Frage einen erwarteten Chunk und die Nennung Karthagos. Offen sind weitere annotierte Fragen mit einem eindeutigen Beleg, Fragen mit Belegen aus mehreren Passagen und unbeantwortbare Fragen bei vorhandenem, thematisch ähnlichem Kontext. [RAG-Ende-zu-Ende-Test](../tests/podman/test_rag_e2e.py#L90)
-- Relevante Passagen je Frage über Dokument und Textstelle referenzieren und pro Importvariante den erzeugten Chunks zuordnen. Darauf aufbauend die Abdeckung der Referenzpassagen unter den ersten k Treffern vor und nach Reranking auswerten. Erwartete Kernaussagen und Belege hinterlegen und prüfen, ob Antworten auf unbeantwortbare Fragen die fehlende Grundlage benennen. Der vorhandene verkettete Evaluationstest prüft unter anderem die Erzeugung von Referenzdistanzen für einen einzelnen gespeicherten Chunk. [Evaluationstest](../tests/podman/test_rag_e2e.py#L183)
+- Repräsentative Lastprofile für parallele Suchanfragen auf größeren Beständen festlegen und damit das Suchverhalten prüfen. Vorhanden sind der Suchplanvergleich für den damaligen Bestand und ein Integrationstest mit sechs parallelen Upserts auf denselben Schlüssel. [TS-16](#ts-16--indexstrategie-passt-nicht-zu-allen-suchmetriken) · [Vector-Integrationstests](../tests/podman/test_vector_api.py)
+- Den Ende-zu-Ende-Fall zu einem versionierten, fachlich annotierten Referenzkorpus mit mehreren Dokumenten zur römischen Geschichte ausbauen. Der bestehende Test importiert ein Dokument mit Keyword-Anreicherung und prüft für eine beantwortbare Frage einen erwarteten Chunk und die Nennung Karthagos. Offen sind weitere annotierte Fragen mit einem eindeutigen Beleg, Fragen mit Belegen aus mehreren Passagen und unbeantwortbare Fragen bei vorhandenem, thematisch ähnlichem Kontext. [RAG-Ende-zu-Ende-Test](../tests/podman/test_rag_e2e.py)
+- Relevante Passagen je Frage über Dokument und Textstelle referenzieren und pro Importvariante den erzeugten Chunks zuordnen. Darauf aufbauend die Abdeckung der Referenzpassagen unter den ersten k Treffern vor und nach Reranking auswerten. Erwartete Kernaussagen und Belege hinterlegen und prüfen, ob Antworten auf unbeantwortbare Fragen die fehlende Grundlage benennen. Der vorhandene verkettete Evaluationstest prüft unter anderem die Erzeugung von Referenzdistanzen für einen einzelnen gespeicherten Chunk. [Evaluationstest](../tests/podman/test_rag_e2e.py)
 
 **Lösungsvorschlag**
 
@@ -239,7 +239,7 @@ Deterministische Schnittstellentests und Qualitätsläufe mit echten Modellen ge
 
 [Qualitätsprüfungen mit Referenzkorpus](8-1-testkonzept.md#qualitätsprüfungen-mit-referenzkorpus)
 
-[Abnahmekriterien für den Import](8-4-importkonzept.md#849-einfuehrung-und-abnahme)
+[Abnahmekriterien für den Import](8-4-importkonzept.md#849-abnahmekriterien)
 
 ### TS-18 – Experimenteller Betriebsrahmen
 
