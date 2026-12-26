@@ -260,7 +260,7 @@ Die Images für `vector-api`, `rag-api` und `reranker` fragen `/actuator/health`
 
 ### Einzelne Dienste und Details
 
-Die [Vector-Kurzanleitung](Vector/README.txt) beschreibt den direkten Datenbankzugriff. Die [Bausteinsicht](docs/5-bausteinsicht.md), [Laufzeitsicht](docs/6-laufzeitsicht.md), [Verteilungssicht](docs/7-verteilungssicht.md) und das [Testkonzept](docs/8-1-testkonzept.md) beschreiben den Podman-Betrieb. Die Verteilungssicht zeigt Windows-/WSL-Grenzen, Pods, Container, Ports und persistente Speicher sowie die Unterschiede zwischen Neuaufbau, bestehendem Betrieb und Teststack.
+Die [Vector-Kurzanleitung](Vector/README.txt) beschreibt den direkten Datenbankzugriff. Die [Bausteinsicht](docs/5-0-bausteinsicht.md), [Laufzeitsicht](docs/6-laufzeitsicht.md), [Verteilungssicht](docs/7-verteilungssicht.md) und das [Testkonzept](docs/8-1-testkonzept.md) beschreiben den Podman-Betrieb. Die Verteilungssicht zeigt Windows-/WSL-Grenzen, Pods, Container, Ports und persistente Speicher sowie die Unterschiede zwischen Neuaufbau, bestehendem Betrieb und Teststack.
 
 ### Automatisierte Tests: Unit und Podman-Integration
 

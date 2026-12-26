@@ -18,6 +18,14 @@ Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge fo
 
 ## 2026-12-26
 
+### Zeilenverweise auf die Bausteinsicht aktualisiert
+
+Im historischen Chatverlauf führen die Zeilenverweise auf die frühere Sammeldatei jetzt zu den zuständigen Teilkapiteln. Die Dateinamen und lokalen Kapitelverweise wurden statisch geprüft.
+
+### Übersichtsdateien von Kapitel 5 einsortiert
+
+Die Bausteinsicht und das Verzeichnis von Kapitel 5.3 verwenden das Präfix 0 innerhalb ihrer Gliederungsebene. Die Verweise auf beide Dateien wurden angepasst und statisch geprüft.
+
 ### Eingehende Verweise auf Kapitel 5 geprüft
 
 Zwei veraltete Links im archivierten Chatverlauf führen jetzt zu MLflow und zum evaluate-Abschnitt für Fehler und Neustart. Die übrigen eingehenden Markdown-Verweise wurden statisch geprüft.
@@ -2321,7 +2329,7 @@ Diese Sicht beschreibt Repository-Konfiguration und die im bisherigen Arbeitsver
 
 ##### Umsetzungsstand TS-03 (21.11.2026)
 
-#### Quelle: `docs/5-bausteinsicht.md`
+#### Quelle: `docs/5-0-bausteinsicht.md`
 
 Beschrieben sind aktuelle Repository-Implementierung und dokumentierte Podman-Konfiguration. Der E2E-Test wurde am 15.11.2026 erfolgreich mit Windows-Ollama als Hintergrund-App und automatischer Gateway-Ermittlung ausgeführt. Diese Dokumentationsbereinigung umfasst keine erneute Deployment- oder Lastprüfung. Historische Dateien und das separate Structurizr-Modell können vom aktuellen Podman-Aufbau abweichen.
 

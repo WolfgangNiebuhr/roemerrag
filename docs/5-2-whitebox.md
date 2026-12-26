@@ -13,7 +13,7 @@ agent_instructions:
 
 # 5.2 Ebene 1 – Whitebox
 
-[Übersicht der Bausteinsicht](5-bausteinsicht.md)
+[Übersicht der Bausteinsicht](5-0-bausteinsicht.md)
 
 ```mermaid
 flowchart LR

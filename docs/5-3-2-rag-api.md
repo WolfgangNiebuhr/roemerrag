@@ -13,7 +13,7 @@ agent_instructions:
 
 # 5.3.2 RAG-API
 
-[Übersicht der zentralen Bausteine](5-3-zentrale-bausteine.md)
+[Übersicht der zentralen Bausteine](5-3-0-zentrale-bausteine.md)
 
 | Teil | Verantwortung / Konfiguration |
 |---|---|

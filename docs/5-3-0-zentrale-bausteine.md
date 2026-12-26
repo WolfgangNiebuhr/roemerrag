@@ -11,18 +11,17 @@ agent_instructions:
 
 -->
 
-# 5 Bausteinsicht – Römer-RAG
+# 5.3 Ebene 2 – zentrale Bausteine
 
-Dieses Kapitel legt fest, welche Verantwortlichkeiten und Schnittstellenvorgaben die Bausteine erfüllen müssen.
+[Übersicht der Bausteinsicht](5-0-bausteinsicht.md)
 
-Die [Lösungsstrategie](4-loesungsstrategie.md#erweiterbarkeit) erläutert die Prinzipien, nach denen Zuständigkeiten und Abhängigkeiten der Bausteine festgelegt sind.
+## Unterkapitel
 
-Schnittstellen bieten optionale Modi und Rückgabewerte an, wenn konkrete Aufrufer im aktiven Projekt sie auswählen oder verwenden. Das hält Abhängigkeiten nachvollziehbar und erleichtert Änderungen.
-
-Die [Laufzeitsicht](6-laufzeitsicht.md) beschreibt Aufrufreihenfolge und Netzwerkverhalten. Die [Verteilungssicht](7-verteilungssicht.md) ordnet die Bausteine Hosts, Pods und Containern zu. Das [README](../README.md) enthält Setup und Startbefehle.
-
-## Gliederung
-
-- [5.1 Gesamtsystem als Blackbox](5-1-gesamtsystem.md)
-- [5.2 Ebene 1 – Whitebox](5-2-whitebox.md)
-- [5.3 Ebene 2 – zentrale Bausteine](5-3-zentrale-bausteine.md)
+- [5.3.1 Dokumentimport](5-3-1-dokumentimport.md)
+- [5.3.2 RAG-API](5-3-2-rag-api.md)
+- [5.3.3 Vector-API und Datenhaltung](5-3-3-vector-api-und-datenhaltung.md)
+- [5.3.4 Ollama und Reranker](5-3-4-ollama-und-reranker.md)
+- [5.3.5 Monitoring](5-3-5-monitoring.md)
+- [5.3.6 evaluate](5-3-6-evaluate.md)
+- [5.3.7 MLflow](5-3-7-mlflow.md)
+- [5.3.8 Image-Build](5-3-8-image-build.md)

@@ -13,7 +13,7 @@ agent_instructions:
 
 # 5.1 Gesamtsystem als Blackbox
 
-[Übersicht der Bausteinsicht](5-bausteinsicht.md)
+[Übersicht der Bausteinsicht](5-0-bausteinsicht.md)
 
 Das System erschließt Texte zur römischen Geschichte und beantwortet Fragen anhand abgerufener Textabschnitte. Es dient der experimentellen Bewertung von Import-, Retrieval- und Modellstrategien. Ein eigenes Webfrontend ist nicht enthalten.
 

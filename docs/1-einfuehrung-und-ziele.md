@@ -22,7 +22,7 @@ Das System unterstützt folgende Aufgaben:
 - Antworten aus gefundenen Textabschnitten generieren und Quell-Chunk-IDs sowie Generierungsmetriken ausgeben.
 - Modelle und Reranking über lokale Werkzeuge beziehungsweise HTTP-Schnittstellen erproben. Die RAG-API kann Retrievaltreffer vor der Antwortgenerierung durch den separaten Reranker neu bewerten lassen. [Laufzeitsicht](6-laufzeitsicht.md#61-fragebeantwortung)
 
-Neue Ideen sollen sich schrittweise als Experimente ergänzen lassen. Das Projekt ist eine lokale Experimentierumgebung; eine fachlich korrekte Modellantwort ist durch den RAG-Ablauf allein nicht garantiert. Komponenten und aktueller Funktionsumfang stehen in der [Bausteinsicht](5-bausteinsicht.md).
+Neue Ideen sollen sich schrittweise als Experimente ergänzen lassen. Das Projekt ist eine lokale Experimentierumgebung; eine fachlich korrekte Modellantwort ist durch den RAG-Ablauf allein nicht garantiert. Komponenten und aktueller Funktionsumfang stehen in der [Bausteinsicht](5-0-bausteinsicht.md).
 
 Zur Aufgabenstellung gehört, RAG-Konfigurationen anhand derselben Referenzfragen, Soll-Antworten und Belege zu bewerten. Der Experimentator soll gespeicherte Bewertungen später abrufen und ausgewählte frühere und aktuelle Experimente grafisch vergleichen können. [EVAL-09](../requirements/EVAL-09.md) · [EVAL-10](../requirements/EVAL-10.md)
 

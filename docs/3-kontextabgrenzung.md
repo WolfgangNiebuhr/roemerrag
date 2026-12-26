@@ -69,7 +69,7 @@ flowchart LR
 | `evaluate run` ↔ Ollama | HTTP/JSON über DeepEval G-Eval | Frage, Soll- und Ist-Antwort, Bewertungsrubrik und der tatsächlich für die Generierung verwendete Quellenkontext gehen an das lokale Bewertermodell. Dessen Urteil fließt in den Answer-Correctness-Wert ein. [ADR 9.14](9-architekturentscheidungen.md#914-answer-correctness-mit-g-eval-bewerten) |
 | Build und Modellbereitstellung → externe Quellen | Paket-, Quellcode-, Basisimage- und Modelldownloads | Bereitstellung der Abhängigkeiten; keine weiteren menschlichen Stakeholder |
 
-PostgreSQL/pgvector liegt innerhalb der Systemgrenze und wird von der Vector-API angesprochen. Seine Daten verbleiben in einem persistenten Volume. Interne Komponenten und Verbindungen beschreibt die [Bausteinsicht](5-bausteinsicht.md).
+PostgreSQL/pgvector liegt innerhalb der Systemgrenze und wird von der Vector-API angesprochen. Seine Daten verbleiben in einem persistenten Volume. Interne Komponenten und Verbindungen beschreibt die [Bausteinsicht](5-0-bausteinsicht.md).
 
 ### Interne Datenflüsse der Referenzbewertung
 

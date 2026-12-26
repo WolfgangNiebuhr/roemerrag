@@ -11,7 +11,7 @@ agent_instructions:
 
 # 8.3 Übergreifendes Error-Handling
 
-Dieses Querschnittskonzept legt die Regeln für Fehlerbehandlung und Diagnose in RAG-API, Vector-API, Reranker sowie unterstützten Import- und Analysewerkzeugen fest. Bausteine und Teststufen beschreiben die [Bausteinsicht](5-bausteinsicht.md) und das [Testkonzept](8-1-testkonzept.md).
+Dieses Querschnittskonzept legt die Regeln für Fehlerbehandlung und Diagnose in RAG-API, Vector-API, Reranker sowie unterstützten Import- und Analysewerkzeugen fest. Bausteine und Teststufen beschreiben die [Bausteinsicht](5-0-bausteinsicht.md) und das [Testkonzept](8-1-testkonzept.md).
 
 ## 8.3.1 Ziele und Verantwortlichkeiten
 

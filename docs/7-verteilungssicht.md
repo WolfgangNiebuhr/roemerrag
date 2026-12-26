@@ -13,7 +13,7 @@ agent_instructions:
 
 # 7 Verteilungssicht – Römer-RAG
 
-Diese Sicht legt die Soll-Topologie für den lokalen Windows-/WSL-Einzelplatzbetrieb mit fachlichem Pod und Monitoring-Pod sowie für die isolierte Testumgebung fest. Zuständigkeiten, Laufzeitabläufe und Einrichtung beschreiben die [Bausteinsicht](5-bausteinsicht.md), die [Laufzeitsicht](6-laufzeitsicht.md) und die [Projekt-README](../README.md).
+Diese Sicht legt die Soll-Topologie für den lokalen Windows-/WSL-Einzelplatzbetrieb mit fachlichem Pod und Monitoring-Pod sowie für die isolierte Testumgebung fest. Zuständigkeiten, Laufzeitabläufe und Einrichtung beschreiben die [Bausteinsicht](5-0-bausteinsicht.md), die [Laufzeitsicht](6-laufzeitsicht.md) und die [Projekt-README](../README.md).
 
 ## 7.1 Infrastruktur und gemeinsamer Pod
 

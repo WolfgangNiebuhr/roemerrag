@@ -13,7 +13,7 @@ agent_instructions:
 
 # 5.3.5 Monitoring
 
-[Übersicht der zentralen Bausteine](5-3-zentrale-bausteine.md)
+[Übersicht der zentralen Bausteine](5-3-0-zentrale-bausteine.md)
 
 | Baustein | Verantwortung und Schnittstelle |
 |---|---|

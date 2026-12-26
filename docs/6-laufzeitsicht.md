@@ -13,7 +13,7 @@ agent_instructions:
 
 # 6 Laufzeitsicht – Römer-RAG
 
-Diese Sicht legt die Laufzeitabläufe für Fragebeantwortung, Evaluation, Dokumentimport und die Ermittlung des Modelldienstes fest. Zuständigkeiten stehen in der [Bausteinsicht](5-bausteinsicht.md), Einrichtung und Diagnose in der [Projekt-README](../README.md).
+Diese Sicht legt die Laufzeitabläufe für Fragebeantwortung, Evaluation, Dokumentimport und die Ermittlung des Modelldienstes fest. Zuständigkeiten stehen in der [Bausteinsicht](5-0-bausteinsicht.md), Einrichtung und Diagnose in der [Projekt-README](../README.md).
 
 ## 6.1 Fragebeantwortung
 

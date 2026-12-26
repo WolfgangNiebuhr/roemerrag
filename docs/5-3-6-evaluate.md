@@ -13,7 +13,7 @@ agent_instructions:
 
 # 5.3.6 evaluate
 
-[Übersicht der zentralen Bausteine](5-3-zentrale-bausteine.md)
+[Übersicht der zentralen Bausteine](5-3-0-zentrale-bausteine.md)
 
 Das eigenständige CLI `python -m evaluate` stellt zwei getrennte Module über die Unterbefehle `prepare-gold` und `run` bereit. `analyze.py` dient weiterhin der Diagnose einzelner Fragen.
 

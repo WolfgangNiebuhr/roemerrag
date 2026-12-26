@@ -13,7 +13,7 @@ agent_instructions:
 
 # Testkonzept für den Podman-Betrieb
 
-Dieses Kapitel legt fest, welche Prüfungen Import, Datenhaltung, Schnittstellen und das Zusammenspiel der Dienste absichern müssen. Die [Bausteinsicht](5-bausteinsicht.md) beschreibt die Komponenten, die [Laufzeitsicht](6-laufzeitsicht.md) ihre Aufrufe und Ollama-Netzwerkgrenzen.
+Dieses Kapitel legt fest, welche Prüfungen Import, Datenhaltung, Schnittstellen und das Zusammenspiel der Dienste absichern müssen. Die [Bausteinsicht](5-0-bausteinsicht.md) beschreibt die Komponenten, die [Laufzeitsicht](6-laufzeitsicht.md) ihre Aufrufe und Ollama-Netzwerkgrenzen.
 
 ## Teststufen und Ausführung
 
@@ -56,7 +56,7 @@ Bei Änderungen an einer bausteinübergreifenden Vorgabe und bei der Rekonstrukt
 
 ## Prüffälle ableiten
 
-Fachliche Abnahmebeispiele stehen bei den [Anforderungen](../requirements/fachliche-anforderungen.md). Architekturbezogene Erfolgskriterien stehen bei den [Qualitätsszenarien](10-qualitaetsanforderungen.md). Bausteinspezifische Prüfungen leiten sich aus der [Bausteinsicht](5-bausteinsicht.md) und den zuständigen Querschnittskonzepten ab.
+Fachliche Abnahmebeispiele stehen bei den [Anforderungen](../requirements/fachliche-anforderungen.md). Architekturbezogene Erfolgskriterien stehen bei den [Qualitätsszenarien](10-qualitaetsanforderungen.md). Bausteinspezifische Prüfungen leiten sich aus der [Bausteinsicht](5-0-bausteinsicht.md) und den zuständigen Querschnittskonzepten ab.
 
 Automatisierte Fälle werden in `tests/unit` und `tests/podman` gepflegt. Die vorgesehenen bausteinspezifischen Prüfabläufe stehen bei [evaluate](5-3-6-evaluate.md#technische-abnahme-von-evaluate), [MLflow](5-3-7-mlflow.md#technische-abnahme-der-mlflow-anbindung) und [Monitoring](5-3-5-monitoring.md#betriebsabnahme-der-logsuche).
 

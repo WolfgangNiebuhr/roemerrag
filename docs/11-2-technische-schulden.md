@@ -16,7 +16,7 @@ agent_instructions:
 
 # 11.2 Technische Schulden
 
-Das Register enthält den aktuellen Status. Die ursprünglichen Problembeschreibungen geben den Stand zum Zeitpunkt des Befunds wieder. Die regulären Einstiegspunkte und Schnittstellen stehen in der [Bausteinsicht](5-bausteinsicht.md), die Startbefehle im [README](../README.md). Historische Änderungen und Prüfnachweise stehen im [Changelog](../changelog.md). Akzeptierte Risiken stehen in [Kapitel 11.1](11-1-risiken.md).
+Das Register enthält den aktuellen Status. Die ursprünglichen Problembeschreibungen geben den Stand zum Zeitpunkt des Befunds wieder. Die regulären Einstiegspunkte und Schnittstellen stehen in der [Bausteinsicht](5-0-bausteinsicht.md), die Startbefehle im [README](../README.md). Historische Änderungen und Prüfnachweise stehen im [Changelog](../changelog.md). Akzeptierte Risiken stehen in [Kapitel 11.1](11-1-risiken.md).
 
 ## 11.2.1 Schweregrade
 
@@ -303,7 +303,7 @@ In der verlinkten Beispielkonfiguration gelten die 1.000 Zeichen ohne Zeichen-Fa
 
 **Problembeschreibung**
 
-Die Bausteinsicht nennt noch `snowflake-arctic-embed2` als RAG-Standardfilter und beschreibt das Schreiben als Löschen und Einfügen. Der Code verwendet standardmäßig das Set `snowflake-arctic-embed2-v2` und einen atomaren Upsert. Die Übersicht führt die alte Abweichung der Defaults noch als offenen Punkt. Die Ergänzung zu TS-03 bezeichnet die Transaktions- und Poolnebenläufigkeit weiterhin als offen, obwohl TS-06 abgeschlossen ist. [Bausteinsicht](5-bausteinsicht.md)
+Die Bausteinsicht nennt noch `snowflake-arctic-embed2` als RAG-Standardfilter und beschreibt das Schreiben als Löschen und Einfügen. Der Code verwendet standardmäßig das Set `snowflake-arctic-embed2-v2` und einen atomaren Upsert. Die Übersicht führt die alte Abweichung der Defaults noch als offenen Punkt. Die Ergänzung zu TS-03 bezeichnet die Transaktions- und Poolnebenläufigkeit weiterhin als offen, obwohl TS-06 abgeschlossen ist. [Bausteinsicht](5-0-bausteinsicht.md)
 
 ### TS-23 – Dokumentzugehörigkeit an das Format der Chunk-ID gekoppelt
 

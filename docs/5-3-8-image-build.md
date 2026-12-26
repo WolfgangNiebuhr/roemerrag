@@ -13,6 +13,6 @@ agent_instructions:
 
 # 5.3.8 Image-Build
 
-[Übersicht der zentralen Bausteine](5-3-zentrale-bausteine.md)
+[Übersicht der zentralen Bausteine](5-3-0-zentrale-bausteine.md)
 
 Das [gemeinsame Buildskript](../scripts/build_image.py) baut die Images der Vector-API, der RAG-API und des Rerankers aus einem temporären Kontext. Der Kontext enthält ausschließlich die für den jeweiligen Dienst deklarierten Dateien und die deklarierten gemeinsamen Dateien. Das Skript entfernt den Kontext nach erfolgreichem und nach fehlgeschlagenem Build.
