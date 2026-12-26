@@ -483,20 +483,7 @@ python -m evaluate run `
 
 Der Experimentator wählt beide Läufe in MLflow zum Vergleich aus. Der Lauf ohne Reranking bewertet die ersten fünf Retrieval-Treffer. Der andere Lauf bewertet die sortierte Reranking-Ausgabe bis zur selben Grenze. Beide Läufe zeigen MRR und Recall@5 sowie ihre wirksame Konfiguration. Das Reranking-Modell ist beim Lauf mit aktiviertem Reranking wirksam.
 
-### Status für frühere MLflow-Läufe nachtragen
-
-Für den vorgesehenen Statusnachtrag öffnest du die Laufdetails des jeweiligen Experiments in MLflow und kopierst die **Run ID** jedes abgeschlossenen Laufs, bei dem die neue Metrik damals nicht erhoben wurde. Im folgenden PowerShell-Beispiel ersetzt du die beiden Beispiel-IDs durch deine Auswahl und gibst unter `--metric` den exakten Metrikschlüssel an.
-
-```powershell
-$env:MLFLOW_TRACKING_URI = 'http://127.0.0.1:5001'
-
-python -m evaluate backfill-metric-status `
-  --metric answer_length_chars_v1 `
-  --run-id '0123456789abcdef0123456789abcdef' `
-  --run-id 'fedcba9876543210fedcba9876543210'
-```
-
-Wähle anschließend die früheren und aktuellen Läufe in MLflow zum Vergleich aus. Bei den ergänzten Läufen zeigt **Parameters** für `answer_length_chars_v1_status` den Wert „nicht erhoben“. Die numerischen Werte bleiben wie ursprünglich gespeichert. [Befehlsvertrag](docs/5-bausteinsicht.md#status-für-frühere-mlflow-läufe-nachtragen)
+Bei unterschiedlichen `top_k` erscheinen die Recall-Ergebnisse unter eigenen Schlüsseln wie `recall_at_5` und `recall_at_15`. Unter **Metrics** stehen Messwerte einschließlich `0`. Bei fehlender Bewertbarkeit steht unter **Parameters** der zugehörige Status „nicht bewertbar“. Fehlen beide Einträge, wurde die Kennzahl in diesem abgeschlossenen Lauf nicht erhoben.
 
 ## Dokumentimport
 

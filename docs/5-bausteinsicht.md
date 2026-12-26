@@ -274,7 +274,7 @@ Das Beispiel zeigt die Mittelmeerfrage mit ihren vollständigen Referenzinhalten
 
 `evaluate` verwendet die Evaluationsendpunkte der RAG-API und berechnet die fachlichen Kennzahlen. Für G-Eval baut `evaluate run` den Quellenblock selbst aus der geordneten, bis `top_k` begrenzten Trefferliste der Generierungsanfrage. Client und RAG-API verwenden dieselben Regeln zur Auswahl nutzbarer Chunktexte und verbinden diese in Eingabereihenfolge mit einem Zeilenumbruch. Die Benutzervorlage bindet diesen Block über `{context}` ein. Der Client hält die wirksame Konfiguration einschließlich der Eingabeparameter und der Bewertungsmethode fest.
 
-`evaluate run` lehnt eine eigene Vorlage in `generation.user_prompt` ohne wirksamen Formatplatzhalter `{context}` als Konfigurationsfehler vor dem ersten Modellaufruf ab. `{{context}}` wird beim Formatieren zu wörtlichem Text und erfüllt die Vorgabe nicht.
+`generation.system_prompt` und `generation.user_prompt` sind Pflichtfelder. `evaluate run` lehnt fehlende, leere oder ausschließlich aus Leerraum bestehende Vorlagen vor dem ersten Modellaufruf als Konfigurationsfehler ab. Die Benutzervorlage muss einen wirksamen Formatplatzhalter `{context}` enthalten. `{{context}}` wird beim Formatieren zu wörtlichem Text und erfüllt die Vorgabe nicht.
 
 Der Quellenblock geht in den Generierungsprompt ein. Die HTTP-Antwort von `/evaluate/generate` liefert die verwendeten Chunk-IDs in `chunks`.
 
@@ -288,7 +288,7 @@ Für `evaluate run` senden der Generierungsschritt der RAG-API und die Ollama-An
 
 Meldet Ollama bei der Antwortgenerierung oder bei G-Eval `done_reason: length`, bricht `evaluate` den gesamten Lauf auch bei HTTP 200 als technischen Fehler ab. Der jeweilige Ollama-Adapter prüft den Abbruchgrund, bevor er den Antworttext oder das Bewertungsurteil weitergibt.
 
-Bei größerem `top_k` muss der Betreiber `OLLAMA_CONTEXT_LENGTH` erhöhen, falls die längeren Eingaben das aktive Fenster überschreiten. Das Tokenbudget muss für beide Modellaufrufe ausreichen. Für G-Eval zählen zusätzlich Soll-Antwort, Ist-Antwort und Bewertungsrubrik. Beide Aufrufe benötigen Platz für ihre Ausgabe.
+Der Betreiber stellt das wirksame Kontextfenster für Antwortmodell und G-Eval-Bewerter in der Ollama-Betriebsumgebung ein. Die JSON-Versuchskonfiguration enthält kein Feld `num_ctx`. Das Tokenbudget muss auch bei größerem `top_k` in beiden Aufrufen für Eingabe und Ausgabe ausreichen. Für G-Eval zählen zusätzlich Soll-Antwort, Ist-Antwort und Bewertungsrubrik. [ADR 9.15](9-architekturentscheidungen.md#915-kontextfenster-für-evaluation-im-modellbetrieb-festlegen)
 
 #### JSON-Versuchskonfiguration
 
@@ -322,7 +322,7 @@ Bei größerem `top_k` muss der Betreiber `OLLAMA_CONTEXT_LENGTH` erhöhen, fall
 | `metric`, `num_results` | Suchmetrik und angeforderte Kandidatenzahl für `/evaluate/retrieve`. |
 | `top_k` | Positive ganzzahlige Grenze der bewerteten Rangliste und zugleich Recall-Grenze. Bei aktivem Reranking geht derselbe Wert an `/evaluate/rerank`. |
 | `reranking.enabled`, `reranking.model` | Der boolesche Schalter entscheidet über den Reranking-Aufruf. Bei `true` ist die Modellkennung erforderlich und wird als `reranker` übergeben. Bei `false` bleibt eine vorhandene Modellkennung inaktiv. |
-| `generation.model`, `generation.system_prompt`, `generation.user_prompt` | Antwortmodell und Promptvorlagen für `/evaluate/generate`. Der Client übergibt das Modell als `answer_model` sowie beide Promptfelder unter ihren Namen. Die Benutzervorlage bindet den Quellenkontext und die Frage ein. |
+| `generation.model`, `generation.system_prompt`, `generation.user_prompt` | Antwortmodell und beide verpflichtenden Promptvorlagen für `/evaluate/generate`. Der Client übergibt das Modell als `answer_model` und beide Vorlagen unverändert unter ihren Feldnamen. Die RAG-API setzt Quellenkontext und Frage in die entsprechenden Platzhalter ein. |
 
 #### MLflow-Datenvertrag
 
@@ -331,22 +331,35 @@ Bei größerem `top_k` muss der Betreiber `OLLAMA_CONTEXT_LENGTH` erhöhen, fall
 | Bereich | Felder und Bedeutung |
 |---|---|
 | Referenzstand | `reference_dataset_id` ist der SHA-256-Digest der lexikografisch sortierten Referenzdatei-Digests aus dem Gold-Chunk-Artefakt. Für die Berechnung werden die kleingeschriebenen Hexwerte mit jeweils einem Zeilenumbruch dazwischen und ohne abschließenden Zeilenumbruch als UTF-8 kodiert. Die Kennung ist unabhängig von Dateipfad, Auswahlreihenfolge und Embedding-Set. |
-| Verwendete Gold-Zuordnung | `gold_artifact_name` ist der Dateiname zur Orientierung. `gold_artifact_sha256` ist der SHA-256-Digest der exakten Bytes des ausgewählten lokalen Artefakts. `document_version` und `embedding_set_id` ordnen die Datei fachlich ein. Ein neues Erstellungsdatum kann den Dateidigest auch bei identischer Chunk-Zuordnung ändern. |
+| Verwendete Gold-Zuordnung | `gold_artifact_name` ist der eindeutige Dateiname des ausgewählten lokalen Artefakts. `document_version` und `embedding_set_id` ordnen die Datei fachlich ein. Der Experimentator vergibt bei einer neuen Zuordnung einen neuen Namen und bewahrt zuvor verwendete Dateien unverändert lokal auf. |
 | Wirksame RAG-Parameter | `experiment_config_name`, `embedding_model`, `metric`, `num_results`, `top_k`, `reranking_enabled`, `reranker_model` und `answer_model`. Modellkennungen stammen aus den Rückmeldungen der Dienste, soweit diese vorliegen. Ein im gesamten Lauf übersprungenes Reranking- oder Antwortmodell erscheint als „nicht angewendet“. Seine konfigurierte Kennung bleibt im Konfigurationsartefakt erhalten. |
 | Bewertungsgrundlagen | Gesamtzahl der Referenzfragen, Anzahl der für Retrieval bewertbaren Fragen, Anzahl abgedeckter und Anzahl aller Referenzbelege sowie Bewertermodell, Rubrikversion und DeepEval-Version. |
-| Ergebnisse | Unter **Metrics** stehen gemessene Werte einschließlich `0` für MRR, Recall je `k`, Answer Correctness, `no_context_count` und Zusatzmetriken. Die zugehörigen Statusparameter stehen unter **Parameters**. |
+| Ergebnisse | Unter **Metrics** stehen gemessene Werte einschließlich `0` für `mrr`, `recall_at_<k>` mit `k = top_k`, `answer_correctness`, `no_context_count`, Laufzeitmetriken und Zusatzmetriken. Bei fehlender Bewertbarkeit steht unter **Parameters** der zugehörige `<Metrikschlüssel>_status` mit „nicht bewertbar“. Fehlen beide Einträge in einem abgeschlossenen Lauf, wurde die Kennzahl nicht erhoben. |
 
-Die vollständige Konfiguration wird als Laufartefakt gespeichert. Sie enthält die Eingabekonfiguration, die wirksamen Werte einschließlich des Einsatzes der jeweiligen Modelle, die vollständigen System- und Benutzerprompts sowie die Bewertungsgrundlagen des Bewerters einschließlich Rubriktext und Version. Damit bleibt die verwendete Konfiguration nach späteren Änderungen der lokalen Datei abrufbar. Das Gold-Chunk-Artefakt verbleibt lokal. Das Konfigurationsartefakt enthält keine Fragen, Soll-Antworten, Belege oder Gold-Chunk-IDs. [ADR 9.12](9-architekturentscheidungen.md#912-mlflow-für-experiment-tracking-einsetzen) · [ADR 9.13](9-architekturentscheidungen.md#913-gold-chunk-zuordnung-als-versioniertes-json-artefakt-speichern)
+Die Laufzeitmetriken sind arithmetische Mittel in Sekunden. Für jedes Schrittmittel zählen die serverseitigen Zeiten der Fragen, für die der jeweilige Evaluationsaufruf ausgeführt wurde. Das Gesamtmittel umfasst alle Referenzfragen eines abgeschlossenen Laufs.
+
+| Metrikschlüssel | Messgröße |
+|---|---|
+| `avg_retrieval_duration_seconds` | `timings.retrieval_duration` aus Retrieve, auch bei leerer Trefferliste. |
+| `avg_reranking_duration_seconds` | `timings.reranking_duration` aus Rerank. Bei leerer Trefferliste überspringt `evaluate run` den Reranking-Aufruf. |
+| `avg_generation_duration_seconds` | `timings.generation_duration` aus Generate. Bei `no_context` zählt die gemessene Zeit für Kontextprüfung und Ersatzantwort. |
+| `avg_total_duration_seconds` | Vom Client gemessene Zeit je Frage vom Start des Retrieval-Aufrufs bis zum Empfang der Generierungsantwort. Sie umfasst HTTP-Übertragung und Verarbeitung zwischen den RAG-Aufrufen. G-Eval und MLflow-Veröffentlichung liegen außerhalb dieses Intervalls. |
+
+Bei leerer Trefferliste ruft `evaluate run` Generate mit der leeren Liste auf. Die gemessene Gesamtzeit bis zur `no_context`-Antwort geht in das Gesamtmittel ein. Findet in einem Lauf kein Reranking statt, bleiben Messwert und Status für `avg_reranking_duration_seconds` unbelegt. Das gilt bei deaktiviertem Reranking ebenso wie bei aktiviertem Reranking mit durchgehend leeren Trefferlisten. `reranking_enabled` hält fest, ob Reranking konfiguriert war.
+
+Das MLflow-Konfigurationsartefakt enthält die Eingabekonfiguration, die wirksamen Werte einschließlich des Einsatzes der jeweiligen Modelle und die Bewertungsgrundlagen des Bewerters einschließlich Rubriktext und Version. Es speichert die System- und Benutzervorlage unverändert im konfigurierten Wortlaut einschließlich Zeilenumbrüchen und Platzhaltern. Es hält fest, ob die Vorlagen im Lauf angewendet wurden. Bei ausschließlich `no_context` bleiben beide Vorlagen als „nicht angewendet“ abrufbar. Damit bleibt die verwendete Konfiguration nach späteren Änderungen der lokalen Datei nachvollziehbar. Das Gold-Chunk-Artefakt verbleibt lokal. Ausgefüllte Prompts je Frage, Fragen, Soll-Antworten, Belege und Gold-Chunk-IDs werden im Konfigurationsartefakt nicht gespeichert. [ADR 9.12](9-architekturentscheidungen.md#912-mlflow-für-experiment-tracking-einsetzen) · [ADR 9.13](9-architekturentscheidungen.md#913-gold-chunk-zuordnung-als-versioniertes-json-artefakt-speichern)
 
 #### Zusatzmetriken
 
 `evaluate run` ruft zusätzliche Metrikberechnungen direkt im Code auf. Eine neue Zusatzmetrik wird durch ihre Berechnung und einen Aufruf an der passenden Stelle ergänzt. Die JSON-Versuchskonfiguration enthält kein Feld `additional_metrics`.
 
-Pflicht- und Zusatzmetriken verwenden denselben Veröffentlichungsweg. Jede Berechnung liefert einen stabilen Metrikschlüssel, einen Status und bei einer Messung den numerischen Wert einschließlich `0`. MLflow zeigt den Messwert unter **Metrics** und den zugehörigen Parameter `<Metrikschlüssel>_status` unter **Parameters**. Bei Einführung einer Zusatzmetrik stößt der Experimentator den [Statusnachtrag für frühere Läufe](#status-für-frühere-mlflow-läufe-nachtragen) explizit an. [EVAL-09-R4](../requirements/EVAL-09.md#fachliche-regeln) · [ADR 9.12](9-architekturentscheidungen.md#912-mlflow-für-experiment-tracking-einsetzen)
+Pflicht- und Zusatzmetriken verwenden denselben Veröffentlichungsweg. Jede vorgesehene Berechnung liefert einen stabilen Metrikschlüssel und entweder einen numerischen Messwert oder den Zustand „nicht bewertbar“. [EVAL-09-R4](../requirements/EVAL-09.md#fachliche-regeln) · [ADR 9.12](9-architekturentscheidungen.md#912-mlflow-für-experiment-tracking-einsetzen)
 
 #### MLflow-Lauf abschließen
 
 Nach vollständiger Bewertung legt `evaluate run` den MLflow-Lauf mit Status `RUNNING` an. Der Client schreibt die Laufdaten synchron und lädt das vollständige Konfigurationsartefakt hoch. Vor dem Abschluss liest er dieselbe Lauf-ID zurück und gleicht die gespeicherten Parameter, Metrikstatus und Messwerte mit den erwarteten Daten ab. Bei gemessener Null muss der Zahlenwert vorhanden sein. Bei einer nicht bewertbaren Kennzahl darf kein Zahlenwert vorliegen. Der Client lädt das Konfigurationsartefakt über MLflow herunter und gleicht den Inhalt bytegenau mit der hochgeladenen Datei ab.
+
+Der Rückleseabgleich erwartet für `avg_reranking_duration_seconds` genau dann einen numerischen Messwert, wenn im Lauf mindestens ein Reranking-Aufruf ausgeführt wurde. Ohne einen solchen Aufruf müssen Messwert und Statusparameter fehlen. Das gilt auch bei `reranking_enabled = true` und durchgehend leeren Trefferlisten.
 
 Erst nach erfolgreichem Abgleich setzt der Client den Lauf auf `FINISHED`. Geht die Antwort auf den Abschlussaufruf verloren, liest er den Status derselben Lauf-ID zurück. Ein bestätigter Status `FINISHED` gilt als erfolgreicher Abschluss. Ist die Statusprüfung wegen eines technischen Fehlers nicht möglich, meldet der Client den Abschluss als unbestätigt und gibt Lauf-ID und `evaluate_attempt_id` aus. Der Experimentator prüft den Status, bevor er einen unvollständigen Lauf manuell löscht. Ein Fehler oder eine Abweichung vor dem Abschluss verhindert die Markierung als `FINISHED`.
 
@@ -362,12 +375,4 @@ Bei unklarem Ausgang wiederholt `evaluate` die Laufanlage nicht automatisch. Ein
 
 ### 5.3.7 MLflow
 
-MLflow speichert die Versuchsläufe samt Bewertungsgrundlagen und stellt die Standard-Vergleichsseite bereit. Statusparameter erscheinen unter **Parameters**, gemessene Werte einschließlich `0` unter **Metrics**. [ADR 9.12](9-architekturentscheidungen.md#912-mlflow-für-experiment-tracking-einsetzen) · [Verteilungssicht](7-verteilungssicht.md#77-mlflow-tracking)
-
-#### Status für frühere MLflow-Läufe nachtragen
-
-Bei Einführung einer Metrik stößt der Experimentator den Nachtrag ausdrücklich mit `evaluate backfill-metric-status` an. `--metric` nimmt den exakten Metrikschlüssel entgegen. `--run-id` ist mindestens einmal erforderlich und kann je ausgewähltem Lauf wiederholt werden. Die Auswahl beschränkt sich auf Läufe mit Status `FINISHED`, für die der Experimentator die fehlende Erhebung festgestellt hat. [Aufrufbeispiel](../README.md#status-für-frühere-mlflow-läufe-nachtragen)
-
-Der Befehl liest pro ausgewählter Lauf-ID den zugehörigen Statusparameter und den Metrikwert. Fehlen beide, ergänzt er `<Metrikschlüssel>_status` mit „nicht erhoben“. Vorhandene Statusparameter, Metrikwerte und Abschlussdaten bleiben erhalten. Einen Messwert ohne Status meldet der Befehl als Abweichung. Unbekannte Lauf-IDs und Läufe ohne Status `FINISHED` werden als Fehler gemeldet. Die Ausgabe nennt je Lauf-ID, ob ein Status ergänzt, der Lauf übersprungen oder ein Fehler festgestellt wurde. Bei Wiederholung bleiben bereits ergänzte Statusparameter bestehen.
-
-Die MLflow-Standardansicht zeigt „nicht erhoben“ unter **Parameters** und die gemessenen Werte unter **Metrics**. Der Nachtrag ist ein eigener Vorgang außerhalb von `evaluate run`. [ADR 9.12](9-architekturentscheidungen.md#912-mlflow-für-experiment-tracking-einsetzen)
+MLflow speichert die Versuchsläufe samt Bewertungsgrundlagen und stellt die Standard-Vergleichsseite bereit. Statusparameter für nicht bewertbare Metriken erscheinen unter **Parameters**, gemessene Werte einschließlich `0` unter **Metrics**. [ADR 9.12](9-architekturentscheidungen.md#912-mlflow-für-experiment-tracking-einsetzen) · [Verteilungssicht](7-verteilungssicht.md#77-mlflow-tracking)

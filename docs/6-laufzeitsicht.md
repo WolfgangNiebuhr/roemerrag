@@ -389,12 +389,24 @@ sequenceDiagram
             end
         end
         Client->>Client: Kennzahlen und Bewertungsstatus je Lauf ermitteln
-        Client->>MLflow: Konfigurationsname, Bewertungsgrundlagen, Messwerte und Statusparameter speichern
-        alt Übergabe vollständig bestätigt
-            MLflow-->>Client: Bestätigung
-            Client-->>Operator: Erfolgreichen Lauf melden
-        else Übergabefehler
-            Client-->>Operator: Lauf abbrechen und bekannte MLflow-Lauf-ID melden
+        Client->>MLflow: Lauf als RUNNING mit evaluate_attempt_id anlegen
+        MLflow-->>Client: Lauf-ID
+        Client->>MLflow: Laufdaten speichern und Konfigurationsartefakt hochladen
+        Client->>MLflow: Laufdaten und Konfigurationsartefakt derselben Lauf-ID abrufen
+        alt Speicherung und Rückleseabgleich erfolgreich
+            Client->>MLflow: Lauf auf FINISHED setzen
+            opt Antwort auf Abschlussaufruf fehlt
+                Client->>MLflow: Status derselben Lauf-ID abrufen
+            end
+            alt FINISHED bestätigt
+                Client-->>Operator: Erfolgreichen Lauf melden
+            else Status technisch nicht feststellbar
+                Client-->>Operator: Abschluss unbestätigt mit Lauf-ID und evaluate_attempt_id melden
+            else Abschluss fehlgeschlagen
+                Client-->>Operator: Fehler mit Lauf-ID melden
+            end
+        else Übergabe oder Rückleseabgleich fehlgeschlagen
+            Client-->>Operator: Fehler mit bekannter Lauf-ID melden
         end
     else Artefakt ungültig oder unpassend
         Client-->>Operator: Eingabefehler melden
@@ -410,3 +422,11 @@ Für generierte Antworten übergibt `evaluate` Frage, Soll-Antwort, Ist-Antwort 
 [CLI-Beispiel](../README.md#referenzdatensatz-mit-evaluate-auswerten) · [Fehler und Neustart](5-bausteinsicht.md#technische-fehler-und-neustart)
 
 Die Qualitätsszenarien prüfen die [Wiederverwendung der Zuordnung](10-qualitaetsanforderungen.md#fue-04-gold-chunk-zuordnung-wiederverwenden) und die [Neuzuordnung nach Wiederholungsimport](10-qualitaetsanforderungen.md#fue-05-gold-chunks-neu-zuordnen).
+
+### Abgeschlossene Läufe vergleichen
+
+Der Experimentator öffnet das gewünschte Experiment in MLflow, grenzt dessen Laufübersicht auf `FINISHED` ein, markiert die gewünschten Läufe und öffnet **Compare**. Die Ansicht zeigt die gespeicherten Messwerte unter **Metrics** sowie die Parameter, Bewertungsgrundlagen und gegebenenfalls den Status „nicht bewertbar“ unter **Parameters**. Unterschiedliche Recall-Grenzen erscheinen als eigenständige Kennzahlen.
+
+Scheitert die Bewertung einer Frage, meldet die CLI Frage und Schritt. Die Laufanlage beginnt erst nach vollständiger Bewertung. Scheitert die Veröffentlichung oder der Rückleseabgleich, meldet die CLI den Fehler und die Lauf-ID, sofern sie bekannt ist. Ein bereits angelegter Teillauf bleibt außerhalb der Auswahl für den Vergleich. Der Experimentator kann ihn nach Prüfung manuell löschen.
+
+Fehlt die Antwort auf den Abschlussaufruf, liest die CLI den Status derselben Lauf-ID zurück. Ein bestätigtes `FINISHED` gilt als Erfolg. Ist der Status technisch nicht feststellbar, meldet die CLI den Abschluss als unbestätigt und gibt Lauf-ID und `evaluate_attempt_id` aus. Der Experimentator prüft den Status vor einer möglichen Löschung. Die CLI legt bei dieser Statusklärung keinen weiteren Lauf an. [MLflow-Lauf abschließen](5-bausteinsicht.md#mlflow-lauf-abschließen) · [ADR 9.12](9-architekturentscheidungen.md#912-mlflow-für-experiment-tracking-einsetzen)

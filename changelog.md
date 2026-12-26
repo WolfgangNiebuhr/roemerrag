@@ -16,6 +16,44 @@ agent_instructions:
 
 Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge folgen der umgekehrten Reihenfolge der dortigen Nachträge. Nicht datierbare Einträge stehen am Ende. Anleitungen: [README](README.md). Fachkonzepte: [Testkonzept](docs/8-1-testkonzept.md) und [Error-Handling](docs/8-3-error-handling.md).
 
+## 2026-12-26
+
+### Promptvorlagen für Referenzbewertungen festgelegt
+
+Die Bausteinsicht definiert System- und Benutzervorlage als Pflichtfelder und legt ihre unveränderte Ablage im MLflow-Konfigurationsartefakt fest. Das Testkonzept prüft die Übergabe an Ollama, den späteren Abruf und die Grenzfälle. Der Dokumentdiff wurde geprüft. Laufzeittests wurden nicht ausgeführt.
+
+### Erwartete Reranking-Zeit beim MLflow-Abschluss präzisiert
+
+Bausteinsicht und Testkonzept knüpfen den beim Rücklesen erwarteten Messwert an mindestens einen ausgeführten Reranking-Aufruf. Der Dokumentdiff wurde geprüft. Laufzeittests wurden nicht ausgeführt.
+
+### Answer Correctness und Vergleichsszenario an den MLflow-Statusvertrag angeglichen
+
+ADR 9.14 beschreibt den gemessenen Answer-Correctness-Wert null als Zahlenwert. FUE-03 unterscheidet Messwert, fehlende Bewertbarkeit und fehlende Erhebung und verwendet dieselben Recall-Grenzen wie das Testkonzept. Der Dokumentdiff wurde geprüft. Laufzeittests wurden nicht ausgeführt.
+
+### Laufzeitmittel für leere Trefferlisten präzisiert
+
+Bausteinsicht und Testkonzept legen fest, wie leere Trefferlisten, `no_context` und übersprungenes Reranking in die Laufzeitmittel eingehen. Der Dokumentdiff wurde geprüft. Laufzeittests wurden nicht ausgeführt.
+
+### Gold-Zuordnungen über lokale Dateinamen referenzieren
+
+ADR 9.13 und die Bausteinsicht legen eindeutige Dateinamen und lokale Aufbewahrung fest. Der Digest des Gold-Artefakts entfällt im MLflow-Datenvertrag. Das Testkonzept ergänzt den späteren Abruf der beiden Zuordnungen nach einem Wiederholungsimport. Der Dokumentdiff wurde geprüft. Laufzeittests wurden nicht ausgeführt.
+
+### Vergleich abgeschlossener MLflow-Läufe präzisiert
+
+ADR 9.12 und die Laufzeitsicht beschreiben die Auswahl über `FINISHED`, den Rückleseabgleich und die Behandlung unvollständiger Läufe. Das Testkonzept ergänzt den Browservergleich nach einem unterbrochenen Artefakt-Upload. Der Dokumentdiff wurde geprüft. Laufzeittests wurden nicht ausgeführt.
+
+### Metrikschlüssel für durchschnittliche RAG-Laufzeiten ergänzt
+
+ADR 9.12 und der MLflow-Datenvertrag definieren die Schlüssel für die mittleren Retrieval-, Reranking-, Generierungs- und RAG-Gesamtzeiten in Sekunden. Das Testkonzept legt die erwarteten Mittelwerte und den Fall ohne Reranking fest. Der Dokumentdiff wurde geprüft. Laufzeittests wurden nicht ausgeführt.
+
+### MLflow-Metrikschlüssel und Speicherung fehlender Ergebnisse festgelegt
+
+ADR 9.12 legt die Pflichtschlüssel und den Status für fehlende Bewertbarkeit fest. Ein fehlender Wert ohne Status kennzeichnet eine nicht erhobene Metrik. Der vorgesehene Statusnachtrag entfällt. Das Testkonzept beschreibt den Vergleich für `top_k = 5` und `top_k = 15`. Geprüft wurden Dokumentdiff und Verweise. Laufzeittests wurden für die Dokumentationsänderung nicht ausgeführt.
+
+### Kontextfenster für EVAL-09 als Betriebseinstellung festgelegt
+
+ADR 9.15 dokumentiert das Kontextfenster als Einstellung der Ollama-Betriebsumgebung sowie die erwogene Übergabe pro Modellaufruf und deren Folgen für die Anbieterbindung. Bausteinsicht und Testkonzept konkretisieren die Abnahme für vollständigen Quellenkontext, Überlänge und abgeschnittene Ausgaben. Geprüft wurden Dokumentdiff und Verweise. Laufzeittests waren für die Dokumentationsänderung nicht erforderlich.
+
 ## 2026-12-23
 
 ### Vollständige RAG-Kette live geprüft

@@ -363,15 +363,17 @@ MLflow wird lokal für Laufverwaltung, dauerhafte Ablage und grafischen Vergleic
 
 Der Tracking-Dienst läuft im separaten Podman-Container `mlflow`. Für den Einzelplatzbetrieb speichert er Laufdaten in SQLite und Artefakte im lokalen Dateisystem. Beide liegen in einem persistenten Named Volume. Die ebenfalls betrachtete Nutzung des vorhandenen PostgreSQL würde den historischen Abruf an die Verfügbarkeit von `vectordb` in `vectorpod` binden. SQLite hält den Tracking-Dienst davon unabhängig. [Verteilungssicht](7-verteilungssicht.md#77-mlflow-tracking)
 
-Zu jeder Kennzahl wird je Lauf ein expliziter Statusparameter geführt. Er unterscheidet „nicht erhoben“, „nicht bewertbar“ und „gemessen“. Ein numerischer Metrikwert wird bei einer Messung gespeichert, einschließlich des Werts `0`. Bei später eingeführten Kennzahlen muss der Zustand „nicht erhoben“ für ältere Läufe im Vergleich sichtbar sein. Die MLflow-Standardseite genügt mit der getrennten Anzeige des Status unter **Parameters** und des Messwerts unter **Metrics**. Dadurch kann der Vergleich mit der Standardoberfläche erfolgen. [Eignungstest](../changelog.md#mlflow-für-eval-10-lokal-erprobt)
+Die Pflichtschlüssel für Bewertungsergebnisse sind `mrr`, `recall_at_<k>`, `answer_correctness` und `no_context_count`. Pro Lauf ist ausschließlich der Recall-Schlüssel zum konfigurierten `top_k` vorgesehen. Die Laufzeitmetriken in Sekunden verwenden die Schlüssel `avg_retrieval_duration_seconds`, `avg_reranking_duration_seconds`, `avg_generation_duration_seconds` und `avg_total_duration_seconds`. [MLflow-Datenvertrag](5-bausteinsicht.md#mlflow-datenvertrag)
 
-Bei Einführung einer Metrik stößt der Experimentator einmalig einen expliziten Statusnachtrag für die betroffenen abgeschlossenen Läufe an. Er berücksichtigt nur Läufe, bei denen feststeht, dass die Metrik damals nicht erhoben wurde. Der Nachtrag ergänzt den bisher fehlenden Statusparameter mit „nicht erhoben“ an der bestehenden Lauf-ID. Vorhandene Statusparameter, Metrikwerte und Abschlussdaten bleiben erhalten. Ein fehlender numerischer Wert allein belegt keine fehlende Erhebung. [MLflow-Baustein](5-bausteinsicht.md#status-für-frühere-mlflow-läufe-nachtragen)
+Ein Messwert einschließlich `0` steht unter **Metrics**. Bei fehlender Bewertbarkeit steht ausschließlich der Parameter `<Metrikschlüssel>_status` mit dem Wert „nicht bewertbar“ unter **Parameters**. Fehlen beide Einträge, gilt die Metrik bei einem abgeschlossenen Lauf als „nicht erhoben“. Das gilt auch für spätere Zusatzmetriken in älteren Läufen. Vor `FINISHED` prüft `evaluate` für jede im Lauf vorgesehene Metrik, dass genau einer der beiden Einträge vorliegt. Die Unterscheidbarkeit in der MLflow-Standardansicht gehört zur Browserabnahme. [Testkonzept](8-1-testkonzept.md)
+
+Der reguläre Vergleich verwendet abgeschlossene Läufe. Der Experimentator grenzt die Laufübersicht des Experiments in MLflow auf `FINISHED` ein, markiert die gewünschten Läufe und öffnet **Compare**. `evaluate` setzt `FINISHED` nach dem Rückleseabgleich von Laufdaten und Konfigurationsartefakt. Unvollständige Läufe bleiben außerhalb dieser Auswahl und können nach Prüfung manuell gelöscht werden. Bei unbestätigtem Abschluss wird der Status derselben Lauf-ID geprüft. [Laufzeitsicht](6-laufzeitsicht.md#abgeschlossene-läufe-vergleichen)
 
 ### Konsequenzen
 
 - `evaluate` benötigt eine MLflow-Anbindung und eine Zuordnung von Metriken zu Statusparametern. Die fachliche Berechnung bleibt bei `evaluate`.
-- Die Metrikschlüssel müssen die MLflow-Namensregeln erfüllen. Für unterschiedliche Recall-Grenzen eignen sich etwa `Recall k5` und `Recall k10`.
-- Fehlende numerische Werte können in der Metriktabelle als `NaN` erscheinen. Für deren Bedeutung ist der Statusparameter derselben Kennzahl maßgeblich.
+- Zusatzmetrikschlüssel müssen stabil sein und die MLflow-Namensregeln erfüllen.
+- Fehlende numerische Werte können in der Metriktabelle als `NaN` erscheinen. Ein vorhandener Statusparameter kennzeichnet dann die fehlende Bewertbarkeit.
 - Der Langzeitabruf setzt persistente MLflow-Speicherung voraus und ist unabhängig von der Aufbewahrung der Betriebslogs und Traces.
 
 ## 9.13 Gold-Chunk-Zuordnung als versioniertes JSON-Artefakt speichern
@@ -396,12 +398,15 @@ Die Zuordnung von Referenzbelegen zu Chunk-IDs wird für mehrere Bewertungsdurch
 
 Das Modul `prepare-gold` erstellt auf ausdrückliche Anforderung ein separates lokales JSON-Artefakt aus den Referenzdateien und dem vollständig importierten Bestand der Vector-API. Es übernimmt die vollständigen Fragen, Soll-Antworten und Belege zusammen mit den Treffern je Beleg und den eindeutigen Gold-Chunk-IDs je Frage. Formatversion, Erstellungszeitpunkt, Identität des Referenzstands, Embedding-Set-ID und der angegebene Dokumentstand halten die Herkunft fest.
 
-Das Artefakt bildet die Schnittstelle zum getrennten Modul `run`. Der Experimentator wählt es zusammen mit der Versuchskonfiguration explizit aus. `run` entnimmt die Referenzinhalte und Gold-Chunk-IDs derselben Datei. Das Gold-Chunk-Artefakt verbleibt lokal. Der MLflow-Lauf hält die verwendeten Bewertungsgrundlagen und den Bezug zur Zuordnung fest. [Bausteinsicht](5-bausteinsicht.md#536-evaluate-und-experiment-tracking) · [Laufzeitsicht](6-laufzeitsicht.md#64-referenzdatensatz-auswerten)
+Das Artefakt bildet die Schnittstelle zum getrennten Modul `run`. Der Experimentator wählt es zusammen mit der Versuchskonfiguration explizit aus. `run` entnimmt die Referenzinhalte und Gold-Chunk-IDs derselben Datei.
+
+Der Experimentator vergibt für jede neue Zuordnung einen eindeutigen Dateinamen und bewahrt die verwendeten Dateien unverändert in seiner lokalen Ablage auf. Der MLflow-Lauf speichert den Dateinamen als `gold_artifact_name` zusammen mit den Bewertungsgrundlagen. Dieser Name ist der Verweis auf die lokal aufbewahrte Zuordnung. Benennung und Aufbewahrung liegen in der Verantwortung des Experimentators. [Bausteinsicht](5-bausteinsicht.md#536-evaluate-und-experiment-tracking) · [Laufzeitsicht](6-laufzeitsicht.md#64-referenzdatensatz-auswerten)
 
 ### Konsequenzen
 
 - Beide Module prüfen Format und interne Konsistenz über dasselbe Artefaktmodell. `run` prüft die Embedding-Set-ID gegen die Versuchskonfiguration. Die Übereinstimmung mit dem aktuellen Chunkbestand desselben Sets liegt in der Verantwortung des Experimentators.
 - Nach Änderungen der Referenzdateien oder nach einem abgeschlossenen Import mit geändertem Chunkbestand stößt der Experimentator eine neue Vorbereitung an und wählt das neue Artefakt für weitere Bewertungen. Frühere MLflow-Läufe behalten den Bezug zur damals verwendeten lokalen Zuordnung.
+- Geht eine lokale Datei verloren, bleiben die gespeicherten Bewertungsgrundlagen und Metrikwerte in MLflow abrufbar. Die detaillierte Belegzuordnung erfordert das lokale Artefakt.
 - Die Belegsuche fällt bei der Vorbereitung an. Bewertungsdurchläufe verwenden die gespeicherten IDs.
 
 ## 9.14 Answer Correctness mit G-Eval bewerten
@@ -423,7 +428,7 @@ EVAL-09 verlangt eine Antwortbewertung, die sowohl die Übereinstimmung mit der 
 
 `evaluate` bewertet Answer Correctness mit DeepEval G-Eval und dem lokal über Ollama betriebenen Bewertermodell `gemma4:e4b`. Für jede generierte Antwort erhält G-Eval Frage, Soll-Antwort, Ist-Antwort und den Quellenkontext, der dem Antwortmodell tatsächlich übergeben wurde. Die versionierte Rubrik verwendet feste Bewertungsschritte für Soll-Abdeckung und Quellenstützung und gewichtet beide gleich. Sie berücksichtigt unbelegte Zusatzbehauptungen auch dann, wenn der Kontext ihnen nicht widerspricht.
 
-Der Laufwert von Answer Correctness ist das arithmetische Mittel über alle Referenzfragen. Bei `no_context` setzt `evaluate` den Fragewert auf 0 und überspringt G-Eval. Auch ein Lauf, bei dem alle Fragen `no_context` ergeben, hat den Status „gemessen“ mit dem Wert 0. Die Gold-Chunk-Zuordnung begrenzt nur die Mittelungen der Retrieval-Metriken.
+Der Laufwert von Answer Correctness ist das arithmetische Mittel über alle Referenzfragen. Bei `no_context` setzt `evaluate` den Fragewert auf 0 und überspringt G-Eval. Ergeben alle Fragen `no_context`, speichert `evaluate` für `answer_correctness` den Zahlenwert `0`. Die Gold-Chunk-Zuordnung begrenzt nur die Mittelungen der Retrieval-Metriken. [ADR 9.12](#912-mlflow-für-experiment-tracking-einsetzen)
 
 Die Auswahl stützt sich auf die fachlich richtige Rangfolge und Begründung in beiden Abnahmefällen. Der Prüfnachweis hält die verwendete Rubrik und die Vergleichsergebnisse fest. [Eignungstest](eignungstest-answer-correctness.md)
 
@@ -432,3 +437,27 @@ Die Auswahl stützt sich auf die fachlich richtige Rangfolge und Begründung in 
 - `evaluate` hält Bewertermodell, Bewertungsrubrik und DeepEval-Version als Bewertungsgrundlagen des Laufs fest.
 - Die feste Rubrik macht die Kriterien vergleichbar. Die numerische Einstufung bleibt modellabhängig und kann bei gleicher Eingabe schwanken.
 - Änderungen am Bewertermodell oder an den Bewertungsschritten erfordern einen erneuten Nachweis der Rangfolge und Begründung für S4 und S5.
+
+## 9.15 Kontextfenster für Evaluation im Modellbetrieb festlegen
+
+### Status
+
+Angenommen am 26.12.2026.
+
+### Kontext
+
+Für EVAL-09 muss G-Eval denselben vollständigen Quellenblock erhalten, den das Antwortmodell verwendet. Beide Modellaufrufe brauchen ausreichend Platz für ihre jeweilige Eingabe und Ausgabe. Eine abgewiesene Überlänge oder eine abgeschnittene Ausgabe verhindert eine vollständige Bewertung. [EVAL-09](../requirements/EVAL-09.md) · [ADR 9.14](#914-answer-correctness-mit-g-eval-bewerten)
+
+### Optionen
+
+- **Kontextfenster im Modellbetrieb festlegen (gewählt).** Der Betreiber stellt das wirksame Fenster für beide Modellaufrufe ein. Die Versuchskonfiguration bleibt unabhängig davon, wie der Modellanbieter diese Einstellung bereitstellt. Der Betrieb muss ausreichend Platz für beide Aufrufe bereitstellen.
+- **Kontextfenster pro Ollama-Aufruf mitsenden.** Die Anwendung könnte das Fenster über `options.num_ctx` im Request vorgeben und so je Aufruf explizit steuern. Das würde die bestehende Kopplung an Ollama als Modellanbieter verstärken. Andere Modellumgebungen können das Kontextfenster auf andere Weise steuern, wodurch zusätzliche Anpassungen nötig würden und die Kompatibilität weiter eingeschränkt wäre.
+
+### Entscheidung
+
+Der Betreiber legt das wirksame Kontextfenster für Antwortmodell und G-Eval-Bewerter in der Ollama-Betriebsumgebung fest. Die JSON-Versuchskonfiguration enthält kein Feld `num_ctx`. Das Kontextfenster dient als Betriebsvoraussetzung für die vollständige Verarbeitung der im Versuch gewählten Eingaben.
+
+### Konsequenzen
+
+- Die Betriebsumgebung muss für beide Modellaufrufe genügend Platz für Eingabe und Ausgabe bereitstellen. Bei G-Eval gehören insbesondere Soll-Antwort, Ist-Antwort und Bewertungsrubrik zur Eingabe.
+- Überlänge und eine abgeschnittene Ausgabe führen zum technischen Laufabbruch vor der MLflow-Laufanlage. Der Quellenblock bleibt für beide Modellaufrufe identisch. [Bausteinsicht](5-bausteinsicht.md#kontextgrenze-bei-generierung-und-bewertung) · [Abnahme im Testkonzept](8-1-testkonzept.md)
