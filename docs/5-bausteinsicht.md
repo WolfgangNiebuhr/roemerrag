@@ -75,7 +75,7 @@ flowchart LR
 | Ollama | Embedding-, Antwort- und Keyword-Modelle ausführen | Externer Modelldienst, siehe [Verteilungssicht](7-verteilungssicht.md) |
 | Reranker | Frage-Dokument-Paare bewerten und sortieren | [app.py](../reranker/app.py), [Dockerfile](../reranker/Dockerfile) |
 | Lokale Werkzeuge | Abfragen und Analysen über die RAG-API, Textsuche über die Vector-API | [interact.py](../interact.py), [analyze.py](../analyze.py) |
-| evaluate | Referenzfragen einlesen, Gold-Chunk-Zuordnung vorbereiten und wiederverwenden, Bewertungsdurchläufe steuern und Ergebnisse veröffentlichen | [Neues CLI als Soll-Baustein](#536-evaluate-und-experiment-tracking) |
+| evaluate | Referenzfragen einlesen, Gold-Chunk-Zuordnung vorbereiten und wiederverwenden, Bewertungsdurchläufe steuern und Ergebnisse veröffentlichen | [evaluate-CLI](#536-evaluate) |
 | MLflow | Versuchsläufe dauerhaft speichern und in der Standardoberfläche vergleichen | [MLflow](#537-mlflow) |
 | Tempo | Traces der instrumentierten APIs entgegennehmen, speichern und zur Abfrage bereitstellen | [Monitoring](#535-monitoring) |
 | Alloy | JSON-Anwendungslogs der API-Container aus dem Podman-Journal lesen und an Loki weiterleiten | [Alloy-Konfiguration](../monitoring/api-logs.alloy) |
@@ -118,7 +118,7 @@ Aufrufer setzen Folgeanfragen aus den Schrittergebnissen und den Parametern ihre
 
 #### Eingaben und Ausgaben der RAG-Endpunkte
 
-Jeder RAG-Endpunkt validiert die Frage und die Optionen seines Schritts.
+Jeder RAG-Endpunkt validiert die Frage und die Optionen seines Schritts. Ungültige eigene Optionen ergeben vor dem ersten Dienstaufruf HTTP 400 mit Angabe des betroffenen Feldes.
 
 | Endpunkt | Eigene Eingaben zusätzlich zu `query` |
 |---|---|
@@ -127,11 +127,15 @@ Jeder RAG-Endpunkt validiert die Frage und die Optionen seines Schritts.
 | `/evaluate/generate` | Treffer, Antwortmodell und Promptvorlagen |
 | `/process` | Set, Suchmetrik, Treffergrenze, Reranker-Modell, `top_k` und Antwortmodell |
 
-Die Endpunkte ignorieren zusätzliche Eingabefelder auf oberster Ebene. Frage und Reranking-Grenze gehören ausschließlich zur Eingabe. Generate meldet bei ausgeführter Generierung das vom Provider bestätigte Antwortmodell in `answer_model`, bei `no_context` die ausgewählte Modellkennung. Die verwendeten Chunk-IDs stehen in `chunks` in Kontextreihenfolge. `/process` meldet das für die Generierung verwendete Modell ebenfalls in `answer_model`. Bei `no_context` liefert `/process` für dieses Feld `null`. Vollständige Trefferobjekte gibt die Evaluation in Retrieve und Rerank aus. Aufrufer verwalten die Eingaben für Wiederholungen.
+Die Endpunkte ignorieren zusätzliche Eingabefelder auf oberster Ebene. Das gilt bei beliebigen Feldwerten auch für das frühere Feld `filter`. Retrieve und `/process` wählen das explizit angegebene Set oder den Dienststandard. Frage und Reranking-Grenze gehören ausschließlich zur Eingabe. Generate meldet bei ausgeführter Generierung das vom Provider bestätigte Antwortmodell in `answer_model`, bei `no_context` die ausgewählte Modellkennung. Die verwendeten Chunk-IDs stehen in `chunks` in Kontextreihenfolge. `/process` meldet das für die Generierung verwendete Modell ebenfalls in `answer_model`. Bei `no_context` liefert `/process` für dieses Feld `null`. Vollständige Trefferobjekte gibt die Evaluation in Retrieve und Rerank aus. Aufrufer verwalten die Eingaben für Wiederholungen.
 
-Der Retrieval-Adapter übersetzt Vector-Suchtreffer in RAG-Treffer. Für Treffer mit nutzbarem Text prüft er, ob die Set-ID zur Anfrage passt und die Rankingdistanz eine endliche Zahl ist. Ungültige Providerwerte führen zu HTTP 502. `/evaluate/retrieve` gibt in `results` ausschließlich `embedding_set_id`, `chunk_id`, `chunktext` und `distance` aus. `/process` liefert die gefundenen Treffer in `retrieved_results` und die zur Kontextbildung verwendeten Treffer in `selected_results`, jeweils mit `chunk_id` und `chunktext`. Rerank und Generate akzeptieren Treffer mit `chunk_id` und `chunktext`. Rerank ergänzt bei aktivem Reranking `rerank_score` und `original_index`.
+Der Retrieval-Adapter übersetzt Vector-Suchtreffer in RAG-Treffer. Für Treffer mit nutzbarem Text prüft er, ob die Set-ID zur Anfrage passt und die Rankingdistanz eine endliche Zahl ist. Ungültige Providerwerte führen zu HTTP 502. `/evaluate/retrieve` gibt in `results` ausschließlich `embedding_set_id`, `chunk_id`, `chunktext` und `distance` aus. `/process` liefert die gefundenen Treffer in `retrieved_results` und die zur Kontextbildung verwendeten Treffer in `selected_results`, jeweils mit `chunk_id` und `chunktext`. Rerank und Generate akzeptieren Treffer mit `chunk_id` und `chunktext`. Rerank ergänzt bei aktivem Reranking `rerank_score` und `original_index`. Der Index bezieht sich auf die vom Aufrufer übergebene Reihenfolge. Bei `top_k: 0` reicht der Endpunkt die Treffer ohne Provideraufruf in dieser Reihenfolge weiter.
 
-Die Evaluationsantworten melden die jeweilige Schrittdauer in Sekunden unter `timings`. Retrieve weist zusätzlich die in der Retrieval-Dauer enthaltene Embedding-Dauer aus. `metrics` enthält die verfügbaren Tokenzahlen und bei der Generierung die Antwortrate. Fehlende Providerwerte sind `null`. Der aktuelle Reranker meldet keine Tokenzahlen.
+Der Embedding-Adapter prüft die Dimension des Fragevektors vor der Suche. Für angeforderte Distanzdiagnosen prüft der Retrieval-Adapter auch die gespeicherten Vektoren der verwendeten Treffer. Ungültige Vektoren aus Providerantworten ergeben HTTP 502. Derselbe Status gilt bei fehlender oder von der angeforderten Kennung abweichender Modellangabe in der Antwort des Generierungs- oder Reranking-Providers. Bei der Ollama-Generierung gelten Modellkennungen ohne Tag und mit dem Tag `:latest` als gleichwertig.
+
+Der normalisierte Fragevektor aus `/api/embed` bleibt für dasselbe Modell und dieselbe Eingabe mit normalisierten Bestandsvektoren aus `/api/embeddings` für die Suche kompatibel.
+
+Die Evaluationsantworten melden die jeweilige Schrittdauer in Sekunden unter `timings`. Retrieve weist zusätzlich die in der Retrieval-Dauer enthaltene Embedding-Dauer aus. `metrics` enthält die verfügbaren Tokenzahlen und bei der Generierung die Antwortrate. Fehlende Providerwerte sind `null`. Der aktuelle Reranker meldet keine Tokenzahlen. Die Retrievalzeit enthält die Textfilterung auch dann, wenn dabei alle Treffer entfallen. Reranking wird separat gemessen. In den Generierungsmetriken ist `total_duration` ein Alias für `generation_duration`. Gemeldete Nullwerte bleiben erhalten.
 
 #### Konfiguration der CLI-Werkzeuge
 
@@ -139,19 +143,19 @@ Mit `--find` verwendet `interact.py` die Textsuche `GET /find` der Vector-API un
 
 Mit `--compare-gold CHUNK_ID` lädt `analyze.py` den Referenztext über denselben Chunk-Endpunkt und dieselbe Vector-API-Basisadresse. Für den Abruf und `/evaluate/retrieve` übergibt es dieselbe Set-ID. Wenn keine Set-ID angegeben ist, verwendet dieser Modus den lokalen `EMBEDDING_SET_ID`-Standard.
 
-Beide CLI-Werkzeuge beziehen die Adresse des RAG-Dienstes ausschließlich aus `RAG_API_BASE_URL` mit dem Standard `http://127.0.0.1:5600`. Sie ergänzen die jeweiligen Endpunktpfade. Ohne explizite Set- oder Modellwahl bestimmt der RAG-Dienst die Werte für RAG-Aufrufe. Die Ausnahme für den Vergleich mit einem gespeicherten Gold-Chunk ist oben beschrieben. Beide CLI-Werkzeuge senden standardmäßig die Metrik `cosine` und fünf Suchtreffer. `interact.py` sendet für `/process` zusätzlich eine Reranking-Tiefe von sechs.
+Beide CLI-Werkzeuge beziehen die Adresse des RAG-Dienstes ausschließlich aus `RAG_API_BASE_URL` mit dem Standard `http://127.0.0.1:5600`. Sie ergänzen die jeweiligen Endpunktpfade unter Erhalt eines konfigurierten Pfadpräfixes. `interact.py` zeigt nach erfolgreicher Generierung das von der API gelieferte Antwortmodell an. Bei `no_context` entfällt die Modellzeile. Ohne explizite Set- oder Modellwahl bestimmt der RAG-Dienst die Werte für RAG-Aufrufe. Die Ausnahme für den Vergleich mit einem gespeicherten Gold-Chunk ist oben beschrieben. Beide CLI-Werkzeuge senden standardmäßig die Metrik `cosine` und fünf Suchtreffer. `interact.py` sendet für `/process` zusätzlich eine Reranking-Tiefe von sechs.
 
 ### 5.3.3 Vector-API und Datenhaltung
 
 Die Vector-API initialisiert den `ThreadedConnectionPool` beim ersten Datenbankzugriff. Bei fachlichen Anfragen erfolgt dieser Zugriff nach der Eingabevalidierung. Der Pool umfasst eine bis zehn Verbindungen. Der Transaktionskontext führt Commit oder Rollback aus und verwirft defekte Verbindungen. Einstellungen sind `POSTGRES_DB`, `DB_HOST`, `DB_PORT`, `DB_USER` und `DB_PASSWORD`. [Zeitlimits und Initialisierungsversuche](8-3-error-handling.md#834-timeouts-und-wiederholungen)
 
-`GET /actuator/health` prüft den lesenden Zugriff auf die benötigten Spalten in `vectors` und liefert bei fehlender Bereitschaft oder Poolerschöpfung HTTP 503. `GET /actuator/info` meldet, ob der Verbindungspool initialisiert ist, und listet bei erfolgreicher Abfrage die in `vectors` vorhandenen Embedding-Set-IDs. Nach einem Datenbankwiederanlauf kann sich die API ohne Neustart erholen.
+`GET /actuator/health` prüft den lesenden Zugriff auf die benötigten Spalten in `vectors` und liefert bei fehlender Bereitschaft oder Poolerschöpfung HTTP 503. `GET /actuator/info` meldet, ob der Verbindungspool initialisiert ist, und listet bei erfolgreicher Abfrage die in `vectors` vorhandenen Embedding-Set-IDs. Bei nicht erreichbarer Datenbank bleiben die verfügbaren Laufzeitinformationen mit HTTP 200 abrufbar. Nach einem Datenbankwiederanlauf kann sich die API ohne Neustart erholen.
 
 | Methode / Pfad | Aufgabe |
 |---|---|
 | `GET /chunks?embedding_set_id=...` | Zeilen zählen; Antwortfeld `chunks`, Filter optional |
-| `GET /chunks/<chunk_id>?embedding_set_id=...` | Einzelnen Chunk aus dem angegebenen Set lesen. `include_vector=true` liefert den gespeicherten Vektor mit. |
-| `POST /vectors` | Datensatz anhand von `chunk_id` und `embedding_set_id` per Upsert speichern und interne ID bei Updates erhalten. HTTP 201 |
+| `GET /chunks/<chunk_id>?embedding_set_id=...` | Einzelnen Chunk aus dem angegebenen Set lesen. Fehlt er in diesem Set, antwortet der Handler mit HTTP 404. `include_vector=true` liefert den gespeicherten Vektor mit. |
+| `POST /vectors` | Datensatz anhand von `chunk_id` und `embedding_set_id` per Upsert speichern und interne ID auch bei konkurrierenden Upserts für dasselbe Schlüsselpaar erhalten. HTTP 201 |
 | `GET /find?query=...&embedding_set_id=...` | Chunk-IDs im angegebenen Set anhand eines case-insensitiven Musters in `chunktext` (`ILIKE`) finden |
 | `DELETE /chunks` | Kanonische Chunknummern in einem Dokument und Set im inklusiven Bereich `from` bis `to` löschen |
 | `POST /search` | Suche mit `vector`, `embedding_set_id`, optional `metric`, `num_results` und boolesches `include_vector`; `euclidean` (`<->`) und `cosine` (`<=>`) werden unterstützt, ungültige Metriken liefern HTTP 400 |
@@ -169,8 +173,10 @@ Das [Initialisierungsschema](../Vector/init.sql) definiert die Tabelle, ihre Con
 #### Regeln für Speicherung und Suche
 
 - **Vektoren.** Die Vector-API prüft beim Schreiben und Suchen vor dem Datenbankzugriff, dass die JSON-Zahlenliste für die aktuelle Tabelle genau 1024 Komponenten enthält und jede Komponente in `float32` endlich darstellbar ist. Beim Schreiben und bei der Cosinus-Suche muss nach der Konvertierung mindestens eine Komponente ungleich null sein. Bei euklidischen Abfragen ist der Nullvektor zulässig. Ungültige Vektoren ergeben HTTP 400 mit einem Fehler am Feld `vector`.
-- **Chunktext.** Import, Vector-API, Schema und RAG-Kontextaufbereitung verwenden dieselbe Leertextregel. Ein Chunktext muss mindestens ein Zeichen außerhalb der folgenden Unicode-Codepunkte enthalten: U+0009–U+000D, U+001C–U+0020, U+0085, U+00A0, U+1680, U+2000–U+200A, U+2028–U+2029, U+202F, U+205F und U+3000. Die Vector-API prüft dies vor dem Datenbankzugriff. Ein Datenbank-Constraint erzwingt dieselbe Regel.
+- **Chunktext.** Import, Vector-API, Schema und RAG-Kontextaufbereitung verwenden dieselbe Leertextregel. Ein Chunktext muss mindestens ein Zeichen außerhalb der folgenden Unicode-Codepunkte enthalten: U+0009–U+000D, U+001C–U+0020, U+0085, U+00A0, U+1680, U+2000–U+200A, U+2028–U+2029, U+202F, U+205F und U+3000. Die Vector-API prüft dies vor dem Datenbankzugriff. Ein Datenbank-Constraint erzwingt dieselbe Regel. Nutzbarer Chunktext bleibt einschließlich umgebenden Leerraums für Abruf und Kontextbildung erhalten.
 - **HTTP und Persistenz.** In den CRUD- und Textsuchpfaden übersetzt der Handler HTTP-Eingaben und Ausgaben. Die Persistenzoperation kapselt SQL und Transaktion und liefert ein fachliches Ergebnis, etwa einen fehlenden Datensatz. Der Handler bildet daraus die zugesicherte öffentliche Antwort.
+
+Backup und Wiederherstellung erhalten Chunktexte, Vektoren und die Schema-Constraints für zulässige Texte und eindeutige Chunk-IDs je Set. Die Bedienung beschreibt die [Projekt-README](../README.md#datenbankschema-und-wiederherstellung).
 
 ### 5.3.4 Ollama und Reranker
 
@@ -193,6 +199,12 @@ Alle drei APIs verwenden die [gemeinsamen Health- und Info-Endpunkte](8-3-error-
 
 Die APIs exportieren Traces an Tempo und schreiben Anwendungslogs auf stderr. Podman übernimmt die Anwendungslogs ins Journal. Alloy und Loki arbeiten außerhalb der fachlichen API-Aufrufe. [ADR 9.10](9-architekturentscheidungen.md#910-monitoring-über-strukturierte-ereignisse) · [Podman-Verteilung des Monitorings](7-verteilungssicht.md#76-monitoring-pod)
 
+Die zentrale Logsuche stellt das JSON-Abschlussereignis jeder API mit Request-ID, Dienst, Route, Status und Dauer bereit. Alloy setzt die Sammlung nach einem eigenen Neustart fort. Ein beim regulären Update unter demselben Namen ersetzter API-Container bleibt von der Sammlung erfasst.
+
+#### Betriebsabnahme der Logsuche
+
+Die Betriebsabnahme der Logsammlung verwendet je API einen lesenden HTTP-Aufruf mit eindeutiger Request-ID am regulären Container. In `podman logs` und in Grafana Explore über die provisionierte Loki-Datenquelle muss dasselbe JSON-Abschlussereignis mit Dienst, Route, Status und Dauer auffindbar sein. Nach einem Neustart von Alloy prüft ein neuer Aufruf je API die Fortsetzung der Sammlung. Die Auswahl nach stabilem Containernamen muss auch nach dem Austausch eines API-Containers im regulären Update-Ablauf greifen.
+
 #### Datenhaltung des Monitorings
 
 | Datenbestand | Zuständigkeit und Nutzung |
@@ -204,7 +216,7 @@ Die APIs exportieren Traces an Tempo und schreiben Anwendungslogs auf stderr. Po
 
 Die Zuordnung dieser Datenbestände zu Volumes und Dateieinbindungen beschreibt die [Verteilungssicht](7-verteilungssicht.md#74-persistente-daten-und-lebensdauer).
 
-### 5.3.6 evaluate und Experiment-Tracking
+### 5.3.6 evaluate
 
 Das eigenständige CLI `python -m evaluate` stellt zwei getrennte Module über die Unterbefehle `prepare-gold` und `run` bereit. `analyze.py` dient weiterhin der Diagnose einzelner Fragen.
 
@@ -324,9 +336,47 @@ Der Betreiber stellt das wirksame Kontextfenster für Antwortmodell und G-Eval-B
 | `reranking.enabled`, `reranking.model` | Der boolesche Schalter entscheidet über den Reranking-Aufruf. Bei `true` ist die Modellkennung erforderlich und wird als `reranker` übergeben. Bei `false` bleibt eine vorhandene Modellkennung inaktiv. |
 | `generation.model`, `generation.system_prompt`, `generation.user_prompt` | Antwortmodell und beide verpflichtenden Promptvorlagen für `/evaluate/generate`. Der Client übergibt das Modell als `answer_model` und beide Vorlagen unverändert unter ihren Feldnamen. Die RAG-API setzt Quellenkontext und Frage in die entsprechenden Platzhalter ein. |
 
+#### Zusatzmetriken
+
+`evaluate run` ruft zusätzliche Metrikberechnungen direkt im Code auf. Eine neue Zusatzmetrik wird durch ihre Berechnung und einen Aufruf an der passenden Stelle ergänzt. Die JSON-Versuchskonfiguration enthält kein Feld `additional_metrics`.
+
+#### Technische Fehler und Neustart
+
+Scheitert ein Verarbeitungsschritt für eine einzelne Frage technisch, bricht `evaluate run` die Bewertung ab und meldet die betroffene Frage und den Schritt. Aus den bis dahin bewerteten Fragen werden keine Versuchsergebnisse an MLflow veröffentlicht. Ein erfolgreicher Retrieval-Aufruf ohne Treffer und `no_context` mit Ersatzantwort sind reguläre Ergebnisse. Der Client führt die Bewertung nach den fachlichen Regeln fort.
+
+Für einen vollständig bewerteten Versuch übergibt die CLI die Daten gemäß dem [MLflow-Datenvertrag](#mlflow-datenvertrag) und steuert den [Rückleseabgleich und Laufabschluss](#mlflow-lauf-abschließen) als Tracking-Client.
+
+Scheitert die Übergabe, meldet die CLI den fehlgeschlagenen Lauf mit der Lauf-ID, sofern sie bekannt ist. Kann sie nach einem Abschlussaufruf den Status nicht feststellen, meldet sie den Abschluss als unbestätigt und gibt Lauf-ID und `evaluate_attempt_id` aus. Bei einem erneuten Aufruf mit der gewählten Konfiguration und demselben Artefakt bewertet sie alle Fragen neu und veröffentlicht unter einer neuen Lauf-ID.
+
+Vor der MLflow-Laufanlage gibt `evaluate` die `evaluate_attempt_id` als menschenlesbaren UTC-Zeitstempel mit Mikrosekunden aus, zum Beispiel `2026-12-22T14:26:24.123456Z`. Bei unklarem Ausgang wiederholt die CLI die Laufanlage nicht automatisch. Ein neuer Aufruf erhält einen neuen Zeitstempel. Die Kennung dient der [Klärung unvollständiger Tracking-Läufe](#unklare-laufanlage-und-unvollständige-läufe).
+
+#### Technische Abnahme von evaluate
+
+Die Prüfungen verwenden `python -m evaluate prepare-gold` und `python -m evaluate run`. Fachliche Sollwerte stehen in [EVAL-09](../requirements/EVAL-09.md#abnahmebeispiele). Referenzdateien und Ausgaben liegen im temporären Testbereich. RAG und Vector-API verwenden isolierte Testressourcen. Modellprüfungen nutzen den lokalen Ollama-Dienst mit den vorgesehenen Modellen.
+
+| Szenario | Teststufe | Prüfumfang und Abhängigkeiten |
+|---|---|---|
+| FUE-01 · Referenzdatensatz bewerten | Unit- und Schnittstellentests, optionale Modellintegration | Mit festen Ranglisten Gold-Chunk-IDs, MRR, Recall@k, Belegabdeckung und den Ausschluss einzelner oder aller Fragen ohne Gold-Chunk prüfen. Der Schnittstellentest verfolgt den Quellenkontext vom Generierungsaufruf bis zum Bewerter. Für EVAL-09-S4 und S5 prüft die optionale Modellintegration mit lokalem Ollama, `gemma4:e4b` und der festgelegten G-Eval-Rubrik die Rangfolgen und deren Begründung anhand fester Ist-Antworten. [ADR 9.14](9-architekturentscheidungen.md#914-answer-correctness-mit-g-eval-bewerten) |
+| FUE-04 · Gold-Chunk-Zuordnung wiederverwenden | Podman-Standardintegration für `prepare-gold`, Schnittstellentest für `run` | Zwei Referenzdateien und einen isolierten pgvector-Bestand verwenden. `prepare-gold` führt Kandidatensuche und Chunk-Abruf über die reale Vector-API aus. Die JSON-Datei je Beleg und Frage prüfen. Zwei `run`-Aufrufe verwenden dasselbe Artefakt ohne Zugriff auf die ursprünglichen Referenzdateien und ohne Belegsuche. Für den Schnittstellentest genügen kontrollierte RAG- und Tracking-Antworten. |
+| FUE-06 · Ranglisten mit und ohne Reranking bewerten | Unit- und CLI-Schnittstellentests, optionale RAG-Integration | Geordnete Antwortlisten kontrolliert vorgeben und beide CLI-Modi einschließlich kürzerer Listen prüfen. Der Schnittstellentest prüft die Weitergabe von `num_results`, `top_k` und Modellparametern. In beiden Modi muss die Trefferliste der Generierungsanfrage in Inhalt und Reihenfolge der bewerteten Liste entsprechen. EVAL-09-S1 prüft, dass ein Gold-Treffer auf Rang 2 bei `top_k = 1` auch für MRR außerhalb der Liste liegt. Die optionale RAG-Integration prüft beide Aufrufketten mit realer RAG-API und aktiviertem beziehungsweise deaktiviertem Reranker. |
+
+- **Bewertbarkeit je Frage.** Über `evaluate run` einen Referenzdatensatz mit einer Frage ohne Gold-Chunk und einer bewertbaren Frage ohne Gold-Treffer auswerten. In der CLI-Abschlussübersicht muss die erste Frage mit Fragetext und `question_id` als „nicht bewertbar für MRR und Recall@k“ erkennbar sein. Sie bleibt aus beiden Mittelungen ausgeschlossen. Die zweite Frage geht mit gemessener Null in beide Mittelungen ein. Für den Nachweis genügt die CLI-Ausgabe.
+- **Quellenblock für G-Eval.** Im CLI-Schnittstellentest die Generierungsantwort ohne `context` vorgeben. Mit verschiedenen markierten Chunktexten prüfen, dass der von `evaluate` gebildete G-Eval-Quellenblock dem im tatsächlich gesendeten Ollama-Prompt eingesetzten Quellenblock in Inhalt und Reihenfolge entspricht. Der Nachweis verwendet die Generierungsanfrage und den Aufruf des Bewerters.
+- **Ungültige Promptvorlagen.** Jeweils eines der beiden Pflichtfelder weglassen, leer lassen oder nur mit Leerraum belegen. Zusätzlich eine Benutzervorlage ohne Kontextplatzhalter und eine mit ausschließlich maskiertem `{{context}}` als Kontextangabe prüfen. `evaluate run` lehnt jede dieser Konfigurationen vor dem ersten Modellaufruf ab.
+- **Ollama-Kontextgrenze.** Über `python -m evaluate run` dieselbe Versuchskonfiguration und dasselbe Gold-Artefakt mit unterschiedlichen Kontextfenstern in der isolierten Ollama-Betriebsumgebung prüfen. Bei ausreichendem Fenster erhalten Antwortmodell und G-Eval denselben vollständigen Quellenblock. Am Transport für beide Aufrufe `truncate: false` und `shift: false` auf oberster Ebene prüfen. Das Betriebsfenster so verkleinern, dass der Aufruf einmal bei der Generierung und in einem separaten Lauf erst bei G-Eval wegen Überlänge scheitert. In beiden Fällen nennt die CLI Frage und Schritt. Zusätzlich an der Ausgabegrenze prüfen, dass kein Kontext verschoben wird. [ADR 9.15](9-architekturentscheidungen.md#915-kontextfenster-für-evaluation-im-modellbetrieb-festlegen)
+- **Answer-Correctness-Aggregation.** Im CLI-Schnittstellentest feste G-Eval-Werte von 0,8 und 0,6 sowie eine dritte Frage mit `no_context` vorgeben. Der Laufwert beträgt `1,4 / 3`, der Bewerter wird zweimal aufgerufen, und das Laufergebnis enthält `no_context_count = 1`. Eine generierte Antwort ohne Gold-Chunk bleibt in der Mittelung. Bei ausschließlich `no_context` sind `answer_correctness = 0` als Messwert und die Gesamtzahl der Fragen als `no_context_count` zu prüfen.
+- **Ollama-Ausgabegrenze.** Für Antwortgenerierung und G-Eval getrennt eine Ollama-Antwort mit HTTP 200 und `done_reason: length` vorgeben. Bei der Generierung darf auch ein plausibler Antworttext nicht an G-Eval weitergegeben werden. Bei G-Eval muss auch ein syntaktisch gültiges Bewertungs-JSON mit diesem Abbruchgrund zum technischen Laufabbruch führen. In beiden Fällen nennt `evaluate run` Frage und Schritt.
+- **Belegsuche und Artefakt.** Im Unit-Test beide Wildcards, Leerraumnormalisierung, wörtliche SQL-Musterzeichen und unveränderte Umlautschreibweisen prüfen. Die Vector-Integration verwendet Chunks mit und ohne Anreicherung, Zeilenumbrüche sowie einen Kandidaten, der nur wegen eines zusätzlichen Worts im Suchmuster auftaucht. Ein Beleg über Chunk-Grenzen zählt nur bei einem vollständigen Treffer im selben Chunk. Bei einem Fehler beim Suchen oder Laden steht kein verwendbares Artefakt bereit.
+- **Technischer Fehler vor der Veröffentlichung.** Einen Fehler bei der zweiten Frage auslösen und prüfen, dass die CLI Frage und Schritt meldet. Erfolgreiche leere Trefferlisten und `no_context` bleiben fachliche Ergebnisse.
+- **Übergabe der Promptvorlagen.** Zwei mehrzeilige Vorlagen mit Markern übergeben und am Ollama-Aufruf Systemprompt und Benutzerprompt mit Frage und Quellenblock prüfen.
+
+### 5.3.7 MLflow
+
+MLflow speichert die Versuchsläufe samt Bewertungsgrundlagen und stellt die Standard-Vergleichsseite bereit. Statusparameter für nicht bewertbare Metriken erscheinen unter **Parameters**, gemessene Werte einschließlich `0` unter **Metrics**. [ADR 9.12](9-architekturentscheidungen.md#912-mlflow-für-experiment-tracking-einsetzen) · [Verteilungssicht](7-verteilungssicht.md#77-mlflow-tracking)
+
 #### MLflow-Datenvertrag
 
-`evaluate` veröffentlicht pro ausgeführter Versuchskonfiguration einen Lauf. Die Standard-Vergleichsansicht zeigt die für die Einordnung erforderlichen Angaben unter **Parameters** und **Metrics**.
+MLflow speichert je veröffentlichter Ausführung einer Versuchskonfiguration einen Lauf. Die Standard-Vergleichsansicht zeigt die für die Einordnung erforderlichen Angaben unter **Parameters** und **Metrics**.
 
 | Bereich | Felder und Bedeutung |
 |---|---|
@@ -349,30 +399,52 @@ Bei leerer Trefferliste ruft `evaluate run` Generate mit der leeren Liste auf. D
 
 Das MLflow-Konfigurationsartefakt enthält die Eingabekonfiguration, die wirksamen Werte einschließlich des Einsatzes der jeweiligen Modelle und die Bewertungsgrundlagen des Bewerters einschließlich Rubriktext und Version. Es speichert die System- und Benutzervorlage unverändert im konfigurierten Wortlaut einschließlich Zeilenumbrüchen und Platzhaltern. Es hält fest, ob die Vorlagen im Lauf angewendet wurden. Bei ausschließlich `no_context` bleiben beide Vorlagen als „nicht angewendet“ abrufbar. Damit bleibt die verwendete Konfiguration nach späteren Änderungen der lokalen Datei nachvollziehbar. Das Gold-Chunk-Artefakt verbleibt lokal. Ausgefüllte Prompts je Frage, Fragen, Soll-Antworten, Belege und Gold-Chunk-IDs werden im Konfigurationsartefakt nicht gespeichert. [ADR 9.12](9-architekturentscheidungen.md#912-mlflow-für-experiment-tracking-einsetzen) · [ADR 9.13](9-architekturentscheidungen.md#913-gold-chunk-zuordnung-als-versioniertes-json-artefakt-speichern)
 
-#### Zusatzmetriken
-
-`evaluate run` ruft zusätzliche Metrikberechnungen direkt im Code auf. Eine neue Zusatzmetrik wird durch ihre Berechnung und einen Aufruf an der passenden Stelle ergänzt. Die JSON-Versuchskonfiguration enthält kein Feld `additional_metrics`.
-
 Pflicht- und Zusatzmetriken verwenden denselben Veröffentlichungsweg. Jede vorgesehene Berechnung liefert einen stabilen Metrikschlüssel und entweder einen numerischen Messwert oder den Zustand „nicht bewertbar“. [EVAL-09-R4](../requirements/EVAL-09.md#fachliche-regeln) · [ADR 9.12](9-architekturentscheidungen.md#912-mlflow-für-experiment-tracking-einsetzen)
 
 #### MLflow-Lauf abschließen
 
-Nach vollständiger Bewertung legt `evaluate run` den MLflow-Lauf mit Status `RUNNING` an. Der Client schreibt die Laufdaten synchron und lädt das vollständige Konfigurationsartefakt hoch. Vor dem Abschluss liest er dieselbe Lauf-ID zurück und gleicht die gespeicherten Parameter, Metrikstatus und Messwerte mit den erwarteten Daten ab. Bei gemessener Null muss der Zahlenwert vorhanden sein. Bei einer nicht bewertbaren Kennzahl darf kein Zahlenwert vorliegen. Der Client lädt das Konfigurationsartefakt über MLflow herunter und gleicht den Inhalt bytegenau mit der hochgeladenen Datei ab.
+Die Tracking-Schnittstelle stellt Laufanlage mit Status `RUNNING`, synchrone Schreib- und Leseaufrufe, Artefaktzugriff und Statuswechsel bereit. Nach vollständiger Bewertung legt `evaluate run` darüber den Lauf an. Der Client schreibt die Laufdaten synchron und lädt das vollständige Konfigurationsartefakt hoch. Vor dem Abschluss liest er dieselbe Lauf-ID zurück und gleicht die gespeicherten Parameter, Metrikstatus und Messwerte mit den erwarteten Daten ab. Bei gemessener Null muss der Zahlenwert vorhanden sein. Bei einer nicht bewertbaren Kennzahl darf kein Zahlenwert vorliegen. Der Client lädt das Konfigurationsartefakt über MLflow herunter und gleicht den Inhalt bytegenau mit der hochgeladenen Datei ab.
 
 Der Rückleseabgleich erwartet für `avg_reranking_duration_seconds` genau dann einen numerischen Messwert, wenn im Lauf mindestens ein Reranking-Aufruf ausgeführt wurde. Ohne einen solchen Aufruf müssen Messwert und Statusparameter fehlen. Das gilt auch bei `reranking_enabled = true` und durchgehend leeren Trefferlisten.
 
-Erst nach erfolgreichem Abgleich setzt der Client den Lauf auf `FINISHED`. Geht die Antwort auf den Abschlussaufruf verloren, liest er den Status derselben Lauf-ID zurück. Ein bestätigter Status `FINISHED` gilt als erfolgreicher Abschluss. Ist die Statusprüfung wegen eines technischen Fehlers nicht möglich, meldet der Client den Abschluss als unbestätigt und gibt Lauf-ID und `evaluate_attempt_id` aus. Der Experimentator prüft den Status, bevor er einen unvollständigen Lauf manuell löscht. Ein Fehler oder eine Abweichung vor dem Abschluss verhindert die Markierung als `FINISHED`.
+Erst nach erfolgreichem Abgleich setzt der Client den Lauf auf `FINISHED`. Geht die Antwort auf den Abschlussaufruf verloren, liest er den Status derselben Lauf-ID zurück. Ein bestätigter Status `FINISHED` gilt als erfolgreicher Abschluss. Ein Fehler oder eine Abweichung vor dem Abschluss verhindert die Markierung als `FINISHED`.
 
-#### Technische Fehler und Neustart
+#### Unklare Laufanlage und unvollständige Läufe
 
-Scheitert ein Verarbeitungsschritt für eine einzelne Frage technisch, bricht `evaluate run` die Bewertung ab und meldet die betroffene Frage und den Schritt. Aus den bis dahin bewerteten Fragen werden keine Versuchsergebnisse an MLflow veröffentlicht. Ein erfolgreicher Retrieval-Aufruf ohne Treffer und `no_context` mit Ersatzantwort sind reguläre Ergebnisse. Der Client führt die Bewertung nach den fachlichen Regeln fort.
+Der Anlageaufruf übergibt die von der CLI ausgegebene Kennung als MLflow-Tag `evaluate_attempt_id`. Geht die Antwort mit der Lauf-ID verloren, kann der Experimentator im betreffenden Experiment nach `tags.evaluate_attempt_id = '2026-12-22T14:26:24.123456Z'` filtern und einen eindeutig gefundenen unvollständigen Lauf manuell löschen. MLflow erzwingt die Eindeutigkeit des Tags nicht. Mehrere Treffer gelten als Konflikt und müssen vor dem Löschen geklärt werden. Nach einem Timeout kann eine sofortige Suche noch leer sein. Der Experimentator prüft erneut, sobald der Tracking-Dienst erreichbar und die ursprüngliche Anfrage abgearbeitet ist.
 
-Scheitert die Übergabe an MLflow, meldet der Client den fehlgeschlagenen Lauf und gibt die MLflow-Lauf-ID aus, sofern sie bekannt ist. Hat MLflow bereits Teilergebnisse gespeichert, löscht der Experimentator den unvollständigen Lauf manuell in MLflow. Bei einer Wiederholung startet er `evaluate run` erneut mit der gewählten Konfiguration und demselben Artefakt. Der Client wertet alle Fragen neu aus und legt für die Veröffentlichung einen neuen MLflow-Lauf an.
+Hat MLflow bereits Teilergebnisse gespeichert, prüft der Experimentator den Status und löscht den eindeutig identifizierten unvollständigen Lauf manuell. Abgeschlossene Läufe bleiben für den Vergleich verfügbar.
 
-Vor der MLflow-Laufanlage gibt `evaluate` die `evaluate_attempt_id` als menschenlesbaren UTC-Zeitstempel mit Mikrosekunden aus, zum Beispiel `2026-12-22T14:26:24.123456Z`. Dieselbe Kennung wird bereits im Anlageaufruf als MLflow-Tag `evaluate_attempt_id` gesetzt. Geht die Antwort mit der Lauf-ID verloren, kann der Experimentator im betreffenden Experiment nach `tags.evaluate_attempt_id = '2026-12-22T14:26:24.123456Z'` filtern und einen eindeutig gefundenen unvollständigen Lauf manuell löschen.
+#### Technische Abnahme der MLflow-Anbindung
 
-Bei unklarem Ausgang wiederholt `evaluate` die Laufanlage nicht automatisch. Ein neuer Aufruf erhält einen neuen Zeitstempel. MLflow erzwingt die Eindeutigkeit des Tags nicht. Mehrere Treffer gelten als Konflikt und müssen vor dem Löschen geklärt werden. Nach einem Timeout kann eine sofortige Suche noch leer sein. Der Experimentator prüft erneut, sobald der Tracking-Dienst erreichbar und die ursprüngliche Anfrage abgearbeitet ist.
+Für Veröffentlichung und Rückleseabgleich dient `evaluate run` als Aufrufer. Langzeitabruf und Vergleich werden über die Tracking-Schnittstelle und die Standardansicht im Browser geprüft. Die fachlichen Abnahmebeispiele stehen in [EVAL-10](../requirements/EVAL-10.md#abnahmebeispiele).
 
-### 5.3.7 MLflow
+| Szenario | Teststufe | Prüfumfang und Abhängigkeiten |
+|---|---|---|
+| FUE-02 · Gespeicherte Läufe vergleichen | Optionale MLflow-Integration mit Browser | Über `evaluate run` veröffentlichte Läufe nach einem Neustart in der Standardansicht auswählen. Nur die ausgewählten Läufe erscheinen mit den gespeicherten Werten und ihren Bewertungsgrundlagen. Dafür ist kein Monitoring-Dienst erforderlich. |
+| FUE-03 · Metriken eindeutig darstellen | Optionale MLflow-Integration mit Browser | Die beiden Läufe aus dem folgenden Abnahmebeispiel auswählen und die drei Zustände je Metrikschlüssel prüfen. |
+| FUE-05 · Gold-Chunks nach Wiederholungsimport neu zuordnen | Podman-Integration mit Vector-API und MLflow | Den Wiederholungsimport und den späteren Abruf beider Zuordnungen anhand der Dateinamen im Prüffall **Gold-Zuordnung nach Wiederholungsimport nachvollziehen** prüfen. |
+| FUE-07 · Nach Containerwechsel wiederanlaufen | Optionale MLflow-Integration unter Podman | Einen abgeschlossenen Lauf mit Konfigurationsname und Bewertungsgrundlagen speichern, den isolierten Tracking-Container mit demselben Testvolume neu erstellen und den Test-RAG-Stack stoppen. Lauf-ID, `experiment_config_name`, Bewertungsgrundlagen, Status und ursprüngliche Messwerte über denselben Tracking-Zugang prüfen. |
 
-MLflow speichert die Versuchsläufe samt Bewertungsgrundlagen und stellt die Standard-Vergleichsseite bereit. Statusparameter für nicht bewertbare Metriken erscheinen unter **Parameters**, gemessene Werte einschließlich `0` unter **Metrics**. [ADR 9.12](9-architekturentscheidungen.md#912-mlflow-für-experiment-tracking-einsetzen) · [Verteilungssicht](7-verteilungssicht.md#77-mlflow-tracking)
+**Abnahmebeispiel für `top_k = 5` und `top_k = 15`.** Über `evaluate run` zwei Läufe mit kontrollierten Eingaben abschließen. Lauf A verwendet `top_k = 5` und hat eine bewertbare Frage ohne Gold-Treffer. Lauf B verwendet `top_k = 15` und hat keine bewertbare Retrieval-Frage. Eine Zusatzmetrik wird erst in Lauf B erhoben. In der MLflow-Standardansicht beide Läufe auswählen und Folgendes prüfen:
+
+- `top_k` ist je Lauf sichtbar. In A stehen `mrr = 0` und `recall_at_5 = 0` unter **Metrics**. In B stehen `mrr_status` und `recall_at_15_status` mit „nicht bewertbar“ unter **Parameters**, jeweils ohne Messwert.
+- Für `recall_at_15` in A und `recall_at_5` in B fehlen jeweils Messwert und Status. Die unterschiedlichen Recall-Grenzen erscheinen als eigenständige Kennzahlen. Die Zusatzmetrik hat nur in B einen Eintrag. Der fehlende Eintrag ist jeweils eindeutig als fehlende Erhebung erkennbar.
+- `answer_correctness` und `no_context_count` sind für beide Läufe unter denselben jeweiligen Schlüsseln sichtbar.
+
+- **Gold-Zuordnung nach Wiederholungsimport nachvollziehen.** Im isolierten Testbestand mit `prepare-gold` die Datei `mommsen-rom-chunks-1000-2026-12-26-a.gold.json` erzeugen und über `evaluate run` Lauf A mit gemessenem MRR von `0` veröffentlichen. Nach einem Wiederholungsimport unter derselben Set-ID enthält der Testbestand keinen Gold-Chunk mehr. Für den neuen Dokumentstand eine zweite Datei `mommsen-rom-chunks-1000-2026-12-26-b.gold.json` erzeugen und sie für Lauf B verwenden. Beide Dateien lokal aufbewahren. Beim späteren Vergleich in MLflow anhand von `gold_artifact_name` die jeweilige Datei öffnen und die ursprünglichen Gold-Chunk-IDs in A sowie die fehlenden Gold-Chunk-IDs in B prüfen. A zeigt weiterhin seine ursprüngliche Belegabdeckung und den gemessenen MRR von `0`. B zeigt seinen neuen Dokumentstand, seine Belegabdeckung und MRR als „nicht bewertbar“.
+- **Vergleich nach unterbrochener Veröffentlichung.** In einem isolierten MLflow-Experiment über `evaluate run` Lauf A mit `top_k = 5` und Lauf B mit `top_k = 15` abschließen. Beim dritten Lauf den Upload des Konfigurationsartefakts unterbrechen, nachdem MLflow bereits Metriken gespeichert hat. Die CLI meldet den Uploadfehler und die Lauf-ID von C. C hat keinen Status `FINISHED`. Im Browser die Laufübersicht auf `FINISHED` eingrenzen und A und B markieren. C fehlt in dieser Auswahl. **Compare** zeigt genau A und B mit ihren ursprünglichen Werten, beiden `top_k`-Parametern und getrennten Recall-Kennzahlen.
+- **Mittlere RAG-Laufzeiten.** Im CLI-Schnittstellentest Retrieval-Zeiten von 1 und 3 Sekunden für zwei Fragen vorgeben. Bei aktiviertem Reranking liefert nur die erste Frage Treffer und wird in 2 Sekunden neu sortiert. Bei der zweiten Frage überspringt der Client Rerank und ruft Generate mit leerer Liste auf. Generate liefert nach 4 beziehungsweise 0,1 Sekunden eine Antwort beziehungsweise `no_context`. Die kontrollierte Client-Uhr misst je Frage 8 und 4 Sekunden bis zur Generate-Antwort. MLflow erhält für `avg_retrieval_duration_seconds`, `avg_reranking_duration_seconds`, `avg_generation_duration_seconds` und `avg_total_duration_seconds` die Werte 2, 2, 2,05 und 6. In zwei separaten Läufen mit deaktiviertem Reranking beziehungsweise aktiviertem Reranking und durchgehend leeren Trefferlisten bleiben Messwert und Status der Reranking-Kennzahl unbelegt. `reranking_enabled` zeigt den jeweiligen Konfigurationswert.
+- **Pflichtvorlagen und Archivierung in MLflow.** Zwei mehrzeilige Promptvorlagen mit unterschiedlichen Markern verwenden. Nach `FINISHED` die lokale Versuchskonfiguration ändern und das Konfigurationsartefakt aus MLflow herunterladen. Beide ursprünglichen Vorlagen müssen mit Markern, Zeilenumbrüchen und Platzhaltern erhalten und als angewendet ausgewiesen sein. Im Artefakt dürfen keine pro Frage ausgefüllten Prompts stehen. In einem Lauf mit ausschließlich `no_context` muss der Lauf regulär abschließen und beide Vorlagen unverändert als „nicht angewendet“ ausweisen.
+- **Technischer Laufabbruch.** Einen Fehler nach dem ersten erfolgreichen MLflow-Schreibvorgang auslösen. Der Lauf wird als fehlgeschlagen gemeldet und die bekannte Lauf-ID ausgegeben. In der Integration löscht der Experimentator den unvollständigen Testlauf manuell. Ein erneuter CLI-Aufruf wertet alle Fragen aus und veröffentlicht unter einer neuen Lauf-ID.
+- **Verlorene Antwort bei der MLflow-Laufanlage.** Im CLI-Schnittstellentest prüfen, dass die `evaluate_attempt_id` als UTC-Zeitstempel mit Mikrosekunden vor dem Anlageaufruf ausgegeben und im selben Aufruf als Tag übergeben wird. In der isolierten MLflow-Integration die Antwort mit der Lauf-ID erst nach erfolgreicher Anlage unterdrücken. Das CLI meldet den Fehler ohne erneuten Anlageaufruf. Der Experimentator findet den unvollständigen Testlauf im vorgesehenen Experiment anhand des ausgegebenen Tags und löscht ihn manuell. Ein neuer CLI-Aufruf verwendet einen neuen Zeitstempel und eine neue Lauf-ID.
+- **Vollständiger MLflow-Abschluss.** Im CLI-Schnittstellentest prüfen, dass Run-Parameter, Metrikstatus und Messwerte zurückgelesen und abgeglichen werden. Eine gemessene Null muss als Zahlenwert vorliegen. Für eine nicht bewertbare Kennzahl muss der Zahlenwert fehlen. Das heruntergeladene Konfigurationsartefakt muss bytegleich mit der hochgeladenen Datei sein. Fehlende oder abweichende Daten sowie ein fehlgeschlagener Abruf verhindern den Aufruf zur Markierung als `FINISHED`. In der isolierten MLflow-Integration den erfolgreichen Abgleich und den anschließenden Statuswechsel prüfen.
+- **Verlorene Antwort beim MLflow-Abschluss.** In der isolierten Integration die Antwort erst unterdrücken, nachdem MLflow den von der CLI angeforderten Status `FINISHED` gespeichert hat. Das CLI muss dieselbe Lauf-ID abfragen und nach bestätigtem Status Erfolg melden. Im Schnittstellentest zusätzlich eine gescheiterte Statusabfrage vorgeben. Das CLI muss den Abschluss als unbestätigt melden und Lauf-ID sowie `evaluate_attempt_id` ausgeben. Beide Fälle dürfen keinen weiteren Lauf anlegen.
+- **Reranking-Zeit beim MLflow-Abschluss.** Über `evaluate run` im CLI-Schnittstellentest einen Lauf mit mindestens einem ausgeführten Reranking-Aufruf prüfen. Der Rückleseabgleich verlangt den erwarteten numerischen Wert für `avg_reranking_duration_seconds`. Ein fehlender oder abweichender Wert verhindert `FINISHED`. In Läufen mit deaktiviertem Reranking sowie mit aktiviertem Reranking und durchgehend leeren Trefferlisten gelingt der Abgleich bei fehlendem Messwert und fehlendem Statusparameter. Ein unerwarteter Wert oder Statusparameter verhindert in beiden Fällen `FINISHED`.
+- **Durchgängige Abnahme.** Einen Kleinkorpus in ein isoliertes Set importieren, über `prepare-gold` zuordnen, mit `run` über die RAG-API und lokale Modelle bewerten und in MLflow veröffentlichen. Die Standardansicht prüft die Übergabe aus einem tatsächlich ausgeführten CLI-Lauf. Die deterministischen Metrikwerte und die zwei G-Eval-Rangfolgen werden zusätzlich in ihren fokussierten Prüfungen abgesichert.
+- **Isolation.** MLflow verwendet einen eigenen Testcontainer mit Loopback-Port sowie eine eigene SQLite-Datei und Artefaktablage im Testvolume. Containerwechsel und manuelles Löschen betreffen ausschließlich diese Testressourcen.
+- **Veröffentlichung an der Modellgrenze.** Bei ausreichendem Kontextfenster veröffentlicht `evaluate` den Lauf, gleicht die gespeicherten Daten ab und fordert den Status `FINISHED` an. MLflow speichert den bestätigten Status. Scheitert die Antwortgenerierung oder G-Eval an der Kontext- oder Ausgabegrenze, wird kein MLflow-Lauf angelegt.
+
+### 5.3.8 Image-Build
+
+Das [gemeinsame Buildskript](../scripts/build_image.py) baut die Images der Vector-API, der RAG-API und des Rerankers aus einem temporären Kontext. Der Kontext enthält ausschließlich die für den jeweiligen Dienst deklarierten Dateien und die deklarierten gemeinsamen Dateien. Das Skript entfernt den Kontext nach erfolgreichem und nach fehlgeschlagenem Build.

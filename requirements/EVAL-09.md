@@ -47,7 +47,13 @@
 - **Wenn** die Person beide Antworten bewertet,
 - **Dann** erhält die zweite Antwort einen höheren Answer-Correctness-Wert.
 
+### EVAL-09-S6 – Answer Correctness über alle Fragen mitteln (R3)
+
+- **Gegeben** sind drei Referenzfragen. Zwei erzeugte Antworten erhalten die Answer-Correctness-Werte 0,8 und 0,6. Zu einer davon gibt es keinen Gold-Chunk. Für die dritte Frage fehlt verwendbarer Kontext und das System gibt eine Ersatzantwort aus.
+- **Wenn** die Person die Fragensammlung auswertet,
+- **Dann** beträgt Answer Correctness `1,4 / 3`. Die Antwort ohne Gold-Chunk geht mit ihrer Bewertung ein. Die Ersatzantwort zählt als gemessene Null und wird in der Anzahl der Fragen ohne Kontext ausgewiesen. Fehlt bei allen drei Fragen verwendbarer Kontext, beträgt Answer Correctness 0 und die ausgewiesene Anzahl beträgt 3.
+
 ## Prüfnachweis
 
-- **Vorgesehen** Die Belegzuordnung, die separat ausgewiesene Belegabdeckung, den Ausschluss nicht bewertbarer Fragen aus der Mittelung und die erwarteten Retrieval-Metrikwerte anhand der Abnahmebeispiele prüfen. Auch den Fall prüfen, dass keine Frage für die Retrieval-Metriken bewertbar ist. Die Rangfolge der Answer-Correctness-Werte in S4 und S5 sowie die spätere Verwendung einer ergänzten Metrik prüfen.
+- **Vorgesehen** Die Belegzuordnung, die separat ausgewiesene Belegabdeckung, den Ausschluss nicht bewertbarer Fragen aus der Mittelung und die erwarteten Retrieval-Metrikwerte anhand der Abnahmebeispiele prüfen. Auch den Fall prüfen, dass keine Frage für die Retrieval-Metriken bewertbar ist. Die Rangfolge der Answer-Correctness-Werte in S4 und S5, die Mittelung in S6 sowie die spätere Verwendung einer ergänzten Metrik prüfen.
 - **Belegt** Ausstehend.

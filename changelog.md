@@ -18,6 +18,38 @@ Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge fo
 
 ## 2026-12-26
 
+### Dokumentationsdiff abschließend abgeglichen
+
+Die Prüffälle zum Laufabschluss benennen evaluate als Auslöser des Statuswechsels und MLflow als Speicher des Status. Ein interner Prüffallverweis wurde präzisiert. Die README beschreibt die Weitergabe leerer Texte beim Reranking wie die Bausteinsicht. Lokale Verweise und Dokumentdiff wurden statisch geprüft. Tests wurden nicht ausgeführt.
+
+### README und Verteilungssicht auf die Bausteinzuständigkeiten abgestimmt
+
+Die README erläutert lokale Gold-Zuordnung, Bewertung durch evaluate und Vergleich abgeschlossener Läufe in MLflow. Die Verteilungssicht verweist von API und Weboberfläche auf die zugehörigen Bausteine. Dokumentdiff und Verweisziele wurden statisch geprüft. Laufzeittests entfielen.
+
+### Laufzeitsicht und ADRs mit den Bausteinzuständigkeiten abgeglichen
+
+Die Laufzeitsicht benennt die CLI als Tracking-Client und verdeutlicht den Rückleseabgleich. ADR 9.12 übernimmt die Sonderregel für nicht ausgeführtes Reranking. Die ADRs verweisen auf die einschlägigen Abnahmeabschnitte. Der Dokumentdiff und die Verweise wurden statisch geprüft. Laufzeittests entfielen.
+
+### Datenvertrag und Laufstatus MLflow zugeordnet
+
+Die Bausteinsicht beschreibt gespeicherte Laufdaten, Rückleseabgleich und Tracking-Fehlerfälle bei MLflow. Bei evaluate stehen CLI-Steuerung, Fehlermeldungen und Neustart. Die Verweise wurden statisch geprüft. Laufzeittests entfielen.
+
+### Technische Abnahme den zuständigen Bausteinen zugeordnet
+
+Die Prüfabläufe für evaluate, MLflow und die zentrale Logsuche stehen bei den jeweiligen Bausteinen in Kapitel 5. Das Testkonzept verweist auf die neuen Abschnitte. Die separate Prüfanleitung entfällt. Dokumentdiff und Verweisziele wurden statisch geprüft. Laufzeittests entfielen.
+
+### Prüfverweise nach der Reorganisation bereinigt
+
+Acht Verweise aus den technischen Schulden führen zu den betreffenden Testdateien. Bausteinsicht und technische Prüfanleitung verweisen aufeinander. Die lokalen Linkziele und die vorhandene Prüfabdeckung der ergänzten Bausteinvorgaben wurden statisch geprüft. Laufzeittests wurden nicht ausgeführt.
+
+### Bausteinverträge nach der Reorganisation des Testkonzepts ergänzt
+
+Die Bausteinsicht hält Vorgaben für RAG und CLI, Vector-API, Wiederherstellung, Logsammlung und Image-Build aus dem früheren Prüffallkatalog fest. Der Dokumentdiff wurde statisch geprüft. Laufzeittests entfielen bei der reinen Dokumentationsänderung.
+
+### Testkonzept auf Testorganisation ausgerichtet
+
+Kapitel 8.1 behandelt Teststufen, Ausführung, Isolation und Nachweisführung. Technische Abnahmeverfahren für Referenzbewertung und Logsuche stehen unter tests. EVAL-09 enthält ein fachliches Abnahmebeispiel zur Mittelung von Answer Correctness. Der veraltete Prüffallverweis in der Laufzeitsicht wurde entfernt. Der Dokumentdiff wurde statisch geprüft. Laufzeittests wurden bei dieser Dokumentationsänderung nicht ausgeführt.
+
 ### Weitere Dokumentationsanker korrigiert
 
 Die Verweise auf Qualitätsszenarien und Importabnahme führen zu Markdown-Überschriften. Drei Testverweise zeigen auf die Quelldateien. Die lokalen Anker unter docs und in der Projekt-README wurden statisch geprüft.

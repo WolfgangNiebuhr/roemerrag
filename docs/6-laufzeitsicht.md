@@ -259,8 +259,6 @@ sequenceDiagram
 
 Bei einem Abbruch bleiben bestätigte Chunks abrufbar. Das [Importkonzept](8-4-importkonzept.md) beschreibt Zwischenartefakte, Teilstände und Bereinigung.
 
-Das [Testkonzept](8-1-testkonzept.md#rag-api-cli-und-evaluation) legt die Prüffälle für das Zusammenspiel von Import und Fragebeantwortung fest.
-
 ## 6.3 Ollama-Endpunkt ermitteln
 
 ```mermaid
@@ -372,7 +370,7 @@ sequenceDiagram
         loop Je Referenzfrage
             Client->>RAG: POST /evaluate/retrieve
             RAG-->>Client: Geordnete Treffer
-            opt Reranking gewählt
+            opt Reranking gewählt und Treffer vorhanden
                 Client->>RAG: POST /evaluate/rerank mit Treffern und top_k
                 RAG-->>Client: Neu geordnete Trefferauswahl
             end
@@ -385,18 +383,22 @@ sequenceDiagram
                 Client->>Client: Frage mit 0 bewerten und no_context mitzählen
             end
             break Technischer Fehler bei einer Frage
-                Client-->>Operator: Lauf abbrechen und betroffene Frage melden
+                Client-->>Operator: Bewertung abbrechen und betroffene Frage sowie Schritt melden
             end
         end
         Client->>Client: Kennzahlen und Bewertungsstatus je Lauf ermitteln
+        Client-->>Operator: evaluate_attempt_id ausgeben
         Client->>MLflow: Lauf als RUNNING mit evaluate_attempt_id anlegen
         MLflow-->>Client: Lauf-ID
         Client->>MLflow: Laufdaten speichern und Konfigurationsartefakt hochladen
         Client->>MLflow: Laufdaten und Konfigurationsartefakt derselben Lauf-ID abrufen
+        MLflow-->>Client: Gespeicherte Laufdaten und Konfigurationsartefakt
+        Client->>Client: Rücklesedaten mit den erwarteten Werten abgleichen
         alt Speicherung und Rückleseabgleich erfolgreich
             Client->>MLflow: Lauf auf FINISHED setzen
             opt Antwort auf Abschlussaufruf fehlt
                 Client->>MLflow: Status derselben Lauf-ID abrufen
+                MLflow-->>Client: Gespeicherten Status liefern, falls abrufbar
             end
             alt FINISHED bestätigt
                 Client-->>Operator: Erfolgreichen Lauf melden
@@ -417,9 +419,9 @@ Der Experimentator prüft die Übereinstimmung des gewählten Artefakts mit dem 
 
 Für MRR und Recall@k zählt bei Reranking dessen sortierte Ausgabe, sonst die Retrieval-Reihenfolge. Der Client begrenzt die Liste auf `top_k` und verwendet sie in derselben Reihenfolge auch für die Generierung. `top_k` bestimmt die Recall-Grenze. Kürzere Listen gehen mit allen vorhandenen Treffern ein. Der Nenner für Recall ist die Gesamtzahl der Gold-Chunk-IDs der Frage. Eine bewertbare Frage ohne Gold-Treffer trägt null zu beiden Mittelwerten bei. Fragen ohne Gold-Chunk bleiben aus beiden Mittelungen ausgeschlossen. Sind keine Fragen bewertbar, erhalten beide Kennzahlen den Status „nicht bewertbar“. [EVAL-09](../requirements/EVAL-09.md)
 
-Für generierte Antworten übergibt `evaluate` Frage, Soll-Antwort, Ist-Antwort und den tatsächlich verwendeten Quellenkontext an G-Eval. Der Laufwert mittelt die Fragewerte einschließlich der gemessenen Nullen bei `no_context` über alle Referenzfragen. Die Anzahl dieser Fälle ist in MLflow als `no_context_count` sichtbar. G-Eval bewertet mit einer festen Rubrik und `gemma4:e4b` über den lokalen Ollama-Dienst. [ADR 9.14](9-architekturentscheidungen.md#914-answer-correctness-mit-g-eval-bewerten)
+Für generierte Antworten übergibt `evaluate` Frage, Soll-Antwort, Ist-Antwort und den tatsächlich verwendeten Quellenkontext an G-Eval. Der Laufwert mittelt die Fragewerte einschließlich der gemessenen Nullen bei `no_context` über alle Referenzfragen. Die CLI übergibt die Anzahl dieser Fälle als `no_context_count` an MLflow. Der gespeicherte Wert ist dort unter **Metrics** sichtbar. G-Eval bewertet mit einer festen Rubrik und `gemma4:e4b` über den lokalen Ollama-Dienst. [ADR 9.14](9-architekturentscheidungen.md#914-answer-correctness-mit-g-eval-bewerten)
 
-[CLI-Beispiel](../README.md#referenzdatensatz-mit-evaluate-auswerten) · [Fehler und Neustart](5-bausteinsicht.md#technische-fehler-und-neustart)
+[CLI-Beispiel](../README.md#referenzdatensatz-mit-evaluate-auswerten) · [CLI-Fehler und Neustart](5-bausteinsicht.md#technische-fehler-und-neustart) · [Unvollständige Tracking-Läufe](5-bausteinsicht.md#unklare-laufanlage-und-unvollständige-läufe)
 
 Die Qualitätsszenarien prüfen die Wiederverwendung der Zuordnung (FUE-04) und die Neuzuordnung nach Wiederholungsimport (FUE-05). [Funktionale Eignung](10-qualitaetsanforderungen.md#funktionale-eignung).
 
@@ -427,6 +429,6 @@ Die Qualitätsszenarien prüfen die Wiederverwendung der Zuordnung (FUE-04) und 
 
 Der Experimentator öffnet das gewünschte Experiment in MLflow, grenzt dessen Laufübersicht auf `FINISHED` ein, markiert die gewünschten Läufe und öffnet **Compare**. Die Ansicht zeigt die gespeicherten Messwerte unter **Metrics** sowie die Parameter, Bewertungsgrundlagen und gegebenenfalls den Status „nicht bewertbar“ unter **Parameters**. Unterschiedliche Recall-Grenzen erscheinen als eigenständige Kennzahlen.
 
-Scheitert die Bewertung einer Frage, meldet die CLI Frage und Schritt. Die Laufanlage beginnt erst nach vollständiger Bewertung. Scheitert die Veröffentlichung oder der Rückleseabgleich, meldet die CLI den Fehler und die Lauf-ID, sofern sie bekannt ist. Ein bereits angelegter Teillauf bleibt außerhalb der Auswahl für den Vergleich. Der Experimentator kann ihn nach Prüfung manuell löschen.
+Scheitert die Bewertung einer Frage, meldet die CLI Frage und Schritt. Die Laufanlage beginnt erst nach vollständiger Bewertung. Scheitert die Veröffentlichung oder der Rückleseabgleich, meldet die CLI den Fehler und die Lauf-ID, sofern sie bekannt ist. Ein bereits angelegter Teillauf bleibt außerhalb der Auswahl für den Vergleich. Der Experimentator kann ihn nach Prüfung manuell löschen. Fehlt bei der Laufanlage die Antwort mit der Lauf-ID, wiederholt die CLI die Anlage nicht automatisch. Der Experimentator kann den Lauf anhand des ausgegebenen Tags im betreffenden Experiment suchen.
 
-Fehlt die Antwort auf den Abschlussaufruf, liest die CLI den Status derselben Lauf-ID zurück. Ein bestätigtes `FINISHED` gilt als Erfolg. Ist der Status technisch nicht feststellbar, meldet die CLI den Abschluss als unbestätigt und gibt Lauf-ID und `evaluate_attempt_id` aus. Der Experimentator prüft den Status vor einer möglichen Löschung. Die CLI legt bei dieser Statusklärung keinen weiteren Lauf an. [MLflow-Lauf abschließen](5-bausteinsicht.md#mlflow-lauf-abschließen) · [ADR 9.12](9-architekturentscheidungen.md#912-mlflow-für-experiment-tracking-einsetzen)
+Fehlt die Antwort auf den Abschlussaufruf, liest die CLI den Status derselben Lauf-ID zurück. Ein bestätigtes `FINISHED` gilt als Erfolg. Ist der Status technisch nicht feststellbar, meldet die CLI den Abschluss als unbestätigt und gibt Lauf-ID und `evaluate_attempt_id` aus. Der Experimentator prüft den Status vor einer möglichen Löschung. Die CLI legt bei dieser Statusklärung keinen weiteren Lauf an. [MLflow-Datenvertrag](5-bausteinsicht.md#mlflow-datenvertrag) · [MLflow-Lauf abschließen](5-bausteinsicht.md#mlflow-lauf-abschließen) · [ADR 9.12](9-architekturentscheidungen.md#912-mlflow-für-experiment-tracking-einsetzen)

@@ -198,7 +198,7 @@ Zuständigkeiten und Datenhaltung beschreibt [Kapitel 5.3.5](5-bausteinsicht.md#
 
 ## 7.7 MLflow-Tracking
 
-Der Container `mlflow` läuft separat vom fachlichen Pod und vom Monitoring-Pod. `evaluate` und der Browser verwenden auf dem Windows-Host `http://127.0.0.1:5001`. Der Tracking-Server nimmt Metadaten und Artefaktdateien über dieselbe HTTP-Schnittstelle entgegen und stellt sie für den späteren Abruf bereit.
+Der Container `mlflow` läuft separat vom fachlichen Pod und vom Monitoring-Pod. Die auf dem Windows-Host ausgeführte [evaluate-CLI](5-bausteinsicht.md#536-evaluate) nutzt die Tracking-API unter `http://127.0.0.1:5001` für Veröffentlichung und Rückleseabgleich. Unter derselben Basisadresse steht dem Browser die Vergleichsansicht zur Verfügung. Der [MLflow-Tracking-Server](5-bausteinsicht.md#537-mlflow) speichert die übermittelten Laufdaten und Artefakte und stellt sie für den späteren Abruf bereit.
 
 Das Named Volume `mlflow-data` liegt in der Podman-Machine. Es enthält unter `/var/lib/mlflow/mlflow.db` die SQLite-Datenbank für Experimente, Laufstatus, Parameter und Messwerte. Unter `/var/lib/mlflow/artifacts` liegen die vom Tracking-Dienst gespeicherten Laufartefakte. Beim Ersatz des Containers wird dasselbe Volume mit denselben Pfaden erneut eingebunden. Für die Wiederherstellung werden SQLite-Datenbank und Artefaktverzeichnis gemeinsam gesichert.
 

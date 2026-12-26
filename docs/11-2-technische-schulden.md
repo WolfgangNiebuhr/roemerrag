@@ -381,7 +381,7 @@ Speicherzugriff, Artefaktausgabe und CLI-Darstellung über eigene Schnittstellen
 
 Die gemeinsame Validierung erhält die erwartete Länge als Parameter und prüft Schreib- und Suchvektoren vor dem Datenbankzugriff auf endliche `float32`-Darstellung. Die aktuelle Tabelle verwendet `VECTOR(1024)`. Beim Schreiben und bei der Cosinus-Suche muss nach der Konvertierung mindestens eine Komponente ungleich null sein. Euklidische Suchanfragen dürfen Nullvektoren verwenden. Die Regel greift bei neuen API-Anfragen.
 
-[Regeln für Speicherung und Suche](5-bausteinsicht.md#regeln-für-speicherung-und-suche) · [Grenzfallprüfungen für Speicherung und Suche](8-1-testkonzept.md#grenzfälle-für-speicherung-und-suche)
+[Regeln für Speicherung und Suche](5-bausteinsicht.md#regeln-für-speicherung-und-suche) · [Vector-Integrationstest](../tests/podman/test_vector_api.py)
 
 ### TS-28 – Unterschiedliche Leertextregeln beim Schreiben und bei der Kontextbildung
 
@@ -397,7 +397,7 @@ Import, Vector-Schreibendpunkt und Datenbank akzeptieren reine Tabulatoren als C
 
 Die Zeichenmenge für Leertext verbindlich definieren, die Prüfung an Import-, Speicher- und Kontextgrenze darauf abstimmen und betroffene Bestandsdaten vor einer Schemaänderung ermitteln.
 
-[Regeln für Speicherung und Suche](5-bausteinsicht.md#regeln-für-speicherung-und-suche) · [Grenzfallprüfungen für Speicherung und Suche](8-1-testkonzept.md#grenzfälle-für-speicherung-und-suche)
+[Regeln für Speicherung und Suche](5-bausteinsicht.md#regeln-für-speicherung-und-suche) · [Vector-Integrationstest zur Leertextregel](../tests/podman/test_vector_api.py)
 
 ### TS-29 – Evaluationsschritte validieren fachfremde Optionen
 
@@ -413,7 +413,7 @@ Die Zeichenmenge für Leertext verbindlich definieren, die Prüfung an Import-, 
 
 Je Verarbeitungsschritt die eigenen Eingaben festlegen und zusätzliche Felder ignorieren. Aufrufer stellen Folgeanfragen aus Schrittergebnissen und Versuchsoptionen zusammen.
 
-[Eingaben und Ausgaben der RAG-Endpunkte](5-bausteinsicht.md#eingaben-und-ausgaben-der-rag-endpunkte) · [Grenzfallprüfungen für RAG und CLI](8-1-testkonzept.md#grenzfälle-für-rag-und-cli)
+[Eingaben und Ausgaben der RAG-Endpunkte](5-bausteinsicht.md#eingaben-und-ausgaben-der-rag-endpunkte) · [RAG-Schnittstellentests](../tests/unit/test_rag_components.py)
 
 ### TS-30 – Trefferformat überschreitet die Grenze zwischen Vektorsuche und RAG
 
@@ -429,7 +429,7 @@ Die Vector-Suche liefert aus der Cursorbeschreibung abgeleitete Objekte mit inte
 
 Ein explizites Suchtrefferformat an der Vector-Grenze serialisieren. Im RAG-Adapter die benötigten Felder einschließlich Diagnostik prüfen und in das RAG-Treffermodell übersetzen. Bestehende Ausgabefelder bei der Umstellung berücksichtigen.
 
-[Eingaben und Ausgaben der RAG-Endpunkte](5-bausteinsicht.md#eingaben-und-ausgaben-der-rag-endpunkte) · [Grenzfallprüfungen für RAG und CLI](8-1-testkonzept.md#grenzfälle-für-rag-und-cli)
+[Eingaben und Ausgaben der RAG-Endpunkte](5-bausteinsicht.md#eingaben-und-ausgaben-der-rag-endpunkte) · [RAG-Schnittstellentests zum Trefferformat](../tests/unit/test_rag_components.py)
 
 ### TS-31 – Vector-CRUD-Handler koppeln HTTP und PostgreSQL
 
@@ -445,7 +445,7 @@ Ein explizites Suchtrefferformat an der Vector-Grenze serialisieren. Im RAG-Adap
 
 Separate Funktionen führen die Datenbankoperationen für Zählung, Einzelabruf, Upsert, Löschung und Textsuche aus. Die HTTP-Handler validieren die Eingaben und erzeugen die öffentlichen Antworten nach Abschluss der Transaktion.
 
-[Regeln für Speicherung und Suche](5-bausteinsicht.md#regeln-für-speicherung-und-suche) · [Grenzfallprüfungen für Speicherung und Suche](8-1-testkonzept.md#grenzfälle-für-speicherung-und-suche)
+[Regeln für Speicherung und Suche](5-bausteinsicht.md#regeln-für-speicherung-und-suche) · [Vector-Schnittstellentests zu CRUD und Transaktionen](../tests/unit/test_vector_api_unit.py)
 
 ### TS-32 – CLI-Konfiguration hat mehrere Stellen für Dienstadressen und Defaults
 
@@ -461,7 +461,7 @@ Separate Funktionen führen die Datenbankoperationen für Zählung, Einzelabruf,
 
 Beide CLI-Werkzeuge verwenden ausschließlich `RAG_API_BASE_URL` für die Adresse des RAG-Dienstes. Der Dienst übernimmt ausgelassene Set- und Modellwerte bei RAG-Aufrufen. Die CLI sendet ihre Versuchsparameter für Metrik, Trefferzahl und gegebenenfalls Reranking-Tiefe. Für direkte Vector-Aufrufe gilt bei fehlender expliziter Set-ID der lokale Set-Standard.
 
-[Konfiguration der CLI-Werkzeuge](5-bausteinsicht.md#konfiguration-der-cli-werkzeuge) · [Grenzfallprüfungen für RAG und CLI](8-1-testkonzept.md#grenzfälle-für-rag-und-cli)
+[Konfiguration der CLI-Werkzeuge](5-bausteinsicht.md#konfiguration-der-cli-werkzeuge) · [CLI-Schnittstellentests zur Dienstadresse](../tests/unit/test_rag_components.py)
 
 ### TS-33 – Import-Strategieregister erfüllt die Vorgaben für neue Strategien nur teilweise
 
@@ -477,7 +477,7 @@ Beide CLI-Werkzeuge verwenden ausschließlich `RAG_API_BASE_URL` für die Adress
 
 Die Registereinträge bündeln Ausführung und Parameterauflösung einschließlich Defaults. Anreicherungsstrategien legen zusätzlich fest, welche Ergebnisse zulässig sind. Einzelstufen und Komplettimport verwenden diese Einträge für Konfiguration, Ausführung und Artefaktprüfung.
 
-[Vorgaben für Importstrategien](8-4-importkonzept.md#vorgaben-für-importstrategien) · [Grenzfallprüfungen für Importstrategien](8-1-testkonzept.md#grenzfälle-für-importstrategien)
+[Vorgaben für Importstrategien](8-4-importkonzept.md#vorgaben-für-importstrategien) · [Schnittstellentests der Importpipeline](../tests/unit/test_import_pipeline.py)
 
 ### TS-34 – Ungenutzte Rückgabewerte und Varianten an internen Schnittstellen
 
@@ -495,7 +495,7 @@ Die Keyword-Promptfunktionen auf Systemprompt und Nutzeranfrage als Rückgabewer
 
 Den Rückgabemodus `with_scores` über `select_hits()` für beide Aufrufer zugänglich machen. Bei aktivem Reranking gibt `/evaluate/rerank` weiterhin `rerank_score` und `original_index` zu jedem ausgewählten Treffer zurück. `/process` gibt nur die sortierten, ausgewählten Treffer an die Generierung weiter. Die gemeinsame Validierung prüft in beiden Pfaden die Eingabeindizes und die Endlichkeit aller gelieferten Scores vor der `top_k`-Auswahl. Ungültige Indizes oder Scores führen weiterhin zu HTTP 502. Beide Pfade über ihre HTTP-Endpunkte prüfen. [Fehlerkonzept](8-3-error-handling.md)
 
-[Vorgaben für Importstrategien](8-4-importkonzept.md#vorgaben-für-importstrategien) · [Grenzfallprüfungen für Importstrategien](8-1-testkonzept.md#grenzfälle-für-importstrategien) · [Eingaben und Ausgaben der RAG-Endpunkte](5-bausteinsicht.md#eingaben-und-ausgaben-der-rag-endpunkte)
+[Vorgaben für Importstrategien](8-4-importkonzept.md#vorgaben-für-importstrategien) · [Schnittstellentests der Importpipeline](../tests/unit/test_import_pipeline.py) · [Eingaben und Ausgaben der RAG-Endpunkte](5-bausteinsicht.md#eingaben-und-ausgaben-der-rag-endpunkte)
 
 ### TS-35 – Retrieval-Zeitmessung endet vor der Textfilterung
 

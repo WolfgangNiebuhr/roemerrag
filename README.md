@@ -441,7 +441,7 @@ Optionaler Retrieve-Vektor ist eine JSON-Zahlenliste mit 1024 Komponenten, die i
 
 `/evaluate/retrieve` entfernt leere Treffertexte innerhalb der Retrievalzeit. `results` und die optionale Distanzdiagnostik beziehen sich auf die verbleibenden Treffer. Die Treffer in `results` enthalten `embedding_set_id`, `chunk_id`, `chunktext` und `distance`. Eine unpassende Set-ID oder ungültige Rankingdistanz in einem verbleibenden Treffer führt zu HTTP 502.
 
-`/evaluate/rerank` validiert die Trefferstruktur und reicht die Texte in Eingabereihenfolge unverändert an den konfigurierten Reranker weiter. `original_index` bezieht sich auf diese Eingabeliste. Damit lassen sich eigene Filterregeln testen. Der mitgelieferte Reranker weist leere oder ausschließlich aus Whitespace bestehende Dokumenttexte bei aktivem Reranking zurück. Bei `top_k: 0` gibt die RAG-API alle übergebenen Treffer direkt zurück. Eine leere Trefferliste ergibt `no_context` ohne Provideraufruf. `/evaluate/generate` entfernt leere Texte bei der Kontextbildung und liefert bei leerem Kontext `no_context` und `metrics: null`.
+`/evaluate/rerank` validiert die Trefferstruktur und reicht die Texte in Eingabereihenfolge unverändert an den konfigurierten Reranker weiter. `original_index` bezieht sich auf diese Eingabeliste. Damit lassen sich eigene Filterregeln testen. Der mitgelieferte Reranker bewertet bei aktivem Reranking auch leere oder ausschließlich aus Whitespace bestehende Dokumenttexte unverändert. Bei `top_k: 0` gibt die RAG-API alle übergebenen Treffer direkt zurück. Eine leere Trefferliste ergibt `no_context` ohne Provideraufruf. `/evaluate/generate` entfernt leere Texte bei der Kontextbildung und liefert bei leerem Kontext `no_context` und `metrics: null`.
 
 Die Evaluationsendpunkte liefern unter `timings` jeweils `retrieval_duration` mit `embedding_duration`, `reranking_duration` oder `generation_duration`. Unter `metrics` stehen die verfügbaren Tokenzahlen und bei der Generierung die Antwortrate.
 
@@ -453,7 +453,7 @@ Die Importpipeline bildet Chunk-IDs aus dem Dateistamm und der Chunknummer ab 1.
 
 ## Referenzdatensatz mit evaluate auswerten
 
-Das Beispiel zeigt die vorgesehene Bedienung des geplanten CLI und setzt einen eingerichteten MLflow-Dienst voraus.
+Das Beispiel zeigt die vorgesehene Bedienung der [evaluate-CLI](docs/5-bausteinsicht.md#536-evaluate). `prepare-gold` erzeugt die Gold-Chunk-Zuordnung als lokale Datei. `run` berechnet die Kennzahlen und veröffentlicht den vollständig bewerteten Lauf beim eingerichteten [MLflow-Dienst](docs/7-verteilungssicht.md#77-mlflow-tracking).
 
 Nach Abschluss des Imports bereitet der Experimentator zwei Fragenlisten für `rom-chunks-1000` vor. Er speichert die [JSON-Beispielkonfiguration](docs/5-bausteinsicht.md#json-versuchskonfiguration) als `evaluation/configs/rom-mit-reranking.json` und eine Kopie als `evaluation/configs/rom-ohne-reranking.json`. In der Kopie setzt er `name` auf `rom-ohne-reranking` und `reranking.enabled` auf `false`. MLflow zeigt den jeweiligen Konfigurationsnamen als `experiment_config_name`. Beide Läufe verwenden dieselbe Gold-Chunk-Datei, `num_results = 20`, `top_k = 5`, dieselben Modellkennungen und dieselben Generierungsprompts.
 
@@ -481,9 +481,9 @@ python -m evaluate run `
   --run-name mit-reranking
 ```
 
-Der Experimentator wählt beide Läufe in MLflow zum Vergleich aus. Der Lauf ohne Reranking bewertet die ersten fünf Retrieval-Treffer. Der andere Lauf bewertet die sortierte Reranking-Ausgabe bis zur selben Grenze. Beide Läufe zeigen MRR und Recall@5 sowie ihre wirksame Konfiguration. Das Reranking-Modell ist beim Lauf mit aktiviertem Reranking wirksam.
+Ohne Reranking bewertet `evaluate` die ersten fünf Retrieval-Treffer. Mit Reranking bewertet die CLI die sortierte Reranking-Ausgabe bis zur selben Grenze. Für den Vergleich grenzt der Experimentator das Experiment in MLflow auf `FINISHED` ein, wählt beide Läufe aus und öffnet **Compare**. MLflow zeigt das von der CLI veröffentlichte MRR, Recall@5 und die wirksame Konfiguration.
 
-Bei unterschiedlichen `top_k` erscheinen die Recall-Ergebnisse unter eigenen Schlüsseln wie `recall_at_5` und `recall_at_15`. Unter **Metrics** stehen Messwerte einschließlich `0`. Bei fehlender Bewertbarkeit steht unter **Parameters** der zugehörige Status „nicht bewertbar“. Fehlen beide Einträge, wurde die Kennzahl in diesem abgeschlossenen Lauf nicht erhoben.
+Bei unterschiedlichen `top_k` erscheinen die Recall-Ergebnisse unter eigenen Schlüsseln wie `recall_at_5` und `recall_at_15`. Unter **Metrics** stehen Messwerte einschließlich `0`. Bei fehlender Bewertbarkeit steht unter **Parameters** der zugehörige Status „nicht bewertbar“. Fehlen beide Einträge, wurde die Kennzahl in diesem abgeschlossenen Lauf nicht erhoben. [MLflow-Datenvertrag](docs/5-bausteinsicht.md#mlflow-datenvertrag)
 
 ## Dokumentimport
 
