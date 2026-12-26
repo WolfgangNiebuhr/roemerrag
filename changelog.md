@@ -18,6 +18,22 @@ Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge fo
 
 ## 2026-12-26
 
+### Eingehende Verweise auf Kapitel 5 geprüft
+
+Zwei veraltete Links im archivierten Chatverlauf führen jetzt zu MLflow und zum evaluate-Abschnitt für Fehler und Neustart. Die übrigen eingehenden Markdown-Verweise wurden statisch geprüft.
+
+### Zentrale Bausteine in acht Teilkapitel aufgeteilt
+
+Kapitel 5.3 enthält das Verzeichnis der separaten Bausteinbeschreibungen. Die Verweise auf die verschobenen Abschnitte wurden angepasst und statisch geprüft. Laufzeittests entfielen.
+
+### Kapitelübersicht um Direktlinks zur Bausteinsicht ergänzt
+
+Die Architekturübersicht verlinkt alle drei Teilkapitel von Kapitel 5. Die lokalen Linkziele wurden geprüft.
+
+### Bausteinsicht in Teilkapitel aufgeteilt
+
+Die Übersicht zu Kapitel 5 verlinkt die separaten Dateien für Gesamtsystem, Whitebox und zentrale Bausteine. Die Verweise auf die verschobenen Abschnitte wurden angepasst und statisch geprüft. Laufzeittests entfielen.
+
 ### Dokumentationsdiff abschließend abgeglichen
 
 Die Prüffälle zum Laufabschluss benennen evaluate als Auslöser des Statuswechsels und MLflow als Speicher des Status. Ein interner Prüffallverweis wurde präzisiert. Die README beschreibt die Weitergabe leerer Texte beim Reranking wie die Bausteinsicht. Lokale Verweise und Dokumentdiff wurden statisch geprüft. Tests wurden nicht ausgeführt.

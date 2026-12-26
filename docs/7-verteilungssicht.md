@@ -156,7 +156,7 @@ Für Ollama kann die RAG-API einen erreichbaren Endpunkt ermitteln oder eine exp
 | MLflow-Laufdaten und Artefakte | Named Volume `mlflow-data`, eingebunden auf `/var/lib/mlflow`. | SQLite und Artefaktdateien bleiben bei erneuter Einbindung des Volumes erhalten. [MLflow-Tracking](#77-mlflow-tracking) |
 | Monitoring-Konfiguration und Dashboard-Dateien | Projekt-Arbeitsverzeichnis, siehe [Kapitel 7.6](#76-monitoring-pod). | Die Dateien bleiben im Arbeitsverzeichnis erhalten und werden erneut eingebunden. |
 
-`init.sql` darf nur bei der Initialisierung eines leeren PostgreSQL-Datenverzeichnisses ausgeführt werden. Bestehende Datenvolumes sind bei Pod-Neuaufbau und Containerwechsel zu erhalten und wieder einzubinden. Schemaänderungen an Bestandsdaten benötigen einen eigenen Migrationsweg mit Datensicherung. [Such- und Speicherregeln](5-bausteinsicht.md#regeln-für-speicherung-und-suche) · [Datenbankschema und Wiederherstellung](../README.md#datenbankschema-und-wiederherstellung)
+`init.sql` darf nur bei der Initialisierung eines leeren PostgreSQL-Datenverzeichnisses ausgeführt werden. Bestehende Datenvolumes sind bei Pod-Neuaufbau und Containerwechsel zu erhalten und wieder einzubinden. Schemaänderungen an Bestandsdaten benötigen einen eigenen Migrationsweg mit Datensicherung. [Such- und Speicherregeln](5-3-3-vector-api-und-datenhaltung.md#regeln-für-speicherung-und-suche) · [Datenbankschema und Wiederherstellung](../README.md#datenbankschema-und-wiederherstellung)
 
 ## 7.5 Isolierte Testverteilung
 
@@ -194,11 +194,11 @@ Beide Pods sind für den Trace-Export an ein gemeinsames internes Podman-Netz an
 
 Podman prüft im Monitoring-Pod alle 30 Sekunden Grafanas `/api/health` über Port 3000 und Tempos `/ready` über Port 3200. Grafana verwendet das im Image enthaltene `curl`. Das abgeleitete Tempo-Image enthält BusyBox für die HTTP-Abfrage innerhalb des Tempo-Containers.
 
-Zuständigkeiten und Datenhaltung beschreibt [Kapitel 5.3.5](5-bausteinsicht.md#535-monitoring).
+Zuständigkeiten und Datenhaltung beschreibt [Kapitel 5.3.5](5-3-5-monitoring.md#535-monitoring).
 
 ## 7.7 MLflow-Tracking
 
-Der Container `mlflow` läuft separat vom fachlichen Pod und vom Monitoring-Pod. Die auf dem Windows-Host ausgeführte [evaluate-CLI](5-bausteinsicht.md#536-evaluate) nutzt die Tracking-API unter `http://127.0.0.1:5001` für Veröffentlichung und Rückleseabgleich. Unter derselben Basisadresse steht dem Browser die Vergleichsansicht zur Verfügung. Der [MLflow-Tracking-Server](5-bausteinsicht.md#537-mlflow) speichert die übermittelten Laufdaten und Artefakte und stellt sie für den späteren Abruf bereit.
+Der Container `mlflow` läuft separat vom fachlichen Pod und vom Monitoring-Pod. Die auf dem Windows-Host ausgeführte [evaluate-CLI](5-3-6-evaluate.md#536-evaluate) nutzt die Tracking-API unter `http://127.0.0.1:5001` für Veröffentlichung und Rückleseabgleich. Unter derselben Basisadresse steht dem Browser die Vergleichsansicht zur Verfügung. Der [MLflow-Tracking-Server](5-3-7-mlflow.md#537-mlflow) speichert die übermittelten Laufdaten und Artefakte und stellt sie für den späteren Abruf bereit.
 
 Das Named Volume `mlflow-data` liegt in der Podman-Machine. Es enthält unter `/var/lib/mlflow/mlflow.db` die SQLite-Datenbank für Experimente, Laufstatus, Parameter und Messwerte. Unter `/var/lib/mlflow/artifacts` liegen die vom Tracking-Dienst gespeicherten Laufartefakte. Beim Ersatz des Containers wird dasselbe Volume mit denselben Pfaden erneut eingebunden. Für die Wiederherstellung werden SQLite-Datenbank und Artefaktverzeichnis gemeinsam gesichert.
 

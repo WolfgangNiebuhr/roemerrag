@@ -58,7 +58,7 @@ Bei Änderungen an einer bausteinübergreifenden Vorgabe und bei der Rekonstrukt
 
 Fachliche Abnahmebeispiele stehen bei den [Anforderungen](../requirements/fachliche-anforderungen.md). Architekturbezogene Erfolgskriterien stehen bei den [Qualitätsszenarien](10-qualitaetsanforderungen.md). Bausteinspezifische Prüfungen leiten sich aus der [Bausteinsicht](5-bausteinsicht.md) und den zuständigen Querschnittskonzepten ab.
 
-Automatisierte Fälle werden in `tests/unit` und `tests/podman` gepflegt. Die vorgesehenen bausteinspezifischen Prüfabläufe stehen bei [evaluate](5-bausteinsicht.md#technische-abnahme-von-evaluate), [MLflow](5-bausteinsicht.md#technische-abnahme-der-mlflow-anbindung) und [Monitoring](5-bausteinsicht.md#betriebsabnahme-der-logsuche).
+Automatisierte Fälle werden in `tests/unit` und `tests/podman` gepflegt. Die vorgesehenen bausteinspezifischen Prüfabläufe stehen bei [evaluate](5-3-6-evaluate.md#technische-abnahme-von-evaluate), [MLflow](5-3-7-mlflow.md#technische-abnahme-der-mlflow-anbindung) und [Monitoring](5-3-5-monitoring.md#betriebsabnahme-der-logsuche).
 
 ## Pytest-Konfiguration und temporäre Dateien
 

@@ -144,7 +144,7 @@ Die RAG-API orchestriert Embedding, Retrieval, optionales Reranking und Generier
 
 ### Konsequenzen
 
-`interact.py` prüft Argumente, stellt Ergebnisse dar und exportiert sie. Änderungen an der fachlichen Verarbeitung gelten für alle Aufrufer der RAG-API. Der synchrone CLI-Aufruf bietet kein Fortschrittsstreaming. Bei einem Providerfehler während der Verarbeitung entfällt der Export. [Bausteinsicht](5-bausteinsicht.md#532-rag-api)
+`interact.py` prüft Argumente, stellt Ergebnisse dar und exportiert sie. Änderungen an der fachlichen Verarbeitung gelten für alle Aufrufer der RAG-API. Der synchrone CLI-Aufruf bietet kein Fortschrittsstreaming. Bei einem Providerfehler während der Verarbeitung entfällt der Export. [Bausteinsicht](5-3-2-rag-api.md#532-rag-api)
 
 ## 9.6 Zustandslose Evaluationsendpunkte
 
@@ -265,7 +265,7 @@ Für dieses Projekt wiegt die Kombination aus flexiblen Chunk-Metadatenfiltern, 
 
 ### Entscheidung
 
-Die Vector-API verwendet PostgreSQL mit pgvector als gemeinsamen Speicher für Chunktexte, Set-Zuordnungen und Embeddings. [Regeln für Speicherung und Suche](5-bausteinsicht.md#regeln-für-speicherung-und-suche)
+Die Vector-API verwendet PostgreSQL mit pgvector als gemeinsamen Speicher für Chunktexte, Set-Zuordnungen und Embeddings. [Regeln für Speicherung und Suche](5-3-3-vector-api-und-datenhaltung.md#regeln-für-speicherung-und-suche)
 
 ### Konsequenzen
 
@@ -338,7 +338,7 @@ Für die Suche in Anwendungslogs liest Grafana Alloy die strukturierten API-Logs
 
 **Status** · akzeptiert
 
-`POST /rerank` bewertet auch leere und ausschließlich aus Leerraum bestehende Strings. Die direkte Evaluation kann damit die vorgegebene Treffermenge einschließlich ihrer ursprünglichen Indizes untersuchen. Der reguläre Retrievalpfad und die Kontextbildung schließen leere Treffertexte weiterhin aus. Eine leere Dokumentliste löst keinen Modellaufruf aus. [Bausteinsicht](5-bausteinsicht.md#534-ollama-und-reranker)
+`POST /rerank` bewertet auch leere und ausschließlich aus Leerraum bestehende Strings. Die direkte Evaluation kann damit die vorgegebene Treffermenge einschließlich ihrer ursprünglichen Indizes untersuchen. Der reguläre Retrievalpfad und die Kontextbildung schließen leere Treffertexte weiterhin aus. Eine leere Dokumentliste löst keinen Modellaufruf aus. [Bausteinsicht](5-3-4-ollama-und-reranker.md#534-ollama-und-reranker)
 
 ## 9.12 MLflow für Experiment-Tracking einsetzen
 
@@ -363,9 +363,9 @@ MLflow wird lokal für Laufverwaltung, dauerhafte Ablage und grafischen Vergleic
 
 Der Tracking-Dienst läuft im separaten Podman-Container `mlflow`. Für den Einzelplatzbetrieb speichert er Laufdaten in SQLite und Artefakte im lokalen Dateisystem. Beide liegen in einem persistenten Named Volume. Die ebenfalls betrachtete Nutzung des vorhandenen PostgreSQL würde den historischen Abruf an die Verfügbarkeit von `vectordb` in `vectorpod` binden. SQLite hält den Tracking-Dienst davon unabhängig. [Verteilungssicht](7-verteilungssicht.md#77-mlflow-tracking)
 
-Die Pflichtschlüssel für Bewertungsergebnisse sind `mrr`, `recall_at_<k>`, `answer_correctness` und `no_context_count`. Pro Lauf ist ausschließlich der Recall-Schlüssel zum konfigurierten `top_k` vorgesehen. Die Laufzeitmetriken in Sekunden verwenden die Schlüssel `avg_retrieval_duration_seconds`, `avg_reranking_duration_seconds`, `avg_generation_duration_seconds` und `avg_total_duration_seconds`. [MLflow-Datenvertrag](5-bausteinsicht.md#mlflow-datenvertrag)
+Die Pflichtschlüssel für Bewertungsergebnisse sind `mrr`, `recall_at_<k>`, `answer_correctness` und `no_context_count`. Pro Lauf ist ausschließlich der Recall-Schlüssel zum konfigurierten `top_k` vorgesehen. Die Laufzeitmetriken in Sekunden verwenden die Schlüssel `avg_retrieval_duration_seconds`, `avg_reranking_duration_seconds`, `avg_generation_duration_seconds` und `avg_total_duration_seconds`. [MLflow-Datenvertrag](5-3-7-mlflow.md#mlflow-datenvertrag)
 
-Ein Messwert einschließlich `0` steht unter **Metrics**. Bei fehlender Bewertbarkeit steht ausschließlich der Parameter `<Metrikschlüssel>_status` mit dem Wert „nicht bewertbar“ unter **Parameters**. Fehlen beide Einträge, gilt die Metrik bei einem abgeschlossenen Lauf als „nicht erhoben“. Das gilt auch für spätere Zusatzmetriken in älteren Läufen. Vor `FINISHED` gleicht `evaluate` die gespeicherten Werte und Statusparameter mit dem erwarteten Laufergebnis ab. Für die Reranking-Laufzeit erwartet der Client einen Messwert genau dann, wenn Reranking mindestens einmal ausgeführt wurde. Andernfalls müssen Messwert und Statusparameter fehlen. Die Browserabnahme prüft die Unterscheidbarkeit der Zustände in der MLflow-Standardansicht. [Laufabschluss](5-bausteinsicht.md#mlflow-lauf-abschließen) · [MLflow-Abnahme](5-bausteinsicht.md#technische-abnahme-der-mlflow-anbindung)
+Ein Messwert einschließlich `0` steht unter **Metrics**. Bei fehlender Bewertbarkeit steht ausschließlich der Parameter `<Metrikschlüssel>_status` mit dem Wert „nicht bewertbar“ unter **Parameters**. Fehlen beide Einträge, gilt die Metrik bei einem abgeschlossenen Lauf als „nicht erhoben“. Das gilt auch für spätere Zusatzmetriken in älteren Läufen. Vor `FINISHED` gleicht `evaluate` die gespeicherten Werte und Statusparameter mit dem erwarteten Laufergebnis ab. Für die Reranking-Laufzeit erwartet der Client einen Messwert genau dann, wenn Reranking mindestens einmal ausgeführt wurde. Andernfalls müssen Messwert und Statusparameter fehlen. Die Browserabnahme prüft die Unterscheidbarkeit der Zustände in der MLflow-Standardansicht. [Laufabschluss](5-3-7-mlflow.md#mlflow-lauf-abschließen) · [MLflow-Abnahme](5-3-7-mlflow.md#technische-abnahme-der-mlflow-anbindung)
 
 Der reguläre Vergleich verwendet abgeschlossene Läufe. Der Experimentator grenzt die Laufübersicht des Experiments in MLflow auf `FINISHED` ein, markiert die gewünschten Läufe und öffnet **Compare**. `evaluate` setzt `FINISHED` nach dem Rückleseabgleich von Laufdaten und Konfigurationsartefakt. Unvollständige Läufe bleiben außerhalb dieser Auswahl und können nach Prüfung manuell gelöscht werden. Fehlt die Antwort auf den Abschlussaufruf, fragt `evaluate` den Status derselben Lauf-ID bei MLflow ab. MLflow liefert den gespeicherten Status. Ein bestätigtes `FINISHED` wertet die CLI als Erfolg. [Laufzeitsicht](6-laufzeitsicht.md#abgeschlossene-läufe-vergleichen)
 
@@ -400,7 +400,7 @@ Das Modul `prepare-gold` erstellt auf ausdrückliche Anforderung ein separates l
 
 Das Artefakt bildet die Schnittstelle zum getrennten Modul `run`. Der Experimentator wählt es zusammen mit der Versuchskonfiguration explizit aus. `run` entnimmt die Referenzinhalte und Gold-Chunk-IDs derselben Datei.
 
-Der Experimentator vergibt für jede neue Zuordnung einen eindeutigen Dateinamen und bewahrt die verwendeten Dateien unverändert in seiner lokalen Ablage auf. Der MLflow-Lauf speichert den Dateinamen als `gold_artifact_name` zusammen mit den Bewertungsgrundlagen. Dieser Name ist der Verweis auf die lokal aufbewahrte Zuordnung. Benennung und Aufbewahrung liegen in der Verantwortung des Experimentators. [Gold-Chunk-Artefakt](5-bausteinsicht.md#schema-v1-des-gold-chunk-artefakts) · [MLflow-Datenvertrag](5-bausteinsicht.md#mlflow-datenvertrag) · [Laufzeitsicht](6-laufzeitsicht.md#64-referenzdatensatz-auswerten)
+Der Experimentator vergibt für jede neue Zuordnung einen eindeutigen Dateinamen und bewahrt die verwendeten Dateien unverändert in seiner lokalen Ablage auf. Der MLflow-Lauf speichert den Dateinamen als `gold_artifact_name` zusammen mit den Bewertungsgrundlagen. Dieser Name ist der Verweis auf die lokal aufbewahrte Zuordnung. Benennung und Aufbewahrung liegen in der Verantwortung des Experimentators. [Gold-Chunk-Artefakt](5-3-6-evaluate.md#schema-v1-des-gold-chunk-artefakts) · [MLflow-Datenvertrag](5-3-7-mlflow.md#mlflow-datenvertrag) · [Laufzeitsicht](6-laufzeitsicht.md#64-referenzdatensatz-auswerten)
 
 ### Konsequenzen
 
@@ -460,4 +460,4 @@ Der Betreiber legt das wirksame Kontextfenster für Antwortmodell und G-Eval-Bew
 ### Konsequenzen
 
 - Die Betriebsumgebung muss für beide Modellaufrufe genügend Platz für Eingabe und Ausgabe bereitstellen. Bei G-Eval gehören insbesondere Soll-Antwort, Ist-Antwort und Bewertungsrubrik zur Eingabe.
-- Überlänge und eine abgeschnittene Ausgabe führen zum technischen Laufabbruch vor der MLflow-Laufanlage. Der Quellenblock bleibt für beide Modellaufrufe identisch. [Bausteinsicht](5-bausteinsicht.md#kontextgrenze-bei-generierung-und-bewertung) · [CLI-Abnahme](5-bausteinsicht.md#technische-abnahme-von-evaluate) · [MLflow-Abnahme](5-bausteinsicht.md#technische-abnahme-der-mlflow-anbindung)
+- Überlänge und eine abgeschnittene Ausgabe führen zum technischen Laufabbruch vor der MLflow-Laufanlage. Der Quellenblock bleibt für beide Modellaufrufe identisch. [Bausteinsicht](5-3-6-evaluate.md#kontextgrenze-bei-generierung-und-bewertung) · [CLI-Abnahme](5-3-6-evaluate.md#technische-abnahme-von-evaluate) · [MLflow-Abnahme](5-3-7-mlflow.md#technische-abnahme-der-mlflow-anbindung)

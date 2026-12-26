@@ -17,7 +17,7 @@ Die Strategie richtet sich an den [Qualitätszielen aus Kapitel 1](1-einfuehrung
 
 ## Erweiterbarkeit
 
-Der Systemzuschnitt folgt den fachlichen Zuständigkeiten für Dokumentimport, Speicherung und Suche, Neubewertung von Treffern und Fragebeantwortung. Innerhalb der Bausteine sind Verarbeitungsschritte, Ablaufsteuerung und die Anbindung externer Systeme durch definierte Schnittstellen getrennt. Dadurch lassen sich neue Strategien dort ergänzen, wo sich die fachliche Verarbeitung ändert. Anpassungen an externen Formaten bleiben an der jeweiligen Anbindung. [Bausteinsicht](5-bausteinsicht.md#52-ebene-1--whitebox)
+Der Systemzuschnitt folgt den fachlichen Zuständigkeiten für Dokumentimport, Speicherung und Suche, Neubewertung von Treffern und Fragebeantwortung. Innerhalb der Bausteine sind Verarbeitungsschritte, Ablaufsteuerung und die Anbindung externer Systeme durch definierte Schnittstellen getrennt. Dadurch lassen sich neue Strategien dort ergänzen, wo sich die fachliche Verarbeitung ändert. Anpassungen an externen Formaten bleiben an der jeweiligen Anbindung. [Bausteinsicht](5-2-whitebox.md#52-ebene-1--whitebox)
 
 Der Experimentator kann Verarbeitungsvarianten gezielt auswählen und ihre Datenbestände getrennt halten. Vorhandene Zwischenergebnisse erlauben es, einzelne Schritte mit geänderten Parametern zu wiederholen. Zusätzliche Bewertungsmetriken werden in der Evaluation ergänzt und ihre Ergebnisse über denselben Weg gespeichert und verglichen. [Embedding-Sets](8-2-embedding-sets.md#pflege-und-aussagekraft) · [EVAL-09](../requirements/EVAL-09.md)
 

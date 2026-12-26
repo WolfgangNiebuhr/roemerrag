@@ -453,9 +453,9 @@ Die Importpipeline bildet Chunk-IDs aus dem Dateistamm und der Chunknummer ab 1.
 
 ## Referenzdatensatz mit evaluate auswerten
 
-Das Beispiel zeigt die vorgesehene Bedienung der [evaluate-CLI](docs/5-bausteinsicht.md#536-evaluate). `prepare-gold` erzeugt die Gold-Chunk-Zuordnung als lokale Datei. `run` berechnet die Kennzahlen und veröffentlicht den vollständig bewerteten Lauf beim eingerichteten [MLflow-Dienst](docs/7-verteilungssicht.md#77-mlflow-tracking).
+Das Beispiel zeigt die vorgesehene Bedienung der [evaluate-CLI](docs/5-3-6-evaluate.md#536-evaluate). `prepare-gold` erzeugt die Gold-Chunk-Zuordnung als lokale Datei. `run` berechnet die Kennzahlen und veröffentlicht den vollständig bewerteten Lauf beim eingerichteten [MLflow-Dienst](docs/7-verteilungssicht.md#77-mlflow-tracking).
 
-Nach Abschluss des Imports bereitet der Experimentator zwei Fragenlisten für `rom-chunks-1000` vor. Er speichert die [JSON-Beispielkonfiguration](docs/5-bausteinsicht.md#json-versuchskonfiguration) als `evaluation/configs/rom-mit-reranking.json` und eine Kopie als `evaluation/configs/rom-ohne-reranking.json`. In der Kopie setzt er `name` auf `rom-ohne-reranking` und `reranking.enabled` auf `false`. MLflow zeigt den jeweiligen Konfigurationsnamen als `experiment_config_name`. Beide Läufe verwenden dieselbe Gold-Chunk-Datei, `num_results = 20`, `top_k = 5`, dieselben Modellkennungen und dieselben Generierungsprompts.
+Nach Abschluss des Imports bereitet der Experimentator zwei Fragenlisten für `rom-chunks-1000` vor. Er speichert die [JSON-Beispielkonfiguration](docs/5-3-6-evaluate.md#json-versuchskonfiguration) als `evaluation/configs/rom-mit-reranking.json` und eine Kopie als `evaluation/configs/rom-ohne-reranking.json`. In der Kopie setzt er `name` auf `rom-ohne-reranking` und `reranking.enabled` auf `false`. MLflow zeigt den jeweiligen Konfigurationsnamen als `experiment_config_name`. Beide Läufe verwenden dieselbe Gold-Chunk-Datei, `num_results = 20`, `top_k = 5`, dieselben Modellkennungen und dieselben Generierungsprompts.
 
 ```powershell
 python -m evaluate prepare-gold `
@@ -483,7 +483,7 @@ python -m evaluate run `
 
 Ohne Reranking bewertet `evaluate` die ersten fünf Retrieval-Treffer. Mit Reranking bewertet die CLI die sortierte Reranking-Ausgabe bis zur selben Grenze. Für den Vergleich grenzt der Experimentator das Experiment in MLflow auf `FINISHED` ein, wählt beide Läufe aus und öffnet **Compare**. MLflow zeigt das von der CLI veröffentlichte MRR, Recall@5 und die wirksame Konfiguration.
 
-Bei unterschiedlichen `top_k` erscheinen die Recall-Ergebnisse unter eigenen Schlüsseln wie `recall_at_5` und `recall_at_15`. Unter **Metrics** stehen Messwerte einschließlich `0`. Bei fehlender Bewertbarkeit steht unter **Parameters** der zugehörige Status „nicht bewertbar“. Fehlen beide Einträge, wurde die Kennzahl in diesem abgeschlossenen Lauf nicht erhoben. [MLflow-Datenvertrag](docs/5-bausteinsicht.md#mlflow-datenvertrag)
+Bei unterschiedlichen `top_k` erscheinen die Recall-Ergebnisse unter eigenen Schlüsseln wie `recall_at_5` und `recall_at_15`. Unter **Metrics** stehen Messwerte einschließlich `0`. Bei fehlender Bewertbarkeit steht unter **Parameters** der zugehörige Status „nicht bewertbar“. Fehlen beide Einträge, wurde die Kennzahl in diesem abgeschlossenen Lauf nicht erhoben. [MLflow-Datenvertrag](docs/5-3-7-mlflow.md#mlflow-datenvertrag)
 
 ## Dokumentimport
 

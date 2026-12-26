@@ -75,7 +75,7 @@ flowchart TD
     generation --> generateHttp["RAG-API · Client-Span POST /api/generate"]
 ```
 
-Die RAG-API übergibt den Trace-Kontext des aktiven Verarbeitungsschritts und eine eigene Kennung für jeden HTTP-Versuch. So erscheinen die Server-Spans von Vector-API und Reranker unter dem jeweiligen Schritt und zeigen die Dauer am Ziel. Für Ollama erfasst die RAG-API pro Versuch einen Client-Span mit der Dauer aus Aufrufersicht. Die Verarbeitungsschritte ergänzen Zwischenergebnisse wie Trefferzahlen. Bei einer leeren Suche endet der Trace nach dem Retrieval mit null Treffern und dem erfolgreichen Abschluss der RAG-Anfrage. [Monitoring-Bausteine](5-bausteinsicht.md#535-monitoring) · [ADR 9.10](9-architekturentscheidungen.md#910-monitoring-über-strukturierte-ereignisse)
+Die RAG-API übergibt den Trace-Kontext des aktiven Verarbeitungsschritts und eine eigene Kennung für jeden HTTP-Versuch. So erscheinen die Server-Spans von Vector-API und Reranker unter dem jeweiligen Schritt und zeigen die Dauer am Ziel. Für Ollama erfasst die RAG-API pro Versuch einen Client-Span mit der Dauer aus Aufrufersicht. Die Verarbeitungsschritte ergänzen Zwischenergebnisse wie Trefferzahlen. Bei einer leeren Suche endet der Trace nach dem Retrieval mit null Treffern und dem erfolgreichen Abschluss der RAG-Anfrage. [Monitoring-Bausteine](5-3-5-monitoring.md#535-monitoring) · [ADR 9.10](9-architekturentscheidungen.md#910-monitoring-über-strukturierte-ereignisse)
 
 #### Erfolgreiche Anfrage mit Reranking
 
@@ -415,13 +415,13 @@ sequenceDiagram
     end
 ```
 
-Der Experimentator prüft die Übereinstimmung des gewählten Artefakts mit dem aktuellen Chunkbestand. Die Referenzinhalte stammen aus dem Artefakt. Vor der Bewertung gleicht der Client das erwartete Embedding-Modell mit der RAG-API ab. [JSON-Versuchskonfiguration](5-bausteinsicht.md#json-versuchskonfiguration)
+Der Experimentator prüft die Übereinstimmung des gewählten Artefakts mit dem aktuellen Chunkbestand. Die Referenzinhalte stammen aus dem Artefakt. Vor der Bewertung gleicht der Client das erwartete Embedding-Modell mit der RAG-API ab. [JSON-Versuchskonfiguration](5-3-6-evaluate.md#json-versuchskonfiguration)
 
 Für MRR und Recall@k zählt bei Reranking dessen sortierte Ausgabe, sonst die Retrieval-Reihenfolge. Der Client begrenzt die Liste auf `top_k` und verwendet sie in derselben Reihenfolge auch für die Generierung. `top_k` bestimmt die Recall-Grenze. Kürzere Listen gehen mit allen vorhandenen Treffern ein. Der Nenner für Recall ist die Gesamtzahl der Gold-Chunk-IDs der Frage. Eine bewertbare Frage ohne Gold-Treffer trägt null zu beiden Mittelwerten bei. Fragen ohne Gold-Chunk bleiben aus beiden Mittelungen ausgeschlossen. Sind keine Fragen bewertbar, erhalten beide Kennzahlen den Status „nicht bewertbar“. [EVAL-09](../requirements/EVAL-09.md)
 
 Für generierte Antworten übergibt `evaluate` Frage, Soll-Antwort, Ist-Antwort und den tatsächlich verwendeten Quellenkontext an G-Eval. Der Laufwert mittelt die Fragewerte einschließlich der gemessenen Nullen bei `no_context` über alle Referenzfragen. Die CLI übergibt die Anzahl dieser Fälle als `no_context_count` an MLflow. Der gespeicherte Wert ist dort unter **Metrics** sichtbar. G-Eval bewertet mit einer festen Rubrik und `gemma4:e4b` über den lokalen Ollama-Dienst. [ADR 9.14](9-architekturentscheidungen.md#914-answer-correctness-mit-g-eval-bewerten)
 
-[CLI-Beispiel](../README.md#referenzdatensatz-mit-evaluate-auswerten) · [CLI-Fehler und Neustart](5-bausteinsicht.md#technische-fehler-und-neustart) · [Unvollständige Tracking-Läufe](5-bausteinsicht.md#unklare-laufanlage-und-unvollständige-läufe)
+[CLI-Beispiel](../README.md#referenzdatensatz-mit-evaluate-auswerten) · [CLI-Fehler und Neustart](5-3-6-evaluate.md#technische-fehler-und-neustart) · [Unvollständige Tracking-Läufe](5-3-7-mlflow.md#unklare-laufanlage-und-unvollständige-läufe)
 
 Die Qualitätsszenarien prüfen die Wiederverwendung der Zuordnung (FUE-04) und die Neuzuordnung nach Wiederholungsimport (FUE-05). [Funktionale Eignung](10-qualitaetsanforderungen.md#funktionale-eignung).
 
@@ -431,4 +431,4 @@ Der Experimentator öffnet das gewünschte Experiment in MLflow, grenzt dessen L
 
 Scheitert die Bewertung einer Frage, meldet die CLI Frage und Schritt. Die Laufanlage beginnt erst nach vollständiger Bewertung. Scheitert die Veröffentlichung oder der Rückleseabgleich, meldet die CLI den Fehler und die Lauf-ID, sofern sie bekannt ist. Ein bereits angelegter Teillauf bleibt außerhalb der Auswahl für den Vergleich. Der Experimentator kann ihn nach Prüfung manuell löschen. Fehlt bei der Laufanlage die Antwort mit der Lauf-ID, wiederholt die CLI die Anlage nicht automatisch. Der Experimentator kann den Lauf anhand des ausgegebenen Tags im betreffenden Experiment suchen.
 
-Fehlt die Antwort auf den Abschlussaufruf, liest die CLI den Status derselben Lauf-ID zurück. Ein bestätigtes `FINISHED` gilt als Erfolg. Ist der Status technisch nicht feststellbar, meldet die CLI den Abschluss als unbestätigt und gibt Lauf-ID und `evaluate_attempt_id` aus. Der Experimentator prüft den Status vor einer möglichen Löschung. Die CLI legt bei dieser Statusklärung keinen weiteren Lauf an. [MLflow-Datenvertrag](5-bausteinsicht.md#mlflow-datenvertrag) · [MLflow-Lauf abschließen](5-bausteinsicht.md#mlflow-lauf-abschließen) · [ADR 9.12](9-architekturentscheidungen.md#912-mlflow-für-experiment-tracking-einsetzen)
+Fehlt die Antwort auf den Abschlussaufruf, liest die CLI den Status derselben Lauf-ID zurück. Ein bestätigtes `FINISHED` gilt als Erfolg. Ist der Status technisch nicht feststellbar, meldet die CLI den Abschluss als unbestätigt und gibt Lauf-ID und `evaluate_attempt_id` aus. Der Experimentator prüft den Status vor einer möglichen Löschung. Die CLI legt bei dieser Statusklärung keinen weiteren Lauf an. [MLflow-Datenvertrag](5-3-7-mlflow.md#mlflow-datenvertrag) · [MLflow-Lauf abschließen](5-3-7-mlflow.md#mlflow-lauf-abschließen) · [ADR 9.12](9-architekturentscheidungen.md#912-mlflow-für-experiment-tracking-einsetzen)
