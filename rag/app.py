@@ -6,7 +6,7 @@ if not __package__:
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from flask import Flask, g, jsonify
+from flask import Flask, g, jsonify, request
 
 from rag import embedding, generation, reranking, retrieval, transport
 from rag.embedding_config import EMBEDDING_SET_ID
@@ -16,7 +16,7 @@ from rag_common.health import install_actuator
 from rag_common.http_errors import (
     boolean_field, install, invalid_request, json_object, problem_response, text_field, validating_request,
 )
-from rag_common.rag_results import InvalidResults, validate_results
+from rag_common.rag_results import STRICT_CONTEXT_HEADER, InvalidResults, validate_results
 from rag_common.monitoring import install_monitoring
 from rag_common.vector_contract import VECTOR_DIMENSIONS, VectorInputError, parse_search_options, parse_vector
 
@@ -209,6 +209,8 @@ def evaluate_generate():
         "custom_system_prompt": "system_prompt" in prompts,
         "custom_user_prompt": "user_prompt" in prompts,
     }
+    if request.headers.get(STRICT_CONTEXT_HEADER) == "true":
+        prompts["strict_context"] = True
     generated, duration = run_generation(data["query"], data["results"], answer_model, **prompts)
     g.trial_outcome = generated["status"]
     return jsonify(response=generated["response"], chunks=generated["chunks"],

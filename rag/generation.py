@@ -1,7 +1,7 @@
 from string import Formatter
 from rag_common.monitoring import traced_step
 
-from rag_common.rag_results import generation_metrics, usable_hits
+from rag_common.rag_results import generation_metrics, source_context, usable_hits
 
 from .embedding_config import ANSWER_MODEL as ANSWER_MODEL_NAME
 from .ollama_endpoint import resolve_ollama_base_url
@@ -9,7 +9,7 @@ from .transport import InvalidProviderResponse, provider_failure, upstream_post
 
 
 @traced_step("rag.generation")
-def generate_answer(context, question, model=None, system_prompt=None, user_prompt=None, *, post=upstream_post):
+def generate_answer(context, question, model=None, system_prompt=None, user_prompt=None, *, post=upstream_post, strict_context=False):
     system_prompt = system_prompt or (
         "Beantworte Fragen zur römischen Geschichte ausschließlich anhand des bereitgestellten Kontexts. "
         "Beantworte jeden belegbaren Teil der Frage. Benenne bei teilweise beantwortbaren Fragen "
@@ -30,6 +30,8 @@ def generate_answer(context, question, model=None, system_prompt=None, user_prom
         "system": system_prompt,
         "prompt": (user_prompt or "Kontext:\n{context}\n\nFrage: {question}").format(context=context, question=question)
     }
+    if strict_context:
+        payload.update(truncate=False, shift=False)
     response = post(resolve_ollama_base_url() + "/api/generate", payload, "generation")
     if response.status_code != 200:
         raise provider_failure(response, "Generation is unavailable.", ollama=True)
@@ -40,6 +42,8 @@ def generate_answer(context, question, model=None, system_prompt=None, user_prom
         raise InvalidProviderResponse("Generation returned invalid JSON.") from exc
     if not isinstance(data, dict) or not isinstance(data.get("response"), str):
         raise InvalidProviderResponse("Generation returned an invalid answer.")
+    if strict_context and data.get("done_reason") == "length":
+        raise InvalidProviderResponse("Generation reached the Ollama output limit.")
     reported_model = data.get("model")
     requested_model = payload["model"]
     # A missing tag on the final path segment selects Ollama's latest tag.
@@ -56,7 +60,7 @@ def generate_answer(context, question, model=None, system_prompt=None, user_prom
 
 def generate_from_hits(query, results, model, *, post=upstream_post, **prompts):
     selected = usable_hits(results)
-    context = "\n".join(row["chunktext"] for row in selected)
+    context = source_context(selected)
     if selected:
         answer, metrics, reported_model = generate_answer(context, query, model, post=post, **prompts)
     else:

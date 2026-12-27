@@ -481,7 +481,7 @@ python -m evaluate run `
   --run-name mit-reranking
 ```
 
-Ohne Reranking bewertet `evaluate` die ersten fünf Retrieval-Treffer. Mit Reranking bewertet die CLI die sortierte Reranking-Ausgabe bis zur selben Grenze. Für den Vergleich grenzt der Experimentator das Experiment in MLflow auf `FINISHED` ein, wählt beide Läufe aus und öffnet **Compare**. MLflow zeigt das von der CLI veröffentlichte MRR, Recall@5 und die wirksame Konfiguration.
+Ohne Reranking bewertet `evaluate` die ersten fünf Retrieval-Treffer. Mit Reranking bewertet die CLI die sortierte Reranking-Ausgabe bis zur selben Grenze. Für den Vergleich grenzt der Experimentator das Experiment in MLflow unter **Model training** auf `FINISHED` ein, wählt beide Läufe aus und öffnet **Compare**. MLflow zeigt das von der CLI veröffentlichte MRR, Recall@5 und die wirksame Konfiguration.
 
 Bei unterschiedlichen `top_k` erscheinen die Recall-Ergebnisse unter eigenen Schlüsseln wie `recall_at_5` und `recall_at_15`. Unter **Metrics** stehen Messwerte einschließlich `0`. Bei fehlender Bewertbarkeit steht unter **Parameters** der zugehörige Status „nicht bewertbar“. Fehlen beide Einträge, wurde die Kennzahl in diesem abgeschlossenen Lauf nicht erhoben. [MLflow-Datenvertrag](docs/5-3-7-mlflow.md#mlflow-datenvertrag)
 
@@ -490,3 +490,51 @@ Bei unterschiedlichen `top_k` erscheinen die Recall-Ergebnisse unter eigenen Sch
 Aufrufe, Versuchskonfigurationen und Zwischenartefakte beschreibt die [Anleitung zum Dokumentimport](Ingest/README.md).
 
 Den Importabschluss und die Wiederaufnahme beschreibt die [Importanleitung](Ingest/README.md#abbruch-wiederaufnahme-und-teilimport).
+
+## Referenzbewertung und Versuchsvergleich
+
+Installiere die CLI-Abhängigkeiten mit `python -m pip install -r evaluate/requirements.txt`.
+Starte Vector-API und RAG-API und stelle in Ollama das Modell `gemma4:e4b`
+sowie ein ausreichend großes Kontextfenster bereit. Verwende ein vollständig
+importiertes Embedding-Set.
+
+Starte MLflow einmalig als eigenen Container. Das Volume enthält SQLite und
+die vom Server bereitgestellten Artefakte.
+
+```powershell
+podman volume create mlflow-data
+podman run -d --name mlflow -p 127.0.0.1:5001:5000 -v mlflow-data:/var/lib/mlflow `
+  ghcr.io/mlflow/mlflow:v3.19.0 mlflow server --host 0.0.0.0 --port 5000 `
+  --backend-store-uri sqlite:////var/lib/mlflow/mlflow.db `
+  --serve-artifacts --artifacts-destination /var/lib/mlflow/artifacts
+```
+
+Speichere die Versuchseinstellungen im [JSON-Format für evaluate](docs/5-3-6-evaluate.md#json-versuchskonfiguration)
+und führe die beiden Schritte aus.
+
+```powershell
+python -m evaluate prepare-gold --references referenzen.json --embedding-set-id rom-chunks-1000 --document-version mommsen-v1 --output mommsen-v1.gold.json
+python -m evaluate run --gold mommsen-v1.gold.json --config versuch.json
+```
+
+Unter **Parameters** findest du in neuen Läufen den projekt-relativen Pfad zur Gold-Datei unter `gold_artifact_path` und den ursprünglichen Dateinamen der Konfiguration unter `experiment_config_filename`.
+Bewahre das Gold-Artefakt unter seinem eindeutigen Dateinamen auf. Nach einer
+Änderung der Referenzen oder des Chunkbestands bereite eine neue Datei vor.
+Unter <http://127.0.0.1:5001> in der Ansicht **Model training** öffnest du das Experiment `rag-evaluation`,
+filterst nach `FINISHED` und wählst die gewünschten Läufe für **Compare** aus.
+Messwerte stehen unter **Metrics**. Unter **Parameters** stehen die
+Bewertungsgrundlagen und die Statuswerte für nicht bewertbare Metriken.
+Fehlen Messwert und Metrikstatus, wurde die Kennzahl nicht erhoben.
+
+Für die isolierte Laufzeitabnahme von Evaluation und Tracking installiere
+zusätzlich Playwright (`python -m pip install playwright`). Der Browsertest
+verwendet das lokal installierte Microsoft Edge. Die Modellfälle benötigen
+`snowflake-arctic-embed2`, `phi3:mini` und `gemma4:e4b` in Ollama.
+
+```powershell
+python -m pytest -c tests/pytest.ini tests/podman/test_evaluate_tracking.py --include-rag --include-reranker --include-ollama
+```
+
+Der Test startet ein eigenes MLflow-Volume und nutzt dynamische Loopback-Ports.
+`EVAL_MLFLOW_IMAGE` kann das standardmäßig verwendete Image `ghcr.io/mlflow/mlflow:v3.19.0`
+für den Test überschreiben.

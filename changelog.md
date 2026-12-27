@@ -16,6 +16,70 @@ agent_instructions:
 
 Aus README und docs übernommene Änderungshistorie. Gleichdatierte Einträge folgen der umgekehrten Reihenfolge der dortigen Nachträge. Nicht datierbare Einträge stehen am Ende. Anleitungen: [README](README.md). Fachkonzepte: [Testkonzept](docs/8-1-testkonzept.md) und [Error-Handling](docs/8-3-error-handling.md).
 
+## 2026-12-27
+
+### Mommsen-Gesamtlauf veröffentlicht und Dauer geprüft
+
+Der Lauf verwendete `artifacts/mommsen-gold-gesamt.json` mit denselben fachlichen Einstellungen wie der PG3060-Lauf. Bei Cosinus-Suche mit 20 Kandidaten, Reranking und `top_k = 3` ergaben sich MRR 0,101979, Recall@3 0,119482, Answer Correctness 0,504 und 0 Antworten ohne Kontext. Von 225 Fragen waren 219 für Retrieval bewertbar.
+
+MLflow bestätigte `FINISHED`, beide Eingabedatei-Parameter und das Konfigurationsartefakt. Die gespeicherten Zeitstempel ergeben 3.798,239 Sekunden Laufzeit gegenüber separat gemessenen 3.798,810 Sekunden für den CLI-Prozess. Die Oberfläche zeigte **Duration = 1.1h**. [MLflow-Lauf](http://127.0.0.1:5001/#/experiments/1/runs/efbd693140db458483cdbcf06558626c)
+
+### MLflow zeigt die gesamte Dauer eines Evaluationslaufs
+
+`evaluate run` übergibt bei der Laufanlage den Startzeitpunkt des CLI-Unterbefehls. Die Laufanlage erfolgt weiterhin nach der Bewertung. Der Rückleseabgleich prüft den Startzeitpunkt vor `FINISHED`. Damit umfasst **Duration** auch Retrieval, Antwortgenerierung und Answer Correctness. Der frühere Mommsen-Lauf hatte 1,914 Sekunden gespeichert, da sein Startzeitpunkt erst bei der Veröffentlichung gesetzt wurde.
+
+432 Unit-Tests bestanden. Ein CLI-Prüflauf mit echtem MLflow und isolierter SQLite-Datenbank meldete 3,927 Sekunden inklusive 2,5 Sekunden kontrollierter Bewertungszeit. Während der Bewertung existierte noch kein MLflow-Lauf. Ein erneuter Podman- oder Modelllauf wurde für diese Zeitstempelkorrektur nicht ausgeführt.
+
+### Gemeinsames Mommsen-Gold-Artefakt erzeugt
+
+`prepare-gold` ordnete alle 225 Fragen aus PG3060 bis PG3065 dem Set `snowflake-arctic-embed-v2` zu. Die Vector-API lieferte vollständige Treffer für 530 von 563 Referenzbelegen. 219 Fragen haben mindestens einen Gold-Chunk. Nach der Ablehnung dreier wortgleicher Belegduplikate wurden nur deren Wiederholungen in zwei Referenzkopien entfernt. Die Dateien in `golddata` blieben unverändert. Format, alle sechs Referenzprüfsummen und die Frageanzahlen wurden am erzeugten Artefakt geprüft. [Gold-Artefakt](artifacts/mommsen-gold-gesamt.json)
+
+### JSON-Syntax der Gold-Referenzdateien geprüft
+
+Zwei Anführungszeichen innerhalb einer Soll-Antwort in `golddata/mommsen_rag_gold_pg3060.json` wurden maskiert. Alle sechs JSON-Dateien in `golddata` lassen sich parsen. Die korrigierte Datei stimmt im SHA-256-Digest mit der Referenz des vorhandenen PG3060-Gold-Artefakts überein. Für die reine Syntaxkorrektur waren keine Laufzeittests erforderlich.
+
+### MLflow-Läufe erhalten Pfad und Dateinamen der Eingaben
+
+`evaluate run` veröffentlicht `gold_artifact_path` relativ zum Projektstamm und `experiment_config_filename` als ursprünglichen Dateinamen. Beide Angaben erscheinen unter **Parameters**, stehen im archivierten `configuration.json` und werden vor `FINISHED` zurückgelesen. Unter Windows kennzeichnet „nicht relativ darstellbar“ Gold-Dateien auf einem anderen Laufwerk.
+
+431 Unit-Tests bestanden. Zwei CLI-Läufe aus einem temporären Arbeitsverzeichnis bestätigten Parameter, Artefaktinhalt und `FINISHED` mit echtem MLflow und isolierter SQLite-Datenbank. Geprüft wurden der Mommsen-Pfad und eine Gold-Datei auf einem anderen Laufwerk. RAG-Antworten waren kontrolliert vorgegeben. Ein erneuter Podman- oder Modelllauf wurde für diese Tracking-Metadaten nicht ausgeführt.
+
+### Mommsen PG3060 mit 20 Kandidaten und Top 3 in MLflow bewertet
+
+Der Lauf verwendete das Gold-Artefakt für `snowflake-arctic-embed-v2`, Cosinus-Suche mit 20 Kandidaten, aktiviertes Reranking und `top_k = 3`. Antwortmodell und G-Eval-Bewerter waren `gemma4:e4b`. Von 45 Referenzfragen gingen 44 in die Retrieval-Metriken ein. MLflow lieferte nach der Veröffentlichung den Status `FINISHED`, MRR 0,310606, Recall@3 0,409091, Answer Correctness 0,624444 und 0 Antworten ohne Kontext zurück. Das archivierte Konfigurationsartefakt war abrufbar. Die Versuche vor dem erfolgreichen Lauf erzeugten keinen MLflow-Lauf. [MLflow-Lauf](http://127.0.0.1:5001/#/experiments/1/runs/8580a643138b46589ba61c7f4a863b9d)
+
+### Gold-Chunk-Zuordnung für Mommsen PG3060 erzeugt
+
+Der Lauf gegen `snowflake-arctic-embed-v2` fand vollständige Treffer für 80 von 85 Referenzbelegen. 44 von 45 Fragen haben mindestens einen Gold-Chunk. Der Dokumentstand bezeichnet den beim Lauf abgefragten Vector-Bestand. Zwei fehlende JSON-Maskierungen wurden in der Referenzkopie ergänzt. Der im Gold-Artefakt gespeicherte SHA-256-Digest wurde gegen diese Kopie geprüft. [Gold-Artefakt](artifacts/evaluation/mommsen-pg3060-snowflake-arctic-embed-v2-20261227T095215735Z/mommsen.gold.json)
+
+### RAG-API mit EVAL-Kontextgrenze ausgerollt
+
+Im laufenden `vectorpod` wurde das Image `localhost/rag-api:eval-2026-12-27` mit der ID `1be148d75ca8ccef64a14e1e776cbf673fc2b8878d2280e2585a91fadb56871e` als `rag-api` eingesetzt. Vier RAG-API-Integrationstests mit dem Zielimage und Ollama bestanden im isolierten Testpod. Live lieferten `/actuator/health` den Status `UP`, `/process` eine Antwort mit zwei neu sortierten und in der Vector-API abrufbaren Quellen sowie `/evaluate/generate` eine Antwort mit aktivierter strikter Kontextgrenze.
+
+Zu Beginn beantwortete der unter einem Sicherungsnamen laufende Vorgänger Anfragen auf Port 5600. Nach erfolgreicher Live-Prüfung wurden dieser gestoppte Vorgänger und der bereits vor dem Rollout ausgefallene RAG-Container entfernt. Der Pod meldet wieder `Running`. Datenbankidentität, Mounts, Embedding-Sets und die Anzahl von 21.616 Chunks wurden vor und nach dem Wechsel abgeglichen.
+
+### Laufzeitabnahme für EVAL-09 und EVAL-10 im isolierten Podman-Betrieb
+
+Die Abnahme verwendet eigene Container und Volumes für PostgreSQL, Vector-API, RAG, Reranker und MLflow 3.19.0. Die Modelle laufen über den lokalen Ollama-Dienst. Für die Visualisierung öffnet Playwright die MLflow-Standardansicht in Microsoft Edge. Die dokumentierten CLI-Optionen `--reference` und `--run-name` funktionieren jetzt mit wiederholten Referenzdateien beziehungsweise einem im Tracking sichtbaren Laufnamen. In MLflow 3.19.0 führt die Bedienanleitung über **Model training** zur Laufübersicht. 431 containerfreie Unit-Tests und vier gezielte Podman-Tests bestanden. Der Browserfall bestand zusätzlich mit dem HTTP-Testproxy. DeepEval 4.3.7 meldete eine Deprecation-Warnung für `LLMTestCaseParams`. [Laufzeittests](tests/podman/test_evaluate_tracking.py)
+
+- **Echte Modellkette und Wiederholungsimport.** Im ersten CLI-Lauf mit `top_k = 1` lag der Gold-Chunk außerhalb der bewerteten Liste. MRR war 0. Echtes Reranking setzte ihn für dasselbe Artefakt auf Rang 1. MRR und Recall@1 betrugen 1. Ein Wiederholungsimport über die Importpipeline ersetzte den Beleg unter derselben Set-ID. Die neue Gold-Datei führte bei `top_k = 2` zu `mrr_status` und `recall_at_2_status` mit „nicht bewertbar“. Der frühere Lauf behielt seine gemessene Null und die ursprüngliche Zuordnung.
+- **Wiederanlauf.** Der gesamte isolierte RAG-Pod war gestoppt. MLflow wurde unter demselben Loopback-Port mit dem bisherigen Testvolume neu erstellt. Der neu gestartete Container lieferte die ursprüngliche Lauf-ID und den Status `FINISHED` zurück. Die Folgeabfragen bestätigten Messwerte, Metrikstatus, Konfigurationsnamen und die unveränderte Benutzervorlage aus dem archivierten Konfigurationsartefakt.
+- **Ollama-Grenzen.** Der Generierungsendpunkt im RAG-Container und der G-Eval-Adapter prüften echtes Ollama mit `phi3:mini` beziehungsweise `gemma4:e4b`. Die Tests setzten die kleinen Kontext- und Ausgabelimits ausschließlich im Transport der jeweiligen Testanfrage. Beide Adapter sendeten `truncate: false` und `shift: false`. Ollama lehnte die Überlänge ab und meldete für die gekürzte Ausgabe HTTP 200 mit `done_reason: length`. Der Generierungsendpunkt lieferte einen technischen Fehler und G-Eval übernahm keinen Score.
+- **Trackingfehler über HTTP.** Ein lokaler Testproxy verwarf die Anlage- und Abschlussantwort nach erfolgreicher Verarbeitung durch MLflow und unterbrach einen Artefakt-Upload. Nach verlorener Anlageantwort war genau ein unvollständiger Lauf über `evaluate_attempt_id` auffindbar. Der Uploadfehler ließ den Lauf auf `RUNNING`. Nach verlorener Abschlussantwort bestätigte der Rückleseabgleich `FINISHED` unter derselben Lauf-ID. Der Browser-Test mit echten HTTP-Unterbrechungen bestand.
+- **Browser.** Die Standardansicht zeigte nach der Auswahl zwei Läufe mit Grafik und zugehörigen Parametern. Der übrige abgeschlossene Lauf blieb aus dem Vergleich ausgeschlossen. Die Laufübersicht konnte den unvollständigen Lauf mit dem `FINISHED`-Filter ausblenden. Statuswerte und gemessene Werte erschienen in den vorgesehenen Bereichen. Ein zweiter Vergleich zeigte die gemessenen Werte für `recall_at_5` und `recall_at_15` als eigene Kennzahlen.
+
+
+### EVAL-09 und EVAL-10 implementiert
+
+`evaluate prepare-gold` erzeugt eine validierte, versionierte Gold-Chunk-Zuordnung aus den über die Vector-API verfügbaren Chunktexten. `evaluate run` bewertet die begrenzte Trefferliste, berücksichtigt `no_context` bei Answer Correctness und veröffentlicht vollständige Bewertungen mit ihrer Konfiguration in MLflow. Der Abschluss setzt den Rückleseabgleich für Parameter, Messwerte, Status und Konfigurationsdatei voraus. Die strikte Ollama-Kontextgrenze wird für die Generierungsanfrage der CLI über einen eigenen HTTP-Header aktiviert.
+
+- **Containerfreie Tests.** 430 bestanden. Abgedeckt sind Wildcard- und Belegzuordnung, beide Ranglistenmodi, Gold-Treffer außerhalb von `top_k`, Antwortmittelung einschließlich `no_context`, die drei Metrikzustände, Rücklesefehler, verlorene Abschlussantwort sowie der Weitertransport der strikten Generierungsoptionen und die Abweisung von `done_reason: length`. Die neuen Tests verwenden kontrollierte Antwortdaten und Testdoubles für externe Dienste.
+- **Podman.** Die Standardintegration ergab 10 bestandene und 22 übersprungene Tests. Der neue separate `prepare-gold`-Test mit echter Vector-API und pgvector bestand. Die gezielte RAG-API-Suite ergab 3 bestandene Tests und einen übersprungenen Ollama-Fall.
+- **Echte Modellbewertung.** DeepEval 4.3.7 und lokales Ollama mit `gemma4:e4b` bestätigten EVAL-09-S4 und S5 anhand der vorbereiteten deutschen Antworten aus dem Eignungstest. Die vollständige Antwort erhielt 1,0, die unbelegte Ergänzung 0,8 und die belegte Kurzantwort 0,2. Die Begründungen identifizierten die unbelegte Zahl beziehungsweise die fehlenden Soll-Aussagen.
+- **MLflow 3.19.0.** Zwei Läufe mit unterschiedlichen Recall-Grenzen, gemessener Null, fehlender Zusatzmetrik und nicht bewertbarer MRR wurden mit echtem MLflow gespeichert und samt Konfigurationsartefakten zurückgelesen. Im SQLite-Test waren beide Läufe nach erneutem Öffnen weiterhin verfügbar. Der HTTP-Test bestätigte Veröffentlichung und Rückleseabgleich. Der Neustartversuch des Windows-Testservers scheiterte beim Beenden des Serverprozesses.
+- **Offene Laufzeitnachweise.** Die MLflow-Browserabnahme für EVAL-10-S1 bis S3, der isolierte Podman-Containerwechsel mit Wiederverwendung des Volumes, Wiederholungsimport mit anschließender Gegenüberstellung sowie unterbrochene Tracking-Antworten am echten Server fehlen. Offen sind zudem die durchgängige CLI-Kette mit realem Reranking und Modellen und die gezielte Überlängen- und Ausgabegrenzenprüfung an beiden realen Ollama-Aufrufen. Die optionalen Reranker- und Ollama-Integrationsgruppen wurden dafür nicht ausgeführt.
+
+
 ## 2026-12-26
 
 ### Zeilenverweise auf die Bausteinsicht aktualisiert

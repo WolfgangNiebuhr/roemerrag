@@ -1,0 +1,17 @@
+{
+  "name": "mommsen-gesamt-cosine-reranking-k3-n20",
+  "embedding_set_id": "snowflake-arctic-embed-v2",
+  "embedding_model": "snowflake-arctic-embed2",
+  "metric": "cosine",
+  "num_results": 20,
+  "top_k": 3,
+  "reranking": {
+    "enabled": true,
+    "model": "cross-encoder/ms-marco-MiniLM-L6-v2"
+  },
+  "generation": {
+    "model": "gemma4:e4b",
+    "system_prompt": "Beantworte Fragen zur römischen Geschichte auf Deutsch und nur anhand des Quellenkontexts. Antworte knapp und benenne fehlende Angaben.",
+    "user_prompt": "Quellenkontext:\n{context}\n\nFrage: {question}"
+  }
+}

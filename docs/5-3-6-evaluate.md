@@ -93,6 +93,8 @@ In der Abschlussübersicht kennzeichnet `evaluate run` jede Frage ohne Gold-Chun
 
 ## Kontextgrenze bei Generierung und Bewertung
 
+Die CLI aktiviert die strikte Kontextgrenze bei der Generierungsanfrage mit dem Header `X-RAG-Evaluation-Strict-Context: true`.
+
 Für `evaluate run` senden der Generierungsschritt der RAG-API und die Ollama-Anbindung von G-Eval bei ihren Modellaufrufen jeweils `truncate: false` und `shift: false` als Felder auf oberster Ebene des JSON-Requests. G-Eval erhält den Quellenblock der Antwortgenerierung. Meldet Ollama bei einem der beiden Aufrufe einen zu langen Prompt, bricht der Client den gesamten Lauf als technischen Fehler ab. Ein solcher Abbruch zählt weder als `no_context` noch als gemessene Null.
 
 Meldet Ollama bei der Antwortgenerierung oder bei G-Eval `done_reason: length`, bricht `evaluate` den gesamten Lauf auch bei HTTP 200 als technischen Fehler ab. Der jeweilige Ollama-Adapter prüft den Abbruchgrund, bevor er den Antworttext oder das Bewertungsurteil weitergibt.
